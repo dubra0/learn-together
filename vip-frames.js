@@ -85,7 +85,7 @@
   function overlay(host, av, code) {
     let ov = host.querySelector(":scope > .vfx");
     if (!code) { ov?.remove(); return; }
-    if (ov && ov.dataset.code === code) { place(ov, av); return; }
+    if (ov && ov.dataset.code === code) { if (ov.dataset.scale) place(ov, av); return; }
     ov?.remove();
     ov = document.createElement("span"); ov.className = "vfx"; ov.dataset.code = code; ov.setAttribute("aria-hidden", "true");
     if (getComputedStyle(host).position === "static") host.style.position = "relative";
@@ -98,11 +98,15 @@
     }).catch(() => ov.remove());
   }
   function place(ov, av) {
-    const sc = +ov.dataset.scale || 1.6, w = av.offsetWidth || 0; if (!w) return;
-    const size = w * sc, yo = (+ov.dataset.yoff || 0) * size;
+    // measure the photo's real place on screen (works whatever the layout, borders or padding of its box)
+    const host = ov.parentElement; if (!host) return;
+    const ar = av.getBoundingClientRect(), hr = host.getBoundingClientRect(); if (!ar.width) return;
+    const sx = host.offsetWidth ? hr.width / host.offsetWidth : 1;      // undo any scale animation on the box
+    const w = ar.width / sx, cx = (ar.left + ar.width / 2 - hr.left) / sx - host.clientLeft, cy = (ar.top + ar.height / 2 - hr.top) / sx - host.clientTop;
+    const size = w * (+ov.dataset.scale || 1.75), yo = (+ov.dataset.yoff || 0) * size;
     ov.style.width = ov.style.height = size + "px";
-    ov.style.left = (av.offsetLeft + w / 2 - size / 2) + "px";
-    ov.style.top = (av.offsetTop + av.offsetHeight / 2 - size / 2 + yo) + "px";
+    ov.style.left = (cx - size / 2) + "px";
+    ov.style.top = (cy - size / 2 + yo) + "px";
   }
   let lastSheetId = null;
   function targets() {
