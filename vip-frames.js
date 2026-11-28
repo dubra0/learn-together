@@ -64,6 +64,11 @@
 
   /* ---------- who wears what (batched, cached 2 min) ---------- */
   const worn = new Map(); // id -> {code, at}
+  // remember who wears what between visits, so known frames appear instantly (still re-checked in the background)
+  const SEEN_KEY = "vf_seen";
+  try { const o = JSON.parse(localStorage.getItem(SEEN_KEY) || "{}"); for (const [id, code] of Object.entries(o)) if (valid(code)) worn.set(id, { code, at: 0 }); } catch {}
+  let saveT = 0;
+  function saveSeen() { clearTimeout(saveT); saveT = setTimeout(() => { try { const o = {}; let n = 0; for (const [id, r] of worn) if (r.code && n++ < 400) o[id] = r.code; localStorage.setItem(SEEN_KEY, JSON.stringify(o)); } catch {} }, 1500); }
   let want = new Set(), wantTimer = 0;
   function frameOf(id) {
     const r = worn.get(id);
@@ -79,7 +84,7 @@
     const now = Date.now();
     ids.forEach((id) => worn.set(id, { code: null, at: now }));
     (data || []).forEach((r) => { if (valid(r.frame)) worn.set(r.id, { code: r.frame, at: now }); });
-    schedule();
+    saveSeen(); schedule();
   }
 
   /* ---------- draw a frame around an avatar ---------- */
@@ -93,10 +98,15 @@
     if (getComputedStyle(host).position === "static") host.style.position = "relative";
     host.appendChild(ov);
     if (isLive) {
-      // real-time 3D, drawn every frame at the phone's full sharpness
+      // real-time 3D, drawn every frame at the phone's full sharpness.
+      // While the 3D engine wakes up, the saved picture of the same frame is shown at once (no waiting).
       const m = metaOf(code); ov.dataset.scale = m.scale; ov.dataset.yoff = m.yoff; place(ov, av);
-      engine().then((E) => { if (!ov.isConnected || ov.dataset.code !== code) return; ov.innerHTML = `<canvas></canvas>`; E.live(ov.firstChild, code); })
-        .catch(() => ov.remove());
+      let live = false;
+      sheetFromBox(code).then((url) => { if (url && !live && ov.isConnected && ov.dataset.code === code) ov.innerHTML = `<i style="background-image:url(${url});width:1200%;animation-timing-function:steps(12)"></i>`; });
+      engine().then((E) => { if (!ov.isConnected || ov.dataset.code !== code) return; live = true; const cv = document.createElement("canvas"); E.live(cv, code);
+          requestAnimationFrame(() => requestAnimationFrame(() => { if (ov.isConnected) { ov.innerHTML = ""; ov.appendChild(cv); } })); })
+        .catch(() => { if (!ov.firstChild) ov.remove(); });
+      if (!sheets.has(code)) sheet(code).catch(() => {});   // keep a saved picture for next time
       return;
     }
     sheet(code).then((s) => {
@@ -129,6 +139,9 @@
       const id = h.closest("[data-pid]")?.dataset.pid; const av = h.querySelector(":scope > .av"); if (id && av) out.push([h, av, id]);
     });
     document.querySelectorAll(".profile-head .ring").forEach((h) => { const av = h.querySelector(":scope > .av"); if (lastSheetId && av) out.push([h, av, lastSheetId]); });
+    // live room: the host's picture at the top, and the small "LIVE" bubble when the room is minimised
+    const room = typeof currentRoom !== "undefined" ? currentRoom : null;
+    if (room?.host_id) ["ll-av", "ll-mini"].forEach((x) => { const h = document.getElementById(x); const av = h?.querySelector(":scope > .av"); if (av) out.push([h, av, room.host_id]); });
     return out;
   }
   function decorate() {
@@ -287,7 +300,14 @@
 
   // start once signed in
   let tries = 0;
-  (function wait() { if (typeof me !== "undefined" && me && typeof sb !== "undefined" && sb) { loadMine(); schedule(); } else if (tries++ < 120) setTimeout(wait, 1000); })();
+  (function wait() {
+    if (typeof me !== "undefined" && me && typeof sb !== "undefined" && sb) {
+      loadMine(); schedule();
+      // wake the 3D engine early (quietly, when the phone is idle) so frames appear without a pause later
+      const warm = () => engine().catch(() => {});
+      setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(warm, { timeout: 4000 }) : warm()), 2500);
+    } else if (tries++ < 120) setTimeout(wait, 1000);
+  })();
 
   window.VipFrames = { openShop, refresh: () => { worn.clear(); loadMine(); } };
 })();
