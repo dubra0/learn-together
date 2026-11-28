@@ -147,6 +147,10 @@
     document.querySelectorAll(".seat[data-pid] .ring2, .aud[data-pid], .vtile[data-pid]:not(.has-video)").forEach((h) => {
       const id = h.closest("[data-pid]")?.dataset.pid; const av = h.querySelector(":scope > .av"); if (id && av) out.push([h, av, id]);
     });
+    // posts: the author's picture on the feed / full-screen posts, and comment writers
+    document.querySelectorAll(".rail-av[data-person], .post-h[data-person], .cm2-av[data-person]").forEach((h) => {
+      const av = h.querySelector(":scope > .av"); if (av) out.push([h, av, h.dataset.person]);
+    });
     document.querySelectorAll(".profile-head .ring").forEach((h) => { const av = h.querySelector(":scope > .av"); if (lastSheetId && av) out.push([h, av, lastSheetId]); });
     // live room: the host's picture at the top, and the small "LIVE" bubble when the room is minimised
     const room = typeof currentRoom !== "undefined" ? currentRoom : null;
@@ -276,7 +280,7 @@
 .vfx canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .vfx i,.vf-logo i{position:absolute;inset:0 auto 0 0;height:100%;background-size:100% 100%;background-repeat:no-repeat;animation:vfxplay 2s infinite}
 @keyframes vfxplay{to{transform:translateX(-100%)}}
-.ring2,.pf2-av,.profile-head .ring,.aud,.seat{overflow:visible!important}
+.ring2,.pf2-av,.profile-head .ring,.aud,.seat,.rail-av,.post-h,.cm2-av{overflow:visible!important}
 #vf-shop{position:fixed;inset:0;z-index:300}
 #vf-shop .vf-back{position:absolute;inset:0;background:rgba(0,0,0,.55)}
 #vf-shop .vf-panel{position:absolute;inset:auto 0 0;max-width:560px;margin:0 auto;max-height:92%;overflow-y:auto;background:radial-gradient(120% 50% at 50% 0%,#2a1f0a,#0b0a08 60%);color:#f6efe0;
