@@ -670,26 +670,32 @@ function use(d, ti) { const k = d + ":" + ti; if (k !== curKey) { design = d; th
 
 /* ---------- public: draw a frame LIVE in real 3D into a canvas (profile page, shop preview) ---------- */
 const lives = new Set();
-let liveRaf = 0;
+let liveRaf = 0, imgOk = false;
+IMG.ready().then((ok) => { imgOk = ok; });
+function drawOne(L, t) {
+  const x = L.ctx; x.clearRect(0, 0, L.cv.width, L.cv.height);
+  if (L.d === "image") { if (L.img) x.drawImage(IMG.draw(L.ti, t), 0, 0, L.cv.width, L.cv.height); }
+  else { use(L.d, L.ti); update(t); renderer.render(scene, camera); x.drawImage(canvas, 0, 0, L.cv.width, L.cv.height); }
+}
 function liveLoop(ms) {
   liveRaf = 0;
   const t = ms / 1000;
   for (const L of [...lives]) {
-    if (!L.cv.isConnected) { lives.delete(L); continue; }
+    if (!L.cv.isConnected) { if (++L.gone > 30) lives.delete(L); continue; }   // give a new canvas a moment to be placed
+    L.gone = 0;
     const r = L.cv.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight || !r.width) continue;   // off screen → skip
-    const x = L.ctx; x.clearRect(0, 0, L.cv.width, L.cv.height);
-    if (L.d === "image") { if (L.img) x.drawImage(IMG.draw(L.ti, t), 0, 0, L.cv.width, L.cv.height); }
-    else { use(L.d, L.ti); update(t); renderer.render(scene, camera); x.drawImage(canvas, 0, 0, L.cv.width, L.cv.height); }
+    drawOne(L, t);
   }
   if (lives.size) liveRaf = requestAnimationFrame(liveLoop);
 }
 function live(cv, code) {
-  const [d, ti] = String(code).split(":"); const L = { cv, d, ti: Math.max(0, Math.min(9, parseInt(ti, 10) || 0)), ctx: cv.getContext("2d"), img: false };
+  const [d, ti] = String(code).split(":"); const L = { cv, d, ti: Math.max(0, Math.min(9, parseInt(ti, 10) || 0)), ctx: cv.getContext("2d"), img: imgOk, gone: 0 };
   cv.width = cv.height = SIZE;
   for (const o of [...lives]) if (o.cv === cv) lives.delete(o);
   if (lives.size >= 3) lives.delete([...lives][0]);   // at most 3 live frames at once
   lives.add(L);
-  if (d === "image") IMG.ready().then((ok) => { L.img = ok; });
+  if (d === "image" && !imgOk) IMG.ready().then((ok) => { L.img = imgOk = ok; });
+  try { drawOne(L, performance.now() / 1000); } catch {}   // first picture right now — no empty moment
   if (!liveRaf) liveRaf = requestAnimationFrame(liveLoop);
   return () => lives.delete(L);
 }

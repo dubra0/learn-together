@@ -37,9 +37,10 @@
   const valid = (code) => typeof code === "string" && /^[a-z]{3,10}:[0-9]$/.test(code) && !!byId(code.split(":")[0]);
 
   /* ---------- engine (loaded once, on demand) ---------- */
-  let enginePromise = null;
+  let enginePromise = null, E3 = null;
+  const readyUrl = new Map();   // code -> saved picture already in memory (shown with no wait)
   function engine() {
-    if (!enginePromise) enginePromise = import("./vip-frames-3d.js").then(() => window.VipFrames3D).catch((e) => { enginePromise = null; throw e; });
+    if (!enginePromise) enginePromise = import("./vip-frames-3d.js").then(() => (E3 = window.VipFrames3D)).catch((e) => { enginePromise = null; throw e; });
     return enginePromise;
   }
   // finished sheets are kept on the phone (Cache Storage), so each frame is drawn only once ever
@@ -102,13 +103,18 @@
       // While the 3D engine wakes up, the saved picture of the same frame is shown at once (no waiting).
       const m = metaOf(code); ov.dataset.scale = m.scale; ov.dataset.yoff = m.yoff; place(ov, av);
       let live = false;
-      sheetFromBox(code).then((url) => { if (url && !live && ov.isConnected && ov.dataset.code === code) ov.innerHTML = `<i style="background-image:url(${url});width:1200%;animation-timing-function:steps(12)"></i>`; });
-      engine().then((E) => {
-          if (!ov.isConnected || ov.dataset.code !== code) return; live = true;
-          // the canvas goes in at once (hidden on top of the saved picture), then shows after its first frames are drawn
-          const cv = document.createElement("canvas"); cv.style.opacity = "0"; ov.appendChild(cv); E.live(cv, code);
-          setTimeout(() => { if (!cv.isConnected) return; cv.style.opacity = "1"; ov.querySelectorAll(":scope > i").forEach((x) => x.remove()); }, 250); })
-        .catch(() => { if (!ov.firstChild) ov.remove(); });
+      const goLive = (E) => {
+        if (live || !ov.isConnected || ov.dataset.code !== code) return; live = true;
+        const cv = document.createElement("canvas"); E.live(cv, code);   // the engine draws the first picture straight away
+        ov.innerHTML = ""; ov.appendChild(cv);
+      };
+      if (E3) goLive(E3);   // engine already awake → the 3D frame is there in the same moment
+      else {
+        const quick = readyUrl.get(code);
+        if (quick) ov.innerHTML = `<i style="background-image:url(${quick});width:1200%;animation-timing-function:steps(12)"></i>`;
+        else sheetFromBox(code).then((url) => { if (url) { readyUrl.set(code, url); if (!live && ov.isConnected && ov.dataset.code === code) ov.innerHTML = `<i style="background-image:url(${url});width:1200%;animation-timing-function:steps(12)"></i>`; } });
+        engine().then(goLive).catch(() => { if (!ov.firstChild) ov.remove(); });
+      }
       if (!sheets.has(code)) sheet(code).catch(() => {});   // keep a saved picture for next time
       return;
     }
@@ -166,6 +172,8 @@
 
   /* ---------- my own frame + what I own ---------- */
   let myFrame, owned = new Set(), ownedLoaded = false;
+  try { const m = localStorage.getItem("vf_mine"); if (m === "" ) myFrame = null; else if (valid(m)) myFrame = m; } catch {}   // known at once from last time
+  const saveMine = () => { try { localStorage.setItem("vf_mine", myFrame || ""); } catch {} };
   async function loadMine() {
     if (typeof sb === "undefined" || !sb || typeof me === "undefined" || !me) return;
     const [o, f] = await Promise.all([
@@ -173,7 +181,7 @@
       sb.rpc("vip_frames_of", { p_ids: [me.id] }),
     ]);
     if (!o.error) { owned = new Set((o.data || []).map((x) => x.design)); ownedLoaded = true; }
-    if (!f.error) { const r = (f.data || [])[0]; myFrame = r && valid(r.frame) ? r.frame : null; worn.set(me.id, { code: myFrame, at: Date.now() }); }
+    if (!f.error) { const r = (f.data || [])[0]; myFrame = r && valid(r.frame) ? r.frame : null; worn.set(me.id, { code: myFrame, at: Date.now() }); saveMine(); }
     schedule();
   }
 
@@ -250,7 +258,7 @@
       if (btn) btn.disabled = true;
       const { data, error } = await sb.rpc("set_vip_frame", { p_frame: code || "" });
       if (error || (data !== "ok" && data !== "off")) { if (btn) btn.disabled = false; return toast(t("error") + (error?.message || data || "")); }
-      myFrame = code || null; worn.set(me.id, { code: myFrame, at: Date.now() });
+      myFrame = code || null; worn.set(me.id, { code: myFrame, at: Date.now() }); saveMine();
       toast(code ? t("vf_worn") : t("vf_removed"));
       draw(); schedule();
     }
@@ -308,7 +316,8 @@
       loadMine(); schedule();
       // wake the 3D engine early (quietly, when the phone is idle) so frames appear without a pause later
       const warm = () => engine().catch(() => {});
-      setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(warm, { timeout: 4000 }) : warm()), 2500);
+      if (myFrame) warm();   // I wear a frame → get it ready right away
+      else setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(warm, { timeout: 4000 }) : warm()), 2500);
     } else if (tries++ < 120) setTimeout(wait, 1000);
   })();
 
