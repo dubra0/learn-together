@@ -42,9 +42,22 @@
     if (!enginePromise) enginePromise = import("./vip-frames-3d.js").then(() => window.VipFrames3D).catch((e) => { enginePromise = null; throw e; });
     return enginePromise;
   }
-  const sheets = new Map();
+  // finished sheets are kept on the phone (Cache Storage), so each frame is drawn only once ever
+  const SHEET_BOX = "vip-frames-v2", sheets = new Map();
+  const metaOf = (code) => (code.startsWith("image:") ? { scale: 1.85, yoff: .022 } : { scale: 1.75, yoff: 0 });
+  async function sheetFromBox(code) {
+    try { const box = await caches.open(SHEET_BOX); const r = await box.match("/vf/" + code); if (r) return URL.createObjectURL(await r.blob()); } catch {}
+    return null;
+  }
   function sheet(code) {
-    if (!sheets.has(code)) sheets.set(code, engine().then((E) => E.sheet(code)).catch((e) => { sheets.delete(code); throw e; }));
+    if (!sheets.has(code)) sheets.set(code, (async () => {
+      let url = await sheetFromBox(code);
+      if (!url) {
+        const E = await engine(); const s = await E.sheet(code); url = s.url;
+        try { const box = await caches.open(SHEET_BOX); await box.put("/vf/" + code, new Response(s.blob, { headers: { "Content-Type": s.blob.type || "image/png" } })); } catch {}
+      }
+      return { url, n: 12, ...metaOf(code) };
+    })().catch((e) => { sheets.delete(code); throw e; }));
     return sheets.get(code);
   }
 
@@ -79,17 +92,17 @@
     host.appendChild(ov);
     sheet(code).then((s) => {
       if (!ov.isConnected || ov.dataset.code !== code) return;
-      ov.dataset.scale = s.scale;
+      ov.dataset.scale = s.scale; ov.dataset.yoff = s.yoff;
       ov.innerHTML = `<i style="background-image:url(${s.url});width:${s.n * 100}%;animation-timing-function:steps(${s.n})"></i>`;
       place(ov, av);
     }).catch(() => ov.remove());
   }
   function place(ov, av) {
-    const sc = +ov.dataset.scale || 1.79, w = av.offsetWidth || 0; if (!w) return;
-    const size = w * sc;
+    const sc = +ov.dataset.scale || 1.6, w = av.offsetWidth || 0; if (!w) return;
+    const size = w * sc, yo = (+ov.dataset.yoff || 0) * size;
     ov.style.width = ov.style.height = size + "px";
     ov.style.left = (av.offsetLeft + w / 2 - size / 2) + "px";
-    ov.style.top = (av.offsetTop + av.offsetHeight / 2 - size / 2) + "px";
+    ov.style.top = (av.offsetTop + av.offsetHeight / 2 - size / 2 + yo) + "px";
   }
   let lastSheetId = null;
   function targets() {
@@ -165,11 +178,13 @@
     // gallery: one animated logo per design (photo-free)
     el.querySelector(".vf-grid").innerHTML = DESIGNS.map((d) => `<button type="button" class="vf-card" data-d="${d.id}" aria-label="VIP ${d.lv || ""}">
       <span class="vf-logo"></span>${owned.has(d.id) ? `<span class="vf-own">✓</span>` : ""}</button>`).join("");
-    el.querySelectorAll(".vf-card").forEach((b) => {
-      const d = byId(b.dataset.d);
-      sheet(d.id + ":" + d.def).then((s) => { b.querySelector(".vf-logo").innerHTML = `<i style="background-image:url(${s.url});width:${s.n * 100}%;animation-timing-function:steps(${s.n})"></i>`; b.classList.add("ready"); }).catch(() => {});
-      b.addEventListener("click", () => { pick = d.id + ":" + d.def; draw(true); el.querySelector(".vf-panel").scrollTo({ top: 0, behavior: "smooth" }); });
-    });
+    function fillGallery() {
+      el.querySelectorAll(".vf-card").forEach((b) => {
+        const d = byId(b.dataset.d);
+        sheet(d.id + ":" + d.def).then((s) => { b.querySelector(".vf-logo").innerHTML = `<i style="background-image:url(${s.url});width:${s.n * 100}%;animation-timing-function:steps(${s.n})"></i>`; b.classList.add("ready"); }).catch(() => {});
+        b.addEventListener("click", () => { pick = d.id + ":" + d.def; draw(true); el.querySelector(".vf-panel").scrollTo({ top: 0, behavior: "smooth" }); });
+      });
+    }
 
     function draw(pop) {
       const [d, c] = pick.split(":"), info = byId(d), have = owned.has(d), wearing = myFrame === pick;
@@ -211,7 +226,7 @@
       draw(); schedule();
     }
     function showCoins() { const c = el.querySelector("#vf-coins"); if (c) c.textContent = coins == null ? "" : "🪙 " + Number(coins).toLocaleString("en-US"); }
-    draw(true);
+    draw(true); fillGallery();   // the big preview and its colours are drawn first, then the gallery
     try { const w = typeof loadWallet === "function" ? await loadWallet() : null; coins = w ? Number(w.coins || 0) : null; } catch {}
     if (!ownedLoaded) await loadMine();
     if (document.body.contains(el)) { showCoins(); draw(); el.querySelectorAll(".vf-card").forEach((b) => { if (owned.has(b.dataset.d) && !b.querySelector(".vf-own")) b.insertAdjacentHTML("beforeend", `<span class="vf-own">✓</span>`); }); }
@@ -223,7 +238,7 @@
 .vfx{position:absolute;pointer-events:none;overflow:hidden;z-index:3}
 .vfx i,.vf-logo i{position:absolute;inset:0 auto 0 0;height:100%;background-size:100% 100%;background-repeat:no-repeat;animation:vfxplay 2s infinite}
 @keyframes vfxplay{to{transform:translateX(-100%)}}
-.ring2,.pf2-av,.profile-head .ring,.aud{overflow:visible!important}
+.ring2,.pf2-av,.profile-head .ring,.aud,.seat{overflow:visible!important}
 #vf-shop{position:fixed;inset:0;z-index:300}
 #vf-shop .vf-back{position:absolute;inset:0;background:rgba(0,0,0,.55)}
 #vf-shop .vf-panel{position:absolute;inset:auto 0 0;max-width:560px;margin:0 auto;max-height:92%;overflow-y:auto;background:radial-gradient(120% 50% at 50% 0%,#2a1f0a,#0b0a08 60%);color:#f6efe0;
@@ -233,9 +248,9 @@
 .vf-panel h2{margin:0;font-size:16px;font-weight:900;display:flex;justify-content:space-between;align-items:center;color:#f5d98a}
 .vf-panel h2 span{font-size:13px;color:#ffb23f}
 .vf-panel h3{margin:4px 0 0;font-size:14px;font-weight:800;color:#f5d98a}
-.vf-stage{display:grid;place-items:center;padding:46px 0 40px;background:#000;border-radius:20px}
-.vf-host{position:relative;display:inline-block}
-.vf-host .av.lg{width:110px;height:110px}
+.vf-stage{display:grid;place-items:center;padding:70px 0;background:#000;border-radius:20px;overflow:hidden;flex:none}
+.vf-host{position:relative;display:grid;place-items:center;width:104px;height:104px}
+.vf-host .av.lg{width:104px!important;height:104px!important;margin:0!important;font-size:40px}
 .vf-acts{display:flex;gap:8px}
 .vf-btn{flex:1;border:0;border-radius:16px;height:48px;font:inherit;font-weight:900;font-size:15px;cursor:pointer;color:#2a1a00;background:linear-gradient(135deg,#fff7d1,#f7d675 28%,#b8801f 52%,#ffe8a0 74%,#8c5b12)}
 .vf-btn.ghost{flex:0 0 auto;padding:0 14px;background:#1d1a12;color:#f6efe0;border:1px solid #3a2e14}

@@ -9,14 +9,14 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/+esm";
 import { RoomEnvironment } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js/+esm";
 
-const SIZE = 240, FRAMES = 12, LOOP = 3.3;
+const SIZE = 200, FRAMES = 12, LOOP = 3.3;
 const canvas = document.createElement("canvas");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true, premultipliedAlpha: true });
 renderer.setPixelRatio(1); renderer.setSize(SIZE, SIZE, false); renderer.setClearColor(0x000000, 0);
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .72; renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .6; renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer), .04).texture;
-const camera = new THREE.PerspectiveCamera(32, 1, .1, 50); camera.position.set(0, 0, 5.6);
+const camera = new THREE.PerspectiveCamera(32, 1, .1, 50); camera.position.set(0, 0, 6.5);   // pulled back so crowns, wings and crests are never cut off
 
 // materials
 const gold=new THREE.MeshPhysicalMaterial({color:0xf2bd55,metalness:1,roughness:.24,clearcoat:.5,clearcoatRoughness:.1,envMapIntensity:1.05});
@@ -648,7 +648,7 @@ const IMG = (() => {
     float cell=h(floor(uv*55.));float tw=pow(.5+.5*sin(t*1.9+cell*6.283),10.);add+=fireC*red*(1.-smoothstep(.2,.3,dx)*.7)*(.12+tw*.7);
     float dia=smoothstep(.7,.92,min(c.r,min(c.g,c.b)));add+=vec3(1.)*dia*tw*1.1;
     float cr=exp(-pow(length((v-vec2(.5,.14))*vec2(1.,1.5))*4.2,2.));add+=vec3(1.,.85,.5)*cr*(.16+.12*sin(t*1.9))*smoothstep(.15,.5,mx);
-    al*=smoothstep(.236,.244,length(v-vec2(.5,.478)));gl_FragColor=vec4((c*.85+add)*al,al);}`;
+    al*=smoothstep(.236,.244,length(v-vec2(.5,.478)));gl_FragColor=vec4((c*.72+add*.85)*al,al);}`;
   const cv=document.createElement('canvas');cv.width=cv.height=SIZE;
   const gl=cv.getContext('webgl',{premultipliedAlpha:true,alpha:true,preserveDrawingBuffer:true});
   let u={},ready=null;
@@ -680,8 +680,9 @@ function sheet(code) {
       design = d; theme = tIdx; apply();
       for (let f = 0; f < FRAMES; f++) { update(f / FRAMES * LOOP); renderer.render(scene, camera); ox.drawImage(canvas, f * SIZE, 0); }
     }
-    const blob = await new Promise((r) => out.toBlob(r, "image/png"));
-    return { url: URL.createObjectURL(blob), n: FRAMES, scale: d === "image" ? 2.05 : 1.79 };
+    // WebP keeps the see-through parts and is ~15× faster to make than PNG (browsers without WebP fall back to PNG)
+    const blob = await new Promise((r) => out.toBlob(r, "image/webp", .86));
+    return { url: URL.createObjectURL(blob), blob, n: FRAMES };
   });
   queue = job.catch(() => {});
   cache.set(code, job);
