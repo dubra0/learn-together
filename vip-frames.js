@@ -43,7 +43,7 @@
     return enginePromise;
   }
   // finished sheets are kept on the phone (Cache Storage), so each frame is drawn only once ever
-  const SHEET_BOX = "vip-frames-v2", sheets = new Map();
+  const SHEET_BOX = "vip-frames-v3", sheets = new Map();
   const metaOf = (code) => (code.startsWith("image:") ? { scale: 1.85, yoff: .022 } : { scale: 1.75, yoff: 0 });
   async function sheetFromBox(code) {
     try { const box = await caches.open(SHEET_BOX); const r = await box.match("/vf/" + code); if (r) return URL.createObjectURL(await r.blob()); } catch {}
@@ -82,14 +82,22 @@
   }
 
   /* ---------- draw a frame around an avatar ---------- */
-  function overlay(host, av, code) {
+  function overlay(host, av, code, isLive) {
     let ov = host.querySelector(":scope > .vfx");
     if (!code) { ov?.remove(); return; }
-    if (ov && ov.dataset.code === code) { if (ov.dataset.scale) place(ov, av); return; }
+    if (ov && ov.dataset.code === code && !!ov.dataset.live === !!isLive) { if (ov.dataset.scale) place(ov, av); return; }
     ov?.remove();
     ov = document.createElement("span"); ov.className = "vfx"; ov.dataset.code = code; ov.setAttribute("aria-hidden", "true");
+    if (isLive) ov.dataset.live = "1";
     if (getComputedStyle(host).position === "static") host.style.position = "relative";
     host.appendChild(ov);
+    if (isLive) {
+      // real-time 3D, drawn every frame at the phone's full sharpness
+      const m = metaOf(code); ov.dataset.scale = m.scale; ov.dataset.yoff = m.yoff; place(ov, av);
+      engine().then((E) => { if (!ov.isConnected || ov.dataset.code !== code) return; ov.innerHTML = `<canvas></canvas>`; E.live(ov.firstChild, code); })
+        .catch(() => ov.remove());
+      return;
+    }
     sheet(code).then((s) => {
       if (!ov.isConnected || ov.dataset.code !== code) return;
       ov.dataset.scale = s.scale; ov.dataset.yoff = s.yoff;
@@ -114,7 +122,7 @@
     const meId = typeof me !== "undefined" && me ? me.id : null;
     document.querySelectorAll(".pf2-av").forEach((h) => {
       const inOther = !!h.closest("#pf-body"); const id = inOther ? (typeof pfId !== "undefined" ? pfId : null) : meId;
-      const av = h.querySelector(":scope > .av"); if (id && av) out.push([h, av, id]);
+      const av = h.querySelector(":scope > .av"); if (id && av) out.push([h, av, id, true]);
     });
     document.querySelectorAll(".seat[data-pid] .ring2, .aud[data-pid], .vtile[data-pid]:not(.has-video)").forEach((h) => {
       const id = h.closest("[data-pid]")?.dataset.pid; const av = h.querySelector(":scope > .av"); if (id && av) out.push([h, av, id]);
@@ -123,9 +131,9 @@
     return out;
   }
   function decorate() {
-    for (const [h, av, id] of targets()) {
+    for (const [h, av, id, isLive] of targets()) {
       const code = id === (typeof me !== "undefined" && me ? me.id : "") && myFrame !== undefined ? myFrame : frameOf(id);
-      if (code !== undefined) overlay(h, av, code);
+      if (code !== undefined) overlay(h, av, code, isLive);
     }
     addSettingsRow();
   }
@@ -192,7 +200,7 @@
 
     function draw(pop) {
       const [d, c] = pick.split(":"), info = byId(d), have = owned.has(d), wearing = myFrame === pick;
-      overlay(stageHost, stageAv, pick);
+      overlay(stageHost, stageAv, pick, true);
       el.querySelectorAll(".vf-card").forEach((b) => b.classList.toggle("on", b.dataset.d === d));
       const cols = el.querySelector(".vf-cols");
       cols.classList.toggle("pop", !!pop);
@@ -240,6 +248,7 @@
   const css = document.createElement("style");
   css.textContent = `
 .vfx{position:absolute;pointer-events:none;overflow:hidden;z-index:3}
+.vfx canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .vfx i,.vf-logo i{position:absolute;inset:0 auto 0 0;height:100%;background-size:100% 100%;background-repeat:no-repeat;animation:vfxplay 2s infinite}
 @keyframes vfxplay{to{transform:translateX(-100%)}}
 .ring2,.pf2-av,.profile-head .ring,.aud,.seat{overflow:visible!important}

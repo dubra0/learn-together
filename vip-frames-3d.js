@@ -9,11 +9,12 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/+esm";
 import { RoomEnvironment } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js/+esm";
 
-const SIZE = 200, FRAMES = 12, LOOP = 3.3;
+// drawn big enough to stay sharp on phone screens (a 100 px photo on a 3× screen needs ~500 px)
+const SIZE = Math.min(420, Math.round(150 * Math.min(3, window.devicePixelRatio || 2))), FRAMES = 12, LOOP = 3.3;
 const canvas = document.createElement("canvas");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true, premultipliedAlpha: true });
 renderer.setPixelRatio(1); renderer.setSize(SIZE, SIZE, false); renderer.setClearColor(0x000000, 0);
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .6; renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .68; renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer), .04).texture;
 const camera = new THREE.PerspectiveCamera(32, 1, .1, 50); camera.position.set(0, 0, 6.5);   // pulled back so crowns, wings and crests are never cut off
@@ -664,6 +665,35 @@ const IMG = (() => {
       gl.uniform1f(u.t,t);gl.uniform1f(u.hue,p.h);gl.uniform1f(u.metal,p.m);gl.uniform1f(u.onyx,p.o||0);gl.uniform3f(u.fireC,e[0]/2.6,e[1]/2.6,e[2]/2.6);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);return cv} };
 })();
 
+let curKey = "";
+function use(d, ti) { const k = d + ":" + ti; if (k !== curKey) { design = d; theme = ti; apply(); curKey = k; } }
+
+/* ---------- public: draw a frame LIVE in real 3D into a canvas (profile page, shop preview) ---------- */
+const lives = new Set();
+let liveRaf = 0;
+function liveLoop(ms) {
+  liveRaf = 0;
+  const t = ms / 1000;
+  for (const L of [...lives]) {
+    if (!L.cv.isConnected) { lives.delete(L); continue; }
+    const r = L.cv.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight || !r.width) continue;   // off screen → skip
+    const x = L.ctx; x.clearRect(0, 0, L.cv.width, L.cv.height);
+    if (L.d === "image") { if (L.img) x.drawImage(IMG.draw(L.ti, t), 0, 0, L.cv.width, L.cv.height); }
+    else { use(L.d, L.ti); update(t); renderer.render(scene, camera); x.drawImage(canvas, 0, 0, L.cv.width, L.cv.height); }
+  }
+  if (lives.size) liveRaf = requestAnimationFrame(liveLoop);
+}
+function live(cv, code) {
+  const [d, ti] = String(code).split(":"); const L = { cv, d, ti: Math.max(0, Math.min(9, parseInt(ti, 10) || 0)), ctx: cv.getContext("2d"), img: false };
+  cv.width = cv.height = SIZE;
+  for (const o of [...lives]) if (o.cv === cv) lives.delete(o);
+  if (lives.size >= 3) lives.delete([...lives][0]);   // at most 3 live frames at once
+  lives.add(L);
+  if (d === "image") IMG.ready().then((ok) => { L.img = ok; });
+  if (!liveRaf) liveRaf = requestAnimationFrame(liveLoop);
+  return () => lives.delete(L);
+}
+
 /* ---------- public: make an animated sprite sheet for "design:colour" ---------- */
 const cache = new Map();
 let queue = Promise.resolve();
@@ -677,7 +707,7 @@ function sheet(code) {
       if (!(await IMG.ready())) throw new Error("no image");
       for (let f = 0; f < FRAMES; f++) ox.drawImage(IMG.draw(tIdx, f / FRAMES * LOOP), f * SIZE, 0);
     } else {
-      design = d; theme = tIdx; apply();
+      use(d, tIdx);
       for (let f = 0; f < FRAMES; f++) { update(f / FRAMES * LOOP); renderer.render(scene, camera); ox.drawImage(canvas, f * SIZE, 0); }
     }
     // WebP keeps the see-through parts and is ~15× faster to make than PNG (browsers without WebP fall back to PNG)
@@ -692,5 +722,5 @@ function sheet(code) {
 // let the ribbon text use the nicer font once it has loaded
 try { document.fonts?.load('900 60px Cinzel').then(() => { cache.clear(); }).catch(() => {}); } catch {}
 
-window.VipFrames3D = { sheet, LEVEL };
+window.VipFrames3D = { sheet, live, LEVEL };
 window.dispatchEvent(new Event("vipframes3d-ready"));
