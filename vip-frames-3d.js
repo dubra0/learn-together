@@ -5,8 +5,9 @@
    centre, so the person's photo shows through. One hidden renderer only.
    window.VipFrames3D.sheet("lion:4") → Promise<{url, n, scale}>
    ===================================================================== */
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-import { RoomEnvironment } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js";
+// "+esm" builds: RoomEnvironment then loads the very same copy of three (no import map needed)
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/+esm";
+import { RoomEnvironment } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js/+esm";
 
 const SIZE = 240, FRAMES = 12, LOOP = 3.3;
 const canvas = document.createElement("canvas");
@@ -658,7 +659,7 @@ const IMG = (() => {
     ['t','hue','metal','onyx','fireC'].forEach(k=>u[k]=gl.getUniformLocation(pr,k));
     ready=new Promise((res)=>{const img=new Image();img.onload=()=>{const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
       [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(k=>gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);res(true)};
-      img.onerror=()=>res(false);img.src='vip1-frame.jpg'})}
+      img.onerror=()=>res(false);img.src='gpt-image-2.5-sunburst_Ultra_luxurious_circular_avatar_frame_for_a_mobile_app_ornate_polished_gold_with-0.jpg'})}
   return { ready: () => ready || Promise.resolve(false), draw(i,t){const p=P[i],e=THEMES[i].eye;gl.viewport(0,0,SIZE,SIZE);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform1f(u.t,t);gl.uniform1f(u.hue,p.h);gl.uniform1f(u.metal,p.m);gl.uniform1f(u.onyx,p.o||0);gl.uniform3f(u.fireC,e[0]/2.6,e[1]/2.6,e[2]/2.6);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);return cv} };
 })();
