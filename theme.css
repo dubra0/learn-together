@@ -376,7 +376,7 @@ code{background:var(--soft)}
 .pf2-cover-btn{position:absolute!important;bottom:12px;inset-inline-end:12px;z-index:2;font-size:12.5px!important;height:32px!important}
 
 .pf2-head{padding:0 2px;position:relative}
-.pf2-avrow{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-top:-48px;position:relative;z-index:3}
+.pf2-avrow{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;margin-top:-56px;position:relative;z-index:3}
 .pf2-av{position:relative;width:104px;height:104px;flex:0 0 auto;border-radius:50%;padding:4px;background:none;border:0;cursor:pointer;font:inherit}
 .pf2-av::before{content:"";position:absolute;inset:0;border-radius:50%;
   background:conic-gradient(from 200deg,var(--amber),#ffd98a,var(--brand),#2fd1b3,var(--amber));box-shadow:0 8px 24px rgba(15,168,143,.3)}
@@ -390,7 +390,7 @@ code{background:var(--soft)}
   display:grid;place-items:center;font-size:14px;border:3px solid var(--pf-bg)}
 .pf2-lv{position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);white-space:nowrap;cursor:pointer;z-index:2}
 .pf2-lv .lvb{font-size:12px;padding:2px 10px;border-radius:999px;border:3px solid var(--pf-bg);line-height:1.5}
-.pf2-acts{display:flex;gap:8px;padding-bottom:6px}
+.pf2-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding-bottom:6px}
 .btn2{border:0;border-radius:999px;height:40px;padding:0 16px;font:inherit;font-weight:800;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;color:var(--ink);white-space:nowrap}
 .btn2.pri{background:var(--brand);color:#fff}
 .btn2.ghost{background:var(--card);border:1.5px solid var(--line)}
