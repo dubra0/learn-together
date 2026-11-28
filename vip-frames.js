@@ -103,8 +103,11 @@
       const m = metaOf(code); ov.dataset.scale = m.scale; ov.dataset.yoff = m.yoff; place(ov, av);
       let live = false;
       sheetFromBox(code).then((url) => { if (url && !live && ov.isConnected && ov.dataset.code === code) ov.innerHTML = `<i style="background-image:url(${url});width:1200%;animation-timing-function:steps(12)"></i>`; });
-      engine().then((E) => { if (!ov.isConnected || ov.dataset.code !== code) return; live = true; const cv = document.createElement("canvas"); E.live(cv, code);
-          requestAnimationFrame(() => requestAnimationFrame(() => { if (ov.isConnected) { ov.innerHTML = ""; ov.appendChild(cv); } })); })
+      engine().then((E) => {
+          if (!ov.isConnected || ov.dataset.code !== code) return; live = true;
+          // the canvas goes in at once (hidden on top of the saved picture), then shows after its first frames are drawn
+          const cv = document.createElement("canvas"); cv.style.opacity = "0"; ov.appendChild(cv); E.live(cv, code);
+          setTimeout(() => { if (!cv.isConnected) return; cv.style.opacity = "1"; ov.querySelectorAll(":scope > i").forEach((x) => x.remove()); }, 250); })
         .catch(() => { if (!ov.firstChild) ov.remove(); });
       if (!sheets.has(code)) sheet(code).catch(() => {});   // keep a saved picture for next time
       return;
