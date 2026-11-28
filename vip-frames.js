@@ -43,8 +43,9 @@
     return enginePromise;
   }
   // finished sheets are kept on the phone (Cache Storage), so each frame is drawn only once ever
-  const SHEET_BOX = "vip-frames-v3", sheets = new Map();
-  const metaOf = (code) => (code.startsWith("image:") ? { scale: 1.85, yoff: .022 } : { scale: 1.75, yoff: 0 });
+  const SHEET_BOX = "vip-frames-v4", sheets = new Map();
+  // scale = frame box ÷ photo size (chosen so the gold ring sits just over the photo's edge and moving wings stay inside the box)
+  const metaOf = (code) => (code.startsWith("image:") ? { scale: 1.6, yoff: .022 } : { scale: 1.87, yoff: 0 });
   async function sheetFromBox(code) {
     try { const box = await caches.open(SHEET_BOX); const r = await box.match("/vf/" + code); if (r) return URL.createObjectURL(await r.blob()); } catch {}
     return null;

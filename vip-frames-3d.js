@@ -17,7 +17,7 @@ renderer.setPixelRatio(1); renderer.setSize(SIZE, SIZE, false); renderer.setClea
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .68; renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer), .04).texture;
-const camera = new THREE.PerspectiveCamera(32, 1, .1, 50); camera.position.set(0, 0, 6.5);   // pulled back so crowns, wings and crests are never cut off
+const camera = new THREE.PerspectiveCamera(32, 1, .1, 50); camera.position.set(0, 0, 7.4);   // pulled back so crowns, wings and crests are never cut off
 
 // materials
 const gold=new THREE.MeshPhysicalMaterial({color:0xf2bd55,metalness:1,roughness:.24,clearcoat:.5,clearcoatRoughness:.1,envMapIntensity:1.05});
