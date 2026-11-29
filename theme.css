@@ -490,3 +490,88 @@ html[data-theme="dark"]{
 html[data-theme="dark"] .pill#top-streak,html[data-theme="dark"] .hh-streak{color:var(--amber)}
 html[data-theme="dark"] .pf2-lvbar .tx{color:#ffcf85}
 html[data-theme="dark"] .pf2-name .tag,html[data-theme="dark"] .pf2-langs span.native{color:#7fe6d2}
+
+/* =====================================================================
+   👑 ROYAL look (⚙️ Settings › Look › 👑 Royal) — the same app, dressed in black onyx + polished gold.
+   Only colours, borders and glows change; no layout, so nothing can break. Remove this block to drop it.
+   ===================================================================== */
+html[data-theme="royal"]{
+  color-scheme:dark;
+  --bg:#0b0a0d; --card:#16141a; --ink:#f4efe3; --muted:#a79f92; --line:#2a2630;
+  --brand:#e8b44a; --brand-2:#d99a3a; --brand-ink:#2a1a00; --soft:#2a2214; --soft-2:#1e1a24;
+  --grad:linear-gradient(135deg,#fff1c4 0%,#e8b44a 45%,#b37a1c 100%);
+  --amber:#f6d88a; --amber-soft:#2a2214; --gem:#e0335a;
+  --stage:#120e10; --stage-2:#1a1210;
+  --speak:#3ddc97; --live:#e0335a;
+  --shadow:0 8px 26px rgba(0,0,0,.5); --shadow-lg:0 16px 44px rgba(0,0,0,.6);
+  --gold:linear-gradient(135deg,#fff1c4 0%,#e8b44a 45%,#b37a1c 100%);
+  --gold-line:rgba(232,180,74,.38);
+}
+html[data-theme="royal"] body{background:radial-gradient(90% 40% at 50% 0%,#221a14 0%,#0b0a0d 70%) fixed,#0b0a0d}
+/* buttons + chips: polished gold with dark ink */
+html[data-theme="royal"] .btn{background:var(--gold);color:#2a1a00;box-shadow:0 10px 24px rgba(232,180,74,.28)}
+html[data-theme="royal"] .btn.ghost,html[data-theme="royal"] .btn.line{background:var(--card);color:var(--amber);border:1px solid var(--gold-line);box-shadow:none}
+html[data-theme="royal"] .chip{background:var(--card);border-color:var(--line);color:#d8d1c4}
+html[data-theme="royal"] .chip.on,html[data-theme="royal"] .seg .chip.on{background:var(--gold);color:#2a1a00;border-color:transparent}
+html[data-theme="royal"] .icon-btn{background:var(--card);border-color:var(--gold-line);color:var(--amber)}
+html[data-theme="royal"] input,html[data-theme="royal"] select,html[data-theme="royal"] textarea{background:var(--card);border-color:var(--line);color:var(--ink)}
+html[data-theme="royal"] h1,html[data-theme="royal"] h2.section{color:var(--ink)}
+/* cards, lists, menus: onyx with a fine gold edge */
+html[data-theme="royal"] .card,html[data-theme="royal"] .menu,html[data-theme="royal"] .row-item,html[data-theme="royal"] .room-card,
+html[data-theme="royal"] .pf2-stats,html[data-theme="royal"] .stats3 > div{background:var(--card);border:1px solid var(--line)}
+html[data-theme="royal"] .room-card{border-color:var(--gold-line);background:linear-gradient(160deg,#1f1810 0%,#16141a 60%)}
+html[data-theme="royal"] .room-card h3{color:var(--ink)}
+html[data-theme="royal"] .tag{background:var(--soft);color:var(--amber)}
+html[data-theme="royal"] .tag.live{background:rgba(224,51,90,.16);color:#ff8fa6}
+html[data-theme="royal"] .hero{background:linear-gradient(160deg,#3a2410 0%,#1a1210 55%,#120e10 100%);border:1px solid var(--gold-line);color:var(--ink)}
+html[data-theme="royal"] .hero .stat:first-child{background:var(--gold);color:#2a1a00}
+/* bottom bar: floating onyx, gold for the open section, gold call button */
+html[data-theme="royal"] .tabbar{background:rgba(22,20,26,.95);border-color:var(--gold-line);box-shadow:0 14px 40px rgba(0,0,0,.6)}
+html[data-theme="royal"] .tabbar button{color:var(--muted)}
+html[data-theme="royal"] .tabbar button.on{color:var(--amber);background:rgba(232,180,74,.12)}
+html[data-theme="royal"] .tabbar .callbtn .bub,html[data-theme="royal"] .feed-mode .tabbar .callbtn .bub{background:var(--gold);color:#2a1a00;box-shadow:0 8px 22px rgba(232,180,74,.45),0 0 0 4px var(--bg)}
+html[data-theme="royal"] .feed-mode .tabbar{background:rgba(11,10,13,.92);border-color:var(--gold-line)}
+/* feed: gold-ringed buttons on the right */
+html[data-theme="royal"] .reel .rail-btn > span:first-child{display:grid;place-items:center;width:50px;height:50px;border-radius:50%;font-size:1.45rem;line-height:1;
+  background:rgba(22,20,26,.62);border:1px solid var(--gold-line);box-shadow:0 0 12px rgba(232,180,74,.18);margin-bottom:3px}
+html[data-theme="royal"] .reel .rail-btn.on > span:first-child{border-color:#e0335a;background:rgba(224,51,90,.18)}
+html[data-theme="royal"] .reel-empty{background:radial-gradient(circle at 50% 30%,#3a2410,#000)}
+/* profile: gold cover glow, gold level bar, gold tabs */
+html[data-theme="royal"] .pf2{--pf-bg:var(--bg)}
+html[data-theme="royal"] .pf2-cover:not(.has-img){background-color:#2a1a08;background-image:linear-gradient(160deg,#4a3418 0%,#1e1610 55%,#0b0a0d 100%)}
+html[data-theme="royal"] .pf2 .glass{background:rgba(11,10,13,.6);border:1px solid var(--gold-line);color:var(--amber)}
+html[data-theme="royal"] .pf2-name .tag{background:var(--soft);color:var(--amber)}
+html[data-theme="royal"] .pf2-langs span{background:var(--card);border-color:var(--line)}
+html[data-theme="royal"] .pf2-langs span.native{background:var(--soft);color:var(--amber)}
+html[data-theme="royal"] .pf2-lvbar{background:linear-gradient(90deg,rgba(232,180,74,.16),rgba(232,180,74,.04));border:1px solid var(--gold-line);color:var(--ink)}
+html[data-theme="royal"] .pf2-lvbar .tx{color:var(--amber)}
+html[data-theme="royal"] .pf2-lvbar .bar{background:#26222c}
+html[data-theme="royal"] .pf2-lvbar .bar i{background:linear-gradient(90deg,#b37a1c,#e8b44a,#fff1c4)}
+html[data-theme="royal"] .pf2-tabs button[aria-selected="true"]{color:var(--amber);border-color:#e8b44a}
+html[data-theme="royal"] .pf2-cam{background:var(--gold);color:#2a1a00}
+html[data-theme="royal"] .ptile{background:linear-gradient(160deg,#3a2a55,#1b1426)}
+html[data-theme="royal"] .ring{background:conic-gradient(from 200deg,#fff1c4,#e8b44a,#8c5b12,#fff1c4)}
+/* chats */
+html[data-theme="royal"] .friends-strip .av{box-shadow:0 0 0 2.5px var(--bg),0 0 0 4.5px #e8b44a}
+html[data-theme="royal"] .dmsg.mine .b{background:var(--gold);color:#2a1a00}
+html[data-theme="royal"] .dm-send{background:var(--gold);color:#2a1a00}
+/* sheets (gifts, menus): onyx with a gold top edge */
+html[data-theme="royal"] .sheet{background:linear-gradient(180deg,#1c1820 0%,#110f13 100%);border-top:1px solid rgba(232,180,74,.45);color:var(--ink)}
+html[data-theme="royal"] .gift-item .gp,html[data-theme="royal"] .fl-item.on{color:var(--amber);border-color:#e8b44a}
+/* live room: warm gold stage, gold speaking ring, gold buttons */
+html[data-theme="royal"] .stage-screen{--st-bg1:#1a1014;--st-bg2:#0b0a0d;background:radial-gradient(110% 55% at 50% 0%,#3b2614 0%,var(--st-bg1) 45%,var(--st-bg2) 100%)}
+html[data-theme="royal"] .seat .ring2 .av,html[data-theme="royal"] .aud .av,html[data-theme="royal"] .smsg .av{background:linear-gradient(135deg,#e8b44a,#8c5b12);color:#2a1a00}
+html[data-theme="royal"] .seat.speaking .ring2{box-shadow:0 0 0 3px #e8b44a,0 0 18px 4px rgba(232,180,74,.5)}
+html[data-theme="royal"] .seat.empty .ring2{background:rgba(232,180,74,.05);border:1.5px dashed rgba(232,180,74,.45)}
+html[data-theme="royal"] .stage-screen .topic{background:rgba(232,180,74,.08);border:1px solid rgba(232,180,74,.3)}
+html[data-theme="royal"] .stage-screen .topic .lbl{color:#e8b44a}
+html[data-theme="royal"] .smsg .who{color:#f6d88a}
+html[data-theme="royal"] .smsg.host .who{color:#fff1c4}
+html[data-theme="royal"] .smsg.mine .bub{background:rgba(232,180,74,.22)}
+html[data-theme="royal"] .s-follow{background:var(--gold);color:#2a1a00}
+html[data-theme="royal"] .s-round.on,html[data-theme="royal"] .s-round.send{background:var(--gold);color:#2a1a00}
+html[data-theme="royal"] #chat-new{background:var(--gold);color:#2a1a00}
+html[data-theme="royal"] .s-sub .tg.lv{background:var(--gold);color:#2a1a00}
+/* settings already wear gold: give their night sky an onyx tone */
+html[data-theme="royal"] #screen-settings.st-night{background:radial-gradient(90% 40% at 50% 0%,rgba(232,180,74,.12),transparent 70%),linear-gradient(180deg,#120f14 0%,#0b0a0d 100%)}
+html[data-theme="royal"] .st-night .stc{background:linear-gradient(180deg,rgba(28,24,32,.95),rgba(17,15,19,.95))}

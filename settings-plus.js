@@ -4,13 +4,13 @@
    🚫 Blocked people: see them and unblock */
 (() => {
   const W = {
-    en: { sp_theme: "🌗 Look", sp_auto: "📱 Auto", sp_light: "☀️ Light", sp_dark: "🌙 Dark", sp_friends: "📵 Only my friends can call me", sp_on: "✅ On", sp_off: "Off",
+    en: { sp_theme: "🌗 Look", sp_auto: "📱 Auto", sp_light: "☀️ Light", sp_dark: "🌙 Dark", sp_royal: "👑 Royal", sp_friends: "📵 Only my friends can call me", sp_on: "✅ On", sp_off: "Off",
       sp_friendsOn: "📵 Random calls now only match you with friends (people you follow each other with)", sp_friendsOff: "📞 Random calls can match you with anyone again",
       sp_blocked: "🚫 Blocked people", sp_noBlocked: "You haven't blocked anyone.", sp_unblock: "Unblock", sp_unblocked: "✅ Unblocked" },
-    ckb: { sp_theme: "🌗 ڕووکار", sp_auto: "📱 خۆکار", sp_light: "☀️ ڕووناک", sp_dark: "🌙 تاریک", sp_friends: "📵 تەنها هاوڕێکانم پەیوەندیم پێوە بکەن", sp_on: "✅ داگیرساوە", sp_off: "کوژاوە",
+    ckb: { sp_theme: "🌗 ڕووکار", sp_auto: "📱 خۆکار", sp_light: "☀️ ڕووناک", sp_dark: "🌙 تاریک", sp_royal: "👑 شاهانە", sp_friends: "📵 تەنها هاوڕێکانم پەیوەندیم پێوە بکەن", sp_on: "✅ داگیرساوە", sp_off: "کوژاوە",
       sp_friendsOn: "📵 ئێستا پەیوەندی هەڕەمەکی تەنها لەگەڵ هاوڕێکانت دەبێت (ئەوانەی یەکترتان فۆڵۆو کردووە)", sp_friendsOff: "📞 دووبارە پەیوەندی هەڕەمەکی لەگەڵ هەر کەسێک دەبێت",
       sp_blocked: "🚫 بلۆککراوەکان", sp_noBlocked: "هیچ کەسێکت بلۆک نەکردووە.", sp_unblock: "لابردنی بلۆک", sp_unblocked: "✅ بلۆکەکە لابرا" },
-    ar: { sp_theme: "🌗 المظهر", sp_auto: "📱 تلقائي", sp_light: "☀️ فاتح", sp_dark: "🌙 داكن", sp_friends: "📵 فقط أصدقائي يمكنهم الاتصال بي", sp_on: "✅ مفعّل", sp_off: "متوقف",
+    ar: { sp_theme: "🌗 المظهر", sp_auto: "📱 تلقائي", sp_light: "☀️ فاتح", sp_dark: "🌙 داكن", sp_royal: "👑 ملكي", sp_friends: "📵 فقط أصدقائي يمكنهم الاتصال بي", sp_on: "✅ مفعّل", sp_off: "متوقف",
       sp_friendsOn: "📵 المكالمات العشوائية الآن مع أصدقائك فقط (من تتابعون بعضكم)", sp_friendsOff: "📞 المكالمات العشوائية مع أي شخص من جديد",
       sp_blocked: "🚫 المحظورون", sp_noBlocked: "لم تحظر أحداً.", sp_unblock: "إلغاء الحظر", sp_unblocked: "✅ تم إلغاء الحظر" },
   };
@@ -69,7 +69,7 @@
   html[dir="rtl"] .st-night .tgl.on .sw::after{transform:translateX(-22px)}
   /* look: one long golden pill */
   .st-night .sp-row{flex-direction:column;align-items:stretch;gap:8px}
-  .st-night .sp-theme{margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1.5px solid rgba(226,182,90,.7);border-radius:999px;padding:3px;background:rgba(0,0,0,.35)}
+  .st-night .sp-theme{margin:0;display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1.5px solid rgba(226,182,90,.7);border-radius:999px;padding:3px;background:rgba(0,0,0,.35)}
   .st-night .sp-theme button{border:0;background:none;color:var(--ink2);border-radius:999px;padding:7px 4px}
   .st-night .sp-theme button.on{background:linear-gradient(180deg,#f7d98b,#d9a441);color:#2a1a00;box-shadow:0 0 10px rgba(243,204,107,.55)}
   .st-night .st-lang{padding:6px 10px 10px}
@@ -82,7 +82,7 @@
   function setMode(m) {
     try { if (m === "auto") localStorage.removeItem("themeMode"); else localStorage.setItem("themeMode", m); } catch {}
     if (m === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", m);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", m === "light" ? "#f2f5f3" : m === "dark" ? "#08110f" : "#0c1a17");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", m === "light" ? "#f2f5f3" : m === "dark" ? "#08110f" : m === "royal" ? "#0b0a0d" : "#0c1a17");
   }
 
   window.SettingsPlus = {
@@ -92,7 +92,8 @@
       return `<div class="sp-row"><span>${esc(t("sp_theme"))}</span><span class="sp-theme" id="sp-theme">
           <button type="button" data-tm="auto" class="${m === "auto" ? "on" : ""}">${esc(t("sp_auto"))}</button>
           <button type="button" data-tm="light" class="${m === "light" ? "on" : ""}">${esc(t("sp_light"))}</button>
-          <button type="button" data-tm="dark" class="${m === "dark" ? "on" : ""}">${esc(t("sp_dark"))}</button></span></div>`;
+          <button type="button" data-tm="dark" class="${m === "dark" ? "on" : ""}">${esc(t("sp_dark"))}</button>
+          <button type="button" data-tm="royal" class="${m === "royal" ? "on" : ""}">${esc(t("sp_royal"))}</button></span></div>`;
     },
     friendsHtml: () => `<button type="button" id="sp-friends" class="tgl">${esc(t("sp_friends"))}<span class="end" id="sp-friends-st">…</span><span class="sw" aria-hidden="true"></span></button>`,
     blockedHtml: () => `<button type="button" id="sp-blocked">${esc(t("sp_blocked"))}<span class="end">${blocked.size || ""}</span><span class="chev">›</span></button>`,
