@@ -75,6 +75,11 @@
   document.head.appendChild(css);
 
   const idCache = new Map(), styleCache = new Map();
+  // ⚡ IDs + badge looks seen before are kept on the phone, so the badge shows the moment a profile opens
+  const ID_KEY = "pid_cache";
+  try { for (const [u, [pid, st]] of Object.entries(JSON.parse(localStorage.getItem(ID_KEY) || "{}"))) { if (pid) idCache.set(u, pid); if (st) styleCache.set(u, st); } } catch {}
+  let idSaveT = 0;
+  const saveIds = () => { clearTimeout(idSaveT); idSaveT = setTimeout(() => { try { const o = {}; let n = 0; for (const [u, pid] of [...idCache].reverse()) { if (n++ >= 300) break; o[u] = [pid, styleCache.get(u) || null]; } localStorage.setItem(ID_KEY, JSON.stringify(o)); } catch {} }, 800); };
   const fmtId = (n) => String(n || "");
   // 💎 which kind of nice ID (normal IDs have 10 digits)
   const niceTier = (id) => {
@@ -134,13 +139,21 @@
     async fillId(root, userId) {
       const el = root.querySelector(".pf2-idline"); if (!el || !userId) return;
       let id = idCache.get(userId);
-      if (id == null) {
-        try { const { data, error } = await sb.rpc("public_id_of", { p_user: userId }); if (error) return; id = data; idCache.set(userId, id); } catch { return; }
-      }
+      const known = id != null && styleCache.has(userId);
+      // ask the server in the background; shown at once from what we already know, redrawn only if it changed
+      const fresh = Promise.all([
+        sb.rpc("public_id_of", { p_user: userId }).then((r) => (r.error ? null : r.data), () => null),
+        sb.rpc("id_badge_style", { p_user: userId }).then((r) => r.data || "fire", () => "fire"),
+      ]).then(([pid, st]) => {
+        if (pid == null) return;
+        const changed = pid !== idCache.get(userId) || st !== styleCache.get(userId);
+        idCache.set(userId, pid); styleCache.set(userId, st); saveIds();
+        if (changed && known && el.isConnected) window.PeopleSearch.fillId(root, userId);
+      });
+      if (!known) { await fresh; id = idCache.get(userId); }
       if (!id || !el.isConnected) return;
       if (window.FireId) { el.classList.remove("nice"); el.classList.add("fire"); el.hidden = false;
-        let style = styleCache.get(userId);
-        if (!style) { try { const { data } = await sb.rpc("id_badge_style", { p_user: userId }); style = data || "fire"; } catch { style = "fire"; } styleCache.set(userId, style); }
+        const style = styleCache.get(userId) || "fire";
         if (!el.isConnected) return;
         FireId.render(el, fmtId(id), style).catch(() => { el.classList.remove("fire"); el.textContent = `${t("idLbl")}: ${fmtId(id)}`; }); } // 🔥 everyone's ID on the fire plate
       else if (niceTier(id)) { el.classList.add("nice"); el.innerHTML = idBadge(id); } // 💎 a bought nice ID shines

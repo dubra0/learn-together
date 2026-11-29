@@ -1012,8 +1012,25 @@ function bumpCombo(g, to, key, fromId, add = 1) {
    - big gifts: one at a time, at most 20 waiting; more than that are only counted (x…), not piled up */
 const SMALL_MAX = 100, BIG_WAIT_MAX = 3;
 let lastSmall = 0, lastSound = 0;
+// 📵 gifts play only while you are looking at the live: not when you left / minimised it, opened another page,
+// or turned the screen off (nothing runs in the background, and nothing piles up for later)
+function liveOnScreen() {
+  if (document.hidden) return false;
+  const r = document.getElementById("screen-room");
+  if (!r || r.hidden) return false;
+  if (window.LiveLook?.isMinimized?.()) return false;
+  return true;
+}
+function stopAllGifts() {
+  pending = 0; queueP = Promise.resolve(); parts = []; emitters = [];
+  fx.querySelectorAll(":scope > :not(#tgfx-glow):not(#tgfx-c)").forEach((n) => { n.querySelectorAll("video").forEach((v) => { try { v.pause(); } catch {} }); n.remove(); });
+  try { cx.clearRect(0, 0, W, H); } catch {}
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopAllGifts(); });
+setInterval(() => { if (!liveOnScreen() && (pending || fx.children.length > 2)) stopAllGifts(); }, 1000);
 function playGift(id, fromName, toName, fromId, opts) {
   const meta = BY_ID[id]; if (!meta) return;
+  if (!liveOnScreen()) return;
   const qty = Math.max(1, Math.min(10000, Math.floor(Number(opts?.qty) || 1)));
   const price = Number(opts?.price);
   const g = { ...meta, say: sayFor(id) };
@@ -1048,8 +1065,8 @@ function warmGift(id) { const g = BY_ID[id]; if (g?.video) { try { audio(); } ca
 function queueBig(g, to) {
   pending++;
   const ready = mediaReady(g);   // start loading now, even while an earlier gift is still playing
-  queueP = queueP.then(() => ready).then(() => { activeSize = SIZE[g.id] || 0; return g.run(g, to); })
-    .catch((e) => console.warn("gift fx", e)).finally(() => { activeSize = 0; pending--; });
+  queueP = queueP.then(() => ready).then(() => { if (!liveOnScreen()) return; activeSize = SIZE[g.id] || 0; return g.run(g, to); })
+    .catch((e) => console.warn("gift fx", e)).finally(() => { activeSize = 0; pending = Math.max(0, pending - 1); });
 }
 // 📏 the size the admin chose for each gift (from the admin panel); 0 / missing = the gift's own size
 const SIZE = {};

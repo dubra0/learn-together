@@ -344,8 +344,12 @@ async function rcSearch() {
   rcPrepMic();   // ⚡ the microphone is opened while we look for someone, so the voice starts the moment you are matched
   let f = 0; clearInterval(RC.flagT);
   RC.flagT = setInterval(() => { const x = document.getElementById("rc-flags"); if (x) x.textContent = RC_FLAGS[f++ % RC_FLAGS.length]; }, 450);
+  let busy = false;
   const tick = async () => {
-    const { data, error } = await sb.rpc("rc_join");
+    if (busy) return;   // never two questions at the same time
+    busy = true;
+    let data, error;
+    try { ({ data, error } = await sb.rpc("rc_join")); } finally { busy = false; }
     if (!RC.poll) return; // cancelled meanwhile
     if (error) { console.warn(error); return; }
     const r = Array.isArray(data) ? data[0] : data;
@@ -355,7 +359,7 @@ async function rcSearch() {
     else if (r?.o_status === "adult") { rcStopSearch(); RC.st && (RC.st.o_adult = false); rcView("start"); rcSearch(); }
   };
   clearInterval(RC.poll);
-  RC.poll = setInterval(tick, 1200); // ⚡ look for a partner a bit more often (was every 2 s)
+  RC.poll = setInterval(tick, 700); // ⚡ the second person learns about the match sooner (was every 1.2 s)
   tick();
 }
 
@@ -364,7 +368,9 @@ async function rcConnect(roomId, partnerId) {
   RC.partner = partnerId; RC.talked = 0; RC.unsent = 0; RC.ending = false; RC.muted = false; RC.silent = false;
   // ⚡ ask for the call ticket and the partner's profile at the same time (not one after the other)
   const tokenP = sb.functions.invoke(CONFIG.FUNCTION, { body: { roomId, action: "rc_token" } });
-  RC.pProf = (typeof getProfile === "function" ? await getProfile(partnerId).catch(() => null) : null) || { id: partnerId, name: t("guest") };
+  // ⚡ the partner's name/photo is shown from memory at once if known; the call never waits for it
+  const cached = typeof profileCache !== "undefined" ? profileCache.get(partnerId) : null;
+  RC.pProf = cached || (typeof getProfile === "function" ? await Promise.race([getProfile(partnerId).catch(() => null), new Promise((r) => setTimeout(r, 400))]) : null) || { id: partnerId, name: t("guest") };
   const el = rcEl();
   el.querySelector("#rc-pav").innerHTML = avHtml(RC.pProf.name, RC.pProf.avatar_url, "lg");
   el.querySelector("#rc-pname").textContent = `${RC.pProf.name || t("guest")} ${flag(RC.pProf.country) || ""}`.trim();

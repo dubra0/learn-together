@@ -928,8 +928,14 @@ function renderPfContent(root) {
   }));
   box.querySelectorAll('[data-act="newpost"]').forEach((b) => b.addEventListener("click", openCompose));
 }
+// ⚡ a profile opened before shows its numbers and posts at once (from memory / the phone), then updates quietly
+const pfExtraCache = new Map();
+try { const s = JSON.parse(localStorage.getItem("pf_me_cache") || "null"); if (s && s.id) pfExtraCache.set(s.id, s); } catch {}
+const pfKey = (c, posts) => JSON.stringify([c?.following, c?.followers, (posts || []).map((x) => [x.id, x.like_count, x.comment_count, x.pinned])]);
 async function loadPfExtras(root) {
   const p = root._p;
+  const hit = pfExtraCache.get(p.id);
+  if (hit) paintPfExtras(root, p, hit.c, hit.posts, null);
   const [c, posts, live] = await Promise.all([
     followCounts(p.id),
     sb.from("posts").select("*").eq("user_id", p.id).order("created_at", { ascending: false }).limit(60),
@@ -937,14 +943,30 @@ async function loadPfExtras(root) {
       : sb.from("rooms").select("id,title,language,starts_at").eq("host_id", p.id).eq("is_live", true).order("created_at", { ascending: false }).limit(3),
   ]);
   if (root._p !== p) return;
-  root._posts = posts.data || [];
+  const fresh = posts.data || [];
+  const same = hit && pfKey(hit.c, hit.posts) === pfKey(c, fresh);
+  const entry = { id: p.id, c, posts: fresh };
+  pfExtraCache.set(p.id, entry);
+  if (pfExtraCache.size > 40) pfExtraCache.delete(pfExtraCache.keys().next().value);
+  if (root._isMe) { try { localStorage.setItem("pf_me_cache", JSON.stringify({ ...entry, posts: fresh.slice(0, 30) })); } catch {} }
+  paintPfExtras(root, p, c, fresh, live.data || [], same);
+}
+function paintPfExtras(root, p, c, postsData, liveData, onlyLive) {
+  if (root._p !== p) return;
+  if (onlyLive) return paintPfLive(root, liveData);
+  root._posts = (postsData || []).slice();
   if (window.FeedPlus) root._posts = FeedPlus.sortPinned(root._posts); // 📌 pinned posts first
   root._posts.forEach((x) => feedCache.set(x.id, x));
   const likes = root._posts.reduce((s, x) => s + (x.like_count || 0), 0);
   const n = { following: c.following, followers: c.followers, likes };
   root.querySelectorAll(".pf2-stats [data-n]").forEach((b) => { b.textContent = fmtNum(n[b.dataset.n] || 0); });
+  paintPfLive(root, liveData);
+  renderPfContent(root);
+}
+function paintPfLive(root, liveData) {
+  if (!liveData) return;   // (from memory: the live box waits for the fresh answer)
   // 🔴 hosting a live right now? (scheduled rooms that haven't started don't count)
-  const room = (live.data || []).find((r) => !r.starts_at || new Date(r.starts_at).getTime() <= Date.now());
+  const room = liveData.find((r) => !r.starts_at || new Date(r.starts_at).getTime() <= Date.now());
   const lb = root.querySelector(".pf2-livebox");
   if (lb) {
     lb.innerHTML = room ? `<button type="button" class="pf2-live"><span class="eq"><i></i><i></i><i></i></span>
@@ -952,7 +974,6 @@ async function loadPfExtras(root) {
       <span class="go">${esc(t("pf_goIn"))}</span></button>` : "";
     lb.querySelector(".pf2-live")?.addEventListener("click", () => openRoomLink(room.id));
   }
-  renderPfContent(root);
 }
 function wireProfileCard(root, p, isMe, rerender) {
   root._p = p; root._isMe = isMe; root._posts = null; root._pfTab = "posts";
