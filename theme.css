@@ -71,6 +71,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 .feed-mode .tabbar{background:rgba(10,14,13,.72);border-color:rgba(255,255,255,.08);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .feed-mode .tabbar button.on{color:#fff;background:rgba(255,255,255,.14)}
 .reel{height:100vh;height:100dvh}
+/* 📹 camera lives: "Soon" */
+#room-media .chip.soon{opacity:.55;cursor:not-allowed}
+#room-media .soon-tag{display:inline-block;margin-inline-start:4px;padding:1px 7px;border-radius:999px;background:linear-gradient(135deg,#ffd76a,#e8a920);color:#2a1a00;font-size:.68rem;font-weight:900;vertical-align:middle}
 /* ⚡ speed: posts that are off the screen are not drawn at all; the blurred photo behind a post is drawn once */
 #feed-list .reel{content-visibility:auto;contain-intrinsic-size:auto 100dvh}
 .reel-bg{transform:translateZ(0)}

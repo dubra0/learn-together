@@ -543,7 +543,8 @@ function reloadRoomsSoon() { clearTimeout(reloadTimer); reloadTimer = setTimeout
 
 /* ---------------- Create room ---------------- */
 let createType = "public", createWhen = "now", createMedia = "voice";
-$("#room-media").addEventListener("click", (e) => { const c = e.target.closest("[data-v]"); if (c) setSeg("#room-media", (createMedia = c.dataset.v)); });
+// 📹 camera lives are closed for now ("Soon"): only voice can be picked
+$("#room-media").addEventListener("click", (e) => { const c = e.target.closest("[data-v]"); if (c && !c.disabled && c.dataset.v !== "video") setSeg("#room-media", (createMedia = c.dataset.v)); });
 $("#new-room-btn").addEventListener("click", () => {
   if (profile?.banned) return toast(t("e_banned"));
   $("#room-title").value = "";
@@ -590,7 +591,7 @@ $("#create-form").addEventListener("submit", async (e) => {
     is_private: createType === "private",
     join_code: createType === "private" ? String(Math.floor(100000 + Math.random() * 900000)) : null,
     starts_at: startsAt, max_people: Number($("#room-max").value) || 20,
-    ...(createMedia === "video" ? { video: true } : {}),
+    // (camera lives are closed for now — a room is always voice only)
   };
   const { data, error } = await sb.from("rooms").insert(row).select().single();
   btn.disabled = false;
@@ -2870,6 +2871,24 @@ async function renderFeedTab() {
   box.onscroll = () => { if (box.scrollTop + box.clientHeight * 2.5 > box.scrollHeight) loadMoreFeed(); };
   await loadMoreFeed(true);
 }
+// 👀 posts I have looked at (kept on the phone for 3 days, at most 400) — they are shown lower next time
+const FEED_SEEN = "feed_seen";
+function feedSeen() {
+  try { const o = JSON.parse(localStorage.getItem(FEED_SEEN) || "{}"), now = Date.now(); for (const k in o) if (now - o[k] > 3 * 864e5) delete o[k]; return o; } catch { return {}; }
+}
+let _seenObs = null, seenSaveT = 0, seenAdd = {};
+function seenObserver() {
+  if (_seenObs) return _seenObs;
+  _seenObs = new IntersectionObserver((entries) => entries.forEach((en) => {
+    if (!en.isIntersecting || en.intersectionRatio < 0.6) return;
+    const id = en.target.dataset.post; if (!id) return;
+    seenAdd[id] = Date.now(); _seenObs.unobserve(en.target);
+    clearTimeout(seenSaveT); seenSaveT = setTimeout(() => {
+      try { const o = { ...feedSeen(), ...seenAdd }; seenAdd = {}; const keys = Object.keys(o).sort((a, b) => o[b] - o[a]).slice(0, 400); const out = {}; keys.forEach((k) => (out[k] = o[k])); localStorage.setItem(FEED_SEEN, JSON.stringify(out)); } catch {}
+    }, 1000);
+  }), { threshold: [0.6] });
+  return _seenObs;
+}
 async function loadMoreFeed(first) {
   if (feedLoading || feedDone) return;
   feedLoading = true;
@@ -2892,7 +2911,10 @@ async function loadMoreFeed(first) {
       const act = 1 + (p.like_count || 0) * 2 + (p.comment_count || 0) * 4 + (p.view_count || 0) * 0.05 + (p.repost_count || 0) * 3;
       return act / Math.pow(hrs + 2, 1.2);
     };
-    const posts = (data || []).filter((p) => !blocked.has(p.user_id)).sort((a, b) => hot(b) - hot(a));
+    // 🔀 every refresh is different: posts you already saw go far down, and a little luck mixes the rest
+    const seen = feedSeen();
+    const score = (p) => hot(p) * (seen[p.id] ? 0.12 : 1) * (0.55 + Math.random() * 0.9);
+    const posts = (data || []).filter((p) => !blocked.has(p.user_id)).map((p) => [score(p), p]).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
     if ((data || []).length < BATCH) feedDone = true;
     if (data && data.length) feedLast = data[data.length - 1].created_at;
     await hydratePosts(posts);
@@ -2907,6 +2929,7 @@ async function loadMoreFeed(first) {
     const tmp = document.createElement("div");
     tmp.innerHTML = posts.map(reelHtml).join("");
     wireReels(tmp);
+    tmp.querySelectorAll(".reel[data-post]").forEach((el) => seenObserver().observe(el));
     [...tmp.children].forEach((el) => $("#feed-list").appendChild(el));
   } finally { feedLoading = false; }
 }
@@ -3085,7 +3108,7 @@ async function startLives() {
         <button type="button" class="btn" id="go-live">🔴 ${esc(t("startLive"))}</button></div></section>`;
       $("#go-live").addEventListener("click", () => {
         currentTab = "rooms"; renderTab(); $("#new-room-btn").click();
-        setSeg("#room-media", (createMedia = "video"));
+        setSeg("#room-media", (createMedia = "voice"));   // camera lives: soon
       });
     }
     return;

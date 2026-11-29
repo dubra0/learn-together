@@ -720,7 +720,8 @@ code{background:var(--soft);padding:1px 6px;border-radius:6px;direction:ltr;disp
       <label class="lbl" data-i18n="roomMedia"></label>
       <div class="seg" id="room-media">
         <button type="button" class="chip on" data-v="voice" data-i18n="voiceOnly"></button>
-        <button type="button" class="chip" data-v="video" data-i18n="voiceVideo"></button>
+        <!-- 📹 camera lives are closed for now: voice only. The camera choice shows "Soon" and can't be picked. -->
+        <button type="button" class="chip soon" data-v="video" disabled aria-disabled="true"><span data-i18n="voiceVideo"></span> <small class="soon-tag">Soon</small></button>
       </div>
       <label class="lbl" data-i18n="roomType"></label>
       <div class="seg" id="room-type">
