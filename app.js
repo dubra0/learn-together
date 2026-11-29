@@ -1277,6 +1277,27 @@ function viewPhoto(p, i, isMe) {
   });
 }
 
+/* 👑 a new level shows everywhere in the same second: my/their profile badge + level bar, and the seats in a live */
+function refreshLevel(userId, coins) {
+  if (!userId || !Number.isFinite(Number(coins))) return;
+  const c = profileCache.get(userId); if (c) c.gift_coins = Math.max(c.gift_coins || 0, Number(coins));
+  const isMe = typeof me !== "undefined" && me && userId === me.id;
+  if (isMe && profile) profile.gift_coins = Math.max(profile.gift_coins || 0, Number(coins));
+  const p = isMe ? profile : c || { gift_coins: Number(coins) };
+  const roots = [];
+  if (isMe) roots.push(document.getElementById("tab-me"));
+  if (typeof pfId !== "undefined" && pfId === userId) roots.push(document.getElementById("pf-body"));
+  for (const root of roots) {
+    if (!root) continue;
+    const lv = root.querySelector(".pf2-lv"); if (lv) lv.innerHTML = lvHtml(p);
+    const bar = root.querySelector(".pf2-lvbar");
+    if (bar) { const tmp = document.createElement("div"); tmp.innerHTML = pfLevelBarHtml(p); bar.innerHTML = tmp.firstElementChild.innerHTML; }
+  }
+  window.LiveLook?.setLevel?.(userId, coinLevel(Number(p.gift_coins || coins)));
+  if (lk && currentRoom) renderPeople();
+}
+window.refreshLevel = refreshLevel;
+
 /* ---------------- "X followed you" notifications ---------------- */
 let newFollowers = 0, followChannel = null;
 function renderMeBadge() {
@@ -1597,6 +1618,9 @@ async function joinRoom(row, code) {
   if ($("#bg-btn")) $("#bg-btn").hidden = true;
   show("screen-room");
 
+  // ⚡ the host's microphone is opened at the same time as the entry ticket is fetched (not after connecting)
+  let preMic = null;
+  if (row.host_id === me?.id) { try { preMic = LivekitClient.createLocalAudioTrack({ echoCancellation: true, noiseSuppression: true, autoGainControl: true }).catch(() => null); } catch {} }
   try {
     const { data: { session } } = await sb.auth.getSession();
     accessToken = session?.access_token || null;
@@ -1689,7 +1713,7 @@ async function joinRoom(row, code) {
         if (topic === "lv" && msg?.type === "levelup" && Number.isInteger(msg.lv) && msg.lv >= 2 && msg.lv <= 100 && !blocked.has(p.identity)) {
           window.LevelFX?.levelup(p.name || t("guest"), msg.lv);
           addSystem(t("lx_sys", { name: p.name || t("guest"), lv: msg.lv }));
-          const c = profileCache.get(p.identity); if (c && typeof msg.coins === "number") c.gift_coins = Math.max(c.gift_coins || 0, msg.coins);
+          if (typeof msg.coins === "number") refreshLevel(p.identity, msg.coins);   // their new level on the seats + profile at once
         }
         if (topic !== "control" || !msg) return;
         const fromHost = p.identity === currentRoom?.host_id;
@@ -1711,12 +1735,17 @@ async function joinRoom(row, code) {
 
     await room.connect(data.url, data.token);
     renderPeople(); $("#room-status").textContent = ""; // ⚡ show the seats as soon as we are in, before the mic is ready
-    try { await room.startAudio(); } catch {}
-    if (room.localParticipant.permissions?.canPublish) {
+    // ⚡ hearing the others and sending my voice start together (before: one after the other)
+    const canPub = !!room.localParticipant.permissions?.canPublish;
+    const micUp = async () => {
+      if (!canPub) { (await preMic)?.stop(); return; }
+      const tr = await preMic;
+      if (tr && tr.mediaStreamTrack?.readyState === "live") { try { await room.localParticipant.publishTrack(tr); return; } catch {} }
       try { await room.localParticipant.setMicrophoneEnabled(true); } catch (err) { console.warn(err); toast(t("micDenied")); }
-      // camera room: the host starts on camera
-      if (row.video) await cameraOn();
-    }
+    };
+    await Promise.all([room.startAudio().catch(() => {}), micUp()]);
+    // camera room: the host starts on camera
+    if (canPub && row.video) await cameraOn();
     $("#mic-btn").disabled = false;
     addSystem(t("connected"));
     window.showEntranceFor?.(me.id); // 🎉 Lv 25+: my own name shows for 2 s too
@@ -1726,6 +1755,7 @@ async function joinRoom(row, code) {
     showLiveHint();
   } catch (err) {
     console.error(err);
+    try { (await preMic)?.stop(); } catch {}
     const msg = err?.message || String(err);
     const link = roomLink({ ...row, join_code: currentCode || row.join_code });
     await leaveRoom();

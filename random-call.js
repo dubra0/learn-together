@@ -221,7 +221,7 @@ function rcEl() {
   q("#rc-close").addEventListener("click", closeRandomCall);
   q("#rc-go").addEventListener("click", rcSearch);
   q("#rc-again").addEventListener("click", rcSearch);
-  q("#rc-cancel").addEventListener("click", () => { rcStopSearch(); sb.rpc("rc_leave"); rcView("start"); rcLoadStatus(); });
+  q("#rc-cancel").addEventListener("click", () => { rcStopSearch(); rcDropMic(); sb.rpc("rc_leave"); rcView("start"); rcLoadStatus(); });
   q("#rc-home").addEventListener("click", () => { rcView("start"); rcLoadStatus(); });
   q("#rc-end").addEventListener("click", () => rcEndCall("me"));
   q("#rc-next").addEventListener("click", async () => { await rcEndCall("next"); rcSearch(); });
@@ -264,7 +264,7 @@ function rcEl() {
   el.addEventListener("click", (e) => { const b = e.target.closest("[data-rcbuy]"); if (b) rcBuy(b.dataset.rcbuy); });
   return el;
 }
-function rcView(name) { const el = rcEl(); el.querySelectorAll(".rc-v").forEach((v) => (v.hidden = v.id !== "rc-" + name)); }
+function rcView(name) { if (name === "start" || name === "done") rcDropMic(); const el = rcEl(); el.querySelectorAll(".rc-v").forEach((v) => (v.hidden = v.id !== "rc-" + name)); }
 
 async function openRandomCall() {
   if (typeof lk !== "undefined" && lk) return toast(t("rc_inLive"));
@@ -324,12 +324,24 @@ function rcAskAdult() {
 
 /* ---------- searching ---------- */
 function rcStopSearch() { clearInterval(RC.poll); clearInterval(RC.flagT); RC.poll = 0; }
+// a microphone track made before the call starts (published right after connecting, no extra wait)
+function rcPrepMic() {
+  if (RC.preMic) return RC.preMic;
+  const opts = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+  RC.preMic = LivekitClient.createLocalAudioTrack(opts).catch(() => null);
+  return RC.preMic;
+}
+async function rcDropMic() {   // give the microphone back (search cancelled / call over)
+  const p = RC.preMic; RC.preMic = null;
+  try { const tr = await p; tr?.stop(); } catch {}
+}
 async function rcSearch() {
   if (!RC.st || !RC.st.o_adult) {
     await rcLoadStatus();
     if (!RC.st?.o_adult) { const ok = await rcAskAdult(); if (!ok) return; RC.st && (RC.st.o_adult = true); }
   }
   rcView("search");
+  rcPrepMic();   // ⚡ the microphone is opened while we look for someone, so the voice starts the moment you are matched
   let f = 0; clearInterval(RC.flagT);
   RC.flagT = setInterval(() => { const x = document.getElementById("rc-flags"); if (x) x.textContent = RC_FLAGS[f++ % RC_FLAGS.length]; }, 450);
   const tick = async () => {
@@ -386,9 +398,17 @@ async function rcConnect(roomId, partnerId) {
       .on(E.ParticipantDisconnected, () => { if (!RC.ending) rcEndCall("them"); })
       .on(E.ActiveSpeakersChanged, (sp) => el.querySelector("#rc-ring").classList.toggle("talk", sp.some((p) => p.identity === partnerId)))
       .on(E.Disconnected, () => { if (!RC.ending && RC.room === room) rcEndCall("them"); });
+    const micP = rcPrepMic();   // (already open from the search in most cases)
     await room.connect(data.url, data.token);
-    // ⚡ sound and mic start together
-    await Promise.all([room.startAudio().catch(() => {}), room.localParticipant.setMicrophoneEnabled(true)]);
+    // ⚡ sound and mic start together — the ready-made mic track is sent at once (no second "open the mic" wait)
+    const pubMic = async () => {
+      const tr = await micP; RC.preMic = null;
+      if (tr && tr.mediaStreamTrack?.readyState === "live") {
+        try { await room.localParticipant.publishTrack(tr, typeof VOICE_PUBLISH === "function" ? VOICE_PUBLISH() : undefined); return; } catch {}
+      }
+      await room.localParticipant.setMicrophoneEnabled(true);
+    };
+    await Promise.all([room.startAudio().catch(() => {}), pubMic()]);
     // the other person never came: find someone else
     clearTimeout(RC.joinWait);
     if (!room.remoteParticipants.size) RC.joinWait = setTimeout(async () => { if (RC.room === room && !room.remoteParticipants.size) { await rcEndCall("quiet"); rcSearch(); } }, 15000);
@@ -427,6 +447,7 @@ async function rcEndCall(why) {
   if (RC.unsent > 0) { const n = RC.unsent; RC.unsent = 0; await rcSendTime(n); }
   const room = RC.room; RC.room = null;
   try { await room?.disconnect(); } catch {}
+  rcDropMic();
   document.querySelectorAll("#rc-audio audio").forEach((a) => a.remove());
   try { await sb.rpc("rc_leave"); } catch {}
   if (why === "next" || why === "quiet") return;

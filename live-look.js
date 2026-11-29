@@ -270,6 +270,14 @@
       batch.get(id)({ lv: p && typeof coinLevel === "function" ? coinLevel(p) : null, vip: vipSet.has(id), pid: p?.public_id || null });
     });
   }
+  // 👑 someone reached a new level: their next chat lines and (if they host) the top card show it at once
+  async function setLevel(id, lv) {
+    if (!id || !lv) return;
+    let old = {}; try { old = (await (who.get(id) || Promise.resolve({}))) || {}; } catch {}
+    who.set(id, Promise.resolve({ ...old, lv }));
+    const r = typeof currentRoom !== "undefined" ? currentRoom : null;
+    if (r && r.host_id === id && headInfo) { headInfo.lv = lv; putTags(); }
+  }
   async function decorateMsg(div, p) {
     if (!p?.identity) return;
     let i; try { i = await infoOf(p.identity); } catch { return; }
@@ -322,7 +330,7 @@
     if (typeof lk !== "undefined" && lk && currentRoom) { show("screen-room"); if (typeof renderPeople === "function") renderPeople(); }
   }
 
-  window.LiveLook = { header, isMinimized: () => minimized, restore, decorateMsg, decorateSys };
+  window.LiveLook = { header, isMinimized: () => minimized, restore, decorateMsg, decorateSys, setLevel };
 
   // keep everything up to date while a live is open (cheap checks)
   setInterval(() => {

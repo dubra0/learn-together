@@ -5,9 +5,9 @@
    and then simply played back by the browser (a CSS animation, no drawing work at all). Next time it shows instantly.
    API: FireId.render(element, id, design = "fire", { still }) */
 (function () {
-  const CSSW = 170;
-  const DPR = Math.min(2.5, Math.max(2, window.devicePixelRatio || 2));
-  const OW = Math.round(CSSW * DPR);
+  const CSSW = 100;
+  // always drawn at a high resolution (640 px wide) and shrunk by the browser, so it is razor-sharp at any size
+  const OW = 640;
   const LOOP = 2, FR = 20, TAU = Math.PI * 2;
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const FAR = [-9999, -9999, 1];
@@ -246,11 +246,11 @@ void main(){
   }
 
   const css = document.createElement("style");
-  css.textContent = `.pf2-idline.fire{display:block;margin:22px auto 0;padding:0;line-height:0;background:none;border:0;cursor:pointer}
+  css.textContent = `.pf2-idline.fire{display:block;margin:16px auto 0;padding:0;line-height:0;background:none;border:0;cursor:pointer}
   .pf2-idline.fire::after{content:none}
   .pf2-idline.fire .fid-cv,.pf2-idline.fire .fid-box{display:block;width:${CSSW}px;max-width:78vw;height:auto}
   .fid-box{overflow:hidden;contain:strict;position:relative}
-  .fid-strip{display:block;width:100%;height:auto;animation:fidplay ${LOOP}s steps(${FR}) infinite;will-change:transform}
+  .fid-strip{display:block;width:100%;height:auto;image-rendering:auto;animation:fidplay ${LOOP}s steps(${FR}) infinite;will-change:transform}
   @keyframes fidplay{to{transform:translateY(-100%)}}
   @media (prefers-reduced-motion:reduce){.fid-strip{animation:none}}`;
   document.head.appendChild(css);

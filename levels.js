@@ -71,6 +71,8 @@
   /* 🎉 level-up: the name, big, in the middle of the live */
   let luT = 0;
   function levelup(name, L) {
+    // the big level-up screen is switched off (the owner asked): the new level just shows at once on the badge
+    if (!window.LX_SHOW_LEVELUP) return;
     const h = host(); if (!h || !(L >= 2 && L <= 100)) return;
     h.querySelector(".lx-lu")?.remove(); clearTimeout(luT);
     const P = L >= 20 ? pal(L) : { a: "#ffffff", b: "#2fd1b3", c: "#0b8f7a" };

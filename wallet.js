@@ -313,6 +313,7 @@ async function sendBatch(q) {
       const before = coinLevel(profile.gift_coins || 0);
       profile.gift_coins = (profile.gift_coins || 0) + g.price * sent;
       const after = coinLevel(profile.gift_coins);
+      window.refreshLevel?.(me.id, profile.gift_coins);   // my level badge + level bar move at once
       if (after > before && currentRoom && typeof lk !== "undefined" && lk) {
         window.LevelFX?.levelup(profile.name || "", after);
         if (typeof addSystem === "function") addSystem(t("lx_sys", { name: profile.name || "", lv: after }));

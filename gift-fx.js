@@ -156,7 +156,10 @@ function loop(now) {
 function el(cls, html, style) { const d = document.createElement("div"); d.className = cls; if (html != null) d.innerHTML = html; if (style) Object.assign(d.style, style); fx.appendChild(d); return d; }
 function actor(glyph, vmin) { return el("tg-actor", glyph, { fontSize: vmin + "vmin" }); }
 const T = (x, y, s = 1, r = 0, fl = 1) => `translate(-50%,-50%) translate(${x}vw,${y}vh) scale(${s * fl},${s}) rotate(${r}deg)`;
+// ☀️ the coloured "sun" light behind gifts and the sun rays are switched off (the owner asked) — gifts show on their own
+const NO_SUN = true;
 function glow(color, ms, peak = 1) {
+  if (NO_SUN) return wait(ms);
   const g = $("#tgfx-glow"); g.style.background = `radial-gradient(circle at 50% 50%, ${color} 0%, rgba(10,4,30,.82) 70%)`;
   return g.animate([{ opacity: 0 }, { opacity: peak, offset: 0.12 }, { opacity: peak, offset: 0.85 }, { opacity: 0 }], { duration: ms, fill: "forwards" }).finished;
 }
@@ -169,6 +172,7 @@ function rings(color = "#ffcf4d", n = 3) {
   }
 }
 function rays(ms) {
+  if (NO_SUN) return;
   const r = el("tg-rays");
   r.animate([{ opacity: 0, transform: "rotate(0deg) scale(.6)" }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.85 }, { opacity: 0, transform: "rotate(90deg) scale(1)" }], { duration: ms, fill: "forwards" }).finished.then(() => r.remove());
 }
