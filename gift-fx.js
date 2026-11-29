@@ -1023,6 +1023,8 @@ function liveOnScreen() {
 }
 function stopAllGifts() {
   pending = 0; queueP = Promise.resolve(); parts = []; emitters = [];
+  // silence every gift sound right now (the next gift wakes the sound up again)
+  try { if (ac && ac.state === "running") ac.suspend(); } catch {}
   fx.querySelectorAll(":scope > :not(#tgfx-glow):not(#tgfx-c)").forEach((n) => { n.querySelectorAll("video").forEach((v) => { try { v.pause(); } catch {} }); n.remove(); });
   try { cx.clearRect(0, 0, W, H); } catch {}
 }
@@ -1031,6 +1033,7 @@ setInterval(() => { if (!liveOnScreen() && (pending || fx.children.length > 2)) 
 function playGift(id, fromName, toName, fromId, opts) {
   const meta = BY_ID[id]; if (!meta) return;
   if (!liveOnScreen()) return;
+  try { if (ac && ac.state === "suspended") ac.resume(); } catch {}
   const qty = Math.max(1, Math.min(10000, Math.floor(Number(opts?.qty) || 1)));
   const price = Number(opts?.price);
   const g = { ...meta, say: sayFor(id) };
@@ -1078,6 +1081,7 @@ document.addEventListener("pointerdown", unlock, { once: true, capture: true });
 window.GiftFX = {
   play: playGift,
   warm: warmGift,   // get a video gift ready before it is needed (e.g. when the sender picks it)
+  stopAll: stopAllGifts,   // leaving / minimising a live: no gift picture or sound stays, not even for a second
   has: (id) => !!BY_ID[id],
   tierOf: (id) => BY_ID[id]?.tier || null,
   emoji: (id) => BY_ID[id]?.e || "🎁",

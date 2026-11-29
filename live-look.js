@@ -313,6 +313,8 @@
   function minimize() {
     if (typeof lk === "undefined" || !lk || !currentRoom) return;
     minimized = true;
+    window.GiftFX?.stopAll?.();   // no gift picture or sound follows you out of the live
+    window.HostAway?.away();       // the host stepped out: mic muted (back on when they return)
     closeSheet();
     goMain();
     let m = document.getElementById("ll-mini");
@@ -327,7 +329,7 @@
   function restore() {
     const m = document.getElementById("ll-mini"); if (m) m.hidden = true;
     minimized = false;
-    if (typeof lk !== "undefined" && lk && currentRoom) { show("screen-room"); if (typeof renderPeople === "function") renderPeople(); }
+    if (typeof lk !== "undefined" && lk && currentRoom) { show("screen-room"); if (typeof renderPeople === "function") renderPeople(); window.HostAway?.back(); }
   }
 
   window.LiveLook = { header, isMinimized: () => minimized, restore, decorateMsg, decorateSys, setLevel };

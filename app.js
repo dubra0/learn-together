@@ -47,12 +47,7 @@ function partMeta(p) { try { return JSON.parse(p.metadata || "{}"); } catch { re
 function pickUiLang() {
   const saved = store.get("uiLang");
   if (saved && I18N[saved]) return saved;
-  for (const l of navigator.languages || [navigator.language || "en"]) {
-    const code = String(l).toLowerCase();
-    if (code.startsWith("ckb") || code === "ku-iq" || code === "ku-arab") return "ckb";
-    const base = code.split("-")[0];
-    if (I18N[base]) return base;
-  }
+  // 🌐 the app's main language is English; anyone can pick another one in ⚙️ Settings (that choice is kept)
   return "en";
 }
 let uiLang = pickUiLang();
@@ -2535,6 +2530,8 @@ $("#room-more").addEventListener("click", () => {
   $("#rm-close").addEventListener("click", closeSheet);
 });
 async function leaveRoom(stay) {
+  window.GiftFX?.stopAll?.();   // the live's gifts and their sounds stop the moment you leave
+  hostAutoMuted = false;
   clearInterval(practiceTimer); practiceTimer = null;
   clearInterval(heartbeatTimer); heartbeatTimer = null;
   stopBattleState();
@@ -2568,7 +2565,31 @@ function tryLeave() {
 }
 $("#room-back").addEventListener("click", tryLeave);
 
-window.addEventListener("pagehide", () => {
+/* 🎙️ the host steps away without ending the live (minimised it, opened another app, a phone call came):
+   their mic is only muted, and comes back on — with the live on screen — the moment they return.
+   Closing the app completely still ends the live (below). */
+let hostAutoMuted = false;
+async function hostAway() {
+  if (!lk || !currentRoom || !amHost() || hostAutoMuted) return;
+  if (!lk.localParticipant.isMicrophoneEnabled) return;
+  hostAutoMuted = true;
+  try { await lk.localParticipant.setMicrophoneEnabled(false); } catch {}
+  renderPeople();
+}
+async function hostBack() {
+  if (!lk || !currentRoom || !amHost()) return;
+  if (window.LiveLook?.isMinimized?.() && !document.hidden) window.LiveLook.restore();
+  try { await lk.startAudio(); } catch {}
+  if (!hostAutoMuted) return;
+  hostAutoMuted = false;
+  try { await lk.localParticipant.setMicrophoneEnabled(true); } catch {}
+  renderPeople();
+}
+window.HostAway = { away: hostAway, back: hostBack };
+document.addEventListener("visibilitychange", () => { if (document.hidden) { window.GiftFX?.stopAll?.(); hostAway(); } else hostBack(); });
+
+window.addEventListener("pagehide", (e) => {
+  if (e.persisted) return;   // only put aside (can come back): not a real close
   // host closed the page: end the room right away (keepalive lets the request finish)
   if (currentRoom && amHost() && accessToken) {
     try {
@@ -2854,7 +2875,9 @@ async function loadMoreFeed(first) {
   feedLoading = true;
   const kind = feedKind;
   try {
-    let q = sb.from("posts").select("*").order("created_at", { ascending: false }).limit(15);
+    // 🔥 posts are ordered by how active they are (likes, comments, views, freshness) — a new post does not jump to the top
+    const BATCH = 45;
+    let q = sb.from("posts").select("*").order("created_at", { ascending: false }).limit(BATCH);
     if (feedLast) q = q.lt("created_at", feedLast);
     if (kind === "following") {
       const ids = [...following];
@@ -2864,8 +2887,13 @@ async function loadMoreFeed(first) {
     const { data, error } = await q;
     if (kind !== feedKind || !$("#feed-list")) return;
     if (error) { if (first) $("#feed-list").innerHTML = `<section class="reel reel-empty">${esc(t("loadFail"))}</section>`; return; }
-    const posts = (data || []).filter((p) => !blocked.has(p.user_id));
-    if ((data || []).length < 15) feedDone = true;
+    const hot = (p) => {
+      const hrs = Math.max(0, (Date.now() - new Date(p.created_at).getTime()) / 36e5);
+      const act = 1 + (p.like_count || 0) * 2 + (p.comment_count || 0) * 4 + (p.view_count || 0) * 0.05 + (p.repost_count || 0) * 3;
+      return act / Math.pow(hrs + 2, 1.2);
+    };
+    const posts = (data || []).filter((p) => !blocked.has(p.user_id)).sort((a, b) => hot(b) - hot(a));
+    if ((data || []).length < BATCH) feedDone = true;
     if (data && data.length) feedLast = data[data.length - 1].created_at;
     await hydratePosts(posts);
     if (kind !== feedKind || !$("#feed-list")) return;

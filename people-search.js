@@ -152,12 +152,13 @@
       });
       if (!known) { await fresh; id = idCache.get(userId); }
       if (!id || !el.isConnected) return;
-      if (window.FireId) { el.classList.remove("nice"); el.classList.add("fire"); el.hidden = false;
+      // 🔥🦋 only a BOUGHT (nice) ID gets the badge; normal 10-digit IDs stay plain text
+      if (window.FireId && niceTier(id)) { el.classList.remove("nice"); el.classList.add("fire"); el.hidden = false;
         const style = styleCache.get(userId) || "fire";
         if (!el.isConnected) return;
-        FireId.render(el, fmtId(id), style).catch(() => { el.classList.remove("fire"); el.textContent = `${t("idLbl")}: ${fmtId(id)}`; }); } // 🔥 everyone's ID on the fire plate
-      else if (niceTier(id)) { el.classList.add("nice"); el.innerHTML = idBadge(id); } // 💎 a bought nice ID shines
-      else { el.classList.remove("nice"); el.textContent = `${t("idLbl")}: ${fmtId(id)}`; }
+        FireId.render(el, fmtId(id), style).catch(() => { el.classList.remove("fire"); el.classList.add("nice"); el.innerHTML = idBadge(id); }); }
+      else if (niceTier(id)) { el.classList.remove("fire"); el.classList.add("nice"); el.innerHTML = idBadge(id); } // 💎 a bought nice ID shines
+      else { el.classList.remove("nice", "fire"); el.textContent = `${t("idLbl")}: ${fmtId(id)}`; }
       el.hidden = false;
       el.onclick = async (e) => { e.stopPropagation(); try { await navigator.clipboard.writeText(fmtId(id)); toast(t("copied")); } catch { prompt(t("idLbl"), fmtId(id)); } };
     },
