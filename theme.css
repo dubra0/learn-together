@@ -71,6 +71,13 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 .feed-mode .tabbar{background:rgba(10,14,13,.72);border-color:rgba(255,255,255,.08);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .feed-mode .tabbar button.on{color:#fff;background:rgba(255,255,255,.14)}
 .reel{height:100vh;height:100dvh}
+/* ⚡ speed: posts that are off the screen are not drawn at all; the blurred photo behind a post is drawn once */
+#feed-list .reel{content-visibility:auto;contain-intrinsic-size:auto 100dvh}
+.reel-bg{transform:translateZ(0)}
+/* 🐢 weaker phones (class set in index.html): no see-through blur anywhere, a plain dark photo background */
+.lowend *,.lowend *::before,.lowend *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.lowend .reel-bg{filter:none;opacity:.3}
+.lowend .feed-mode .tabbar{background:rgba(10,14,13,.94)}
 .reel-rail{bottom:calc(var(--tabbar) + 34px + env(safe-area-inset-bottom))}
 .reel-info{bottom:calc(var(--tabbar) + 30px + env(safe-area-inset-bottom))}
 

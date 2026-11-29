@@ -7,7 +7,9 @@
 <meta name="description" content="Live voice rooms for practicing any language">
 <meta name="theme-color" content="#0c1a17">
 <!-- 🌙 / ☀️ the look chosen in ⚙️ Settings (before anything is drawn, so nothing flashes) -->
-<script>try { var tm = localStorage.getItem("themeMode"); if (tm === "dark" || tm === "light") document.documentElement.setAttribute("data-theme", tm); } catch (e) {}</script>
+<script>try { var tm = localStorage.getItem("themeMode"); if (tm === "dark" || tm === "light") document.documentElement.setAttribute("data-theme", tm); } catch (e) {}
+// 🐢 weaker phones get the light version of the look (no see-through blur, which is very heavy for them)
+try { if ((navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)) document.documentElement.classList.add("lowend"); } catch (e) {}</script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -529,7 +531,7 @@ code{background:var(--soft);padding:1px 6px;border-radius:6px;direction:ltr;disp
 .vtile .av{width:88px;height:88px;font-size:2rem;background:#5b47c9;color:#fff;border:3px solid rgba(255,255,255,.3)}
 .vtile.speaking::after{content:"";position:absolute;inset:0;border:3px solid #4ade80;pointer-events:none;box-shadow:inset 0 0 22px rgba(74,222,128,.45)}
 .vlabel{position:absolute;bottom:8px;inset-inline-start:8px;background:rgba(0,0,0,.5);color:#fff;border-radius:999px;padding:3px 10px;font-size:.78rem;font-weight:700;
-  display:flex;gap:6px;align-items:center;max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;backdrop-filter:blur(4px)}
+  display:flex;gap:6px;align-items:center;max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .video-mode .stage-head{position:relative;z-index:3;background:linear-gradient(180deg,rgba(0,0,0,.65),transparent)}
 .video-mode .stage-body{position:relative;z-index:2;display:flex;flex-direction:column;pointer-events:none;overflow:hidden;padding-bottom:4px}
 .video-mode .stage-body > *{pointer-events:auto}
@@ -539,7 +541,7 @@ code{background:var(--soft);padding:1px 6px;border-radius:6px;direction:ltr;disp
 .video-mode #topic-box{margin-top:auto}
 .video-mode .s-chat{max-height:34vh;overflow-y:auto;margin-top:auto;-webkit-mask-image:linear-gradient(180deg,transparent,#000 22%);mask-image:linear-gradient(180deg,transparent,#000 22%);padding-top:24px}
 .video-mode #topic-box ~ .s-chat{margin-top:6px}
-.video-mode .smsg .bub{background:rgba(0,0,0,.45);backdrop-filter:blur(6px)}
+.video-mode .smsg .bub{background:rgba(0,0,0,.55)}
 .video-mode .s-bottom{position:relative;z-index:3;background:linear-gradient(180deg,transparent,rgba(0,0,0,.7) 40%)}
 /* ⚔️ live battle */
 #battle-bar{position:absolute;left:8px;right:8px;top:50%;transform:translateY(-50%);z-index:4;pointer-events:none;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.7)}
