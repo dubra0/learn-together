@@ -5,7 +5,7 @@
    and then simply played back by the browser (a CSS animation, no drawing work at all). Next time it shows instantly.
    API: FireId.render(element, id, design = "fire", { still }) */
 (function () {
-  const CSSW = 250;
+  const CSSW = 170;
   const DPR = Math.min(2.5, Math.max(2, window.devicePixelRatio || 2));
   const OW = Math.round(CSSW * DPR);
   const LOOP = 2, FR = 20, TAU = Math.PI * 2;
@@ -17,7 +17,7 @@
     fire: {
       src: "photo_2026-11-29_07-41-52.jpg", RW: 1280, RH: 698, crop: [150, 150, 1000, 400],
       patch: [482, 1046, 262, 432], text: { cx: 757, cy: 350, max: 530, fs: 104 },
-      cap: [330, 955, 347, 140], med: [348, 345, 84], glow: [1, .22, .12], fire: 1, bf: [],
+      cap: [330, 955, 347, 140], med: [348, 345, 84], glow: [1, .22, .12], fire: 1, bf: [], fadeR: 58,
       metal: [[0, "#fff6cc"], [.35, "#ffd468"], [.62, "#c8780f"], [.8, "#ffdf8a"], [1, "#a85a08"]], shadow: "rgba(255,120,20,.95)", base: "#ffb040", stroke: "#4a1200", halo: ["rgba(255,110,20,.30)", "rgba(255,60,0,0)"],
       glints: (() => { const g = []; for (let x = 448; x <= 1068; x += 20.5) g.push([x, 231], [x, 463]); for (let i = 0; i < 36; i++) { const a = i / 36 * TAU; g.push([348 + Math.cos(a) * 112, 345 + Math.sin(a) * 112]); } return g; })(),
       glintCol: "rgba(255,200,220,.5)", fx: "embers"
@@ -25,7 +25,7 @@
     pink: {
       src: "photo_2026-11-29_08-00-02.jpg", RW: 1280, RH: 714, crop: [140, 60, 1080, 550],
       patch: [458, 1032, 290, 420], text: { cx: 742, cy: 353, max: 550, fs: 100 },
-      cap: [318, 955, 358, 150], med: [343, 330, 70], glow: [1, .45, .8], fire: 0,
+      cap: [318, 955, 358, 150], med: [343, 330, 70], glow: [1, .45, .8], fire: 0, fadeR: 150,
       bf: [[1045, 170, 72], [1168, 300, 48], [1010, 495, 76], [280, 505, 80], [495, 130, 56], [340, 100, 36], [830, 100, 42], [515, 575, 44]],
       metal: [[0, "#fff3ea"], [.35, "#f7cbb2"], [.62, "#c4806a"], [.8, "#ffe2d2"], [1, "#94523c"]], shadow: "rgba(255,120,190,.75)", base: "#f0a0b8", stroke: "#4a1024", halo: ["rgba(255,120,190,.22)", "rgba(255,60,150,0)"],
       glints: (() => { const g = []; for (let x = 300; x <= 1060; x += 21.5) g.push([x, 222]); for (let x = 300; x <= 985; x += 21.5) g.push([x, 490]); for (let i = 0; i < 36; i++) { const a = i / 36 * TAU; g.push([343 + Math.cos(a) * 112, 333 + Math.sin(a) * 112]); } g.push([343, 330], [330, 315], [360, 345]); return g; })(),
@@ -51,7 +51,7 @@
     gl = gcv.getContext("webgl", { premultipliedAlpha: false, preserveDrawingBuffer: true });
     if (!gl) return (glReady = false);
     const vs = `attribute vec2 a;uniform vec4 crop;varying vec2 P;void main(){vec2 v=vec2(a.x*.5+.5,.5-a.y*.5);P=crop.xy+v*crop.zw;gl_Position=vec4(a,0,1);}`;
-    const fs = `precision highp float;uniform sampler2D img,pt;uniform float ph,uFire;uniform vec2 R;uniform vec4 cap;uniform vec3 med,glow,uB[8];varying vec2 P;
+    const fs = `precision highp float;uniform sampler2D img,pt;uniform float ph,uFire,fadeR;uniform vec2 R;uniform vec4 cap;uniform vec3 med,glow,uB[8];varying vec2 P;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 void main(){
@@ -68,14 +68,20 @@ void main(){
  vec4 p=texture2D(pt,P/R);c.rgb=mix(c.rgb,p.rgb,p.a);
  float l=dot(c.rgb,vec3(.3,.59,.11));float gm=smoothstep(.42,.75,l)*step(c.b,c.g)*smoothstep(.05,.22,c.r-c.b)*(1.-outA);
  float bx=mix(-300.,1700.,fract(ph/6.2831853));c.rgb+=vec3(1.,.92,.75)*exp(-pow((P.x+P.y*.55-bx)/42.,2.))*gm*.6;
- float a=max(max(c.r,c.g),c.b),al=smoothstep(.02,.12,a);gl_FragColor=vec4(min(c.rgb/max(al,.001),1.),al);}`;
+ // clean edges on any background: the plate stays solid; outside it, dark smoke is dropped and the flames fade out
+ // softly before the edge of the picture (no hard cut, no dirty brown halo on a light page)
+ float a=max(max(c.r,c.g),c.b),inside=1.-smoothstep(cap.w-6.,cap.w+6.,d);
+ float fade=1.-smoothstep(cap.w+fadeR*.35,cap.w+fadeR,d);
+ float al=mix(smoothstep(.16,.42,a)*fade,1.,inside);
+ vec3 col=mix(min(c.rgb/max(a,.3),1.),c.rgb,inside);
+ gl_FragColor=vec4(col,al);}`;
     const sh = (type, s) => { const o = gl.createShader(type); gl.shaderSource(o, s); gl.compileShader(o); return o; };
     prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { gl = null; return (glReady = false); }
     gl.useProgram(prog);
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const al = gl.getAttribLocation(prog, "a"); gl.enableVertexAttribArray(al); gl.vertexAttribPointer(al, 2, gl.FLOAT, false, 0, 0);
-    ["ph", "uFire", "R", "cap", "med", "glow", "uB", "crop", "img", "pt"].forEach((k) => (L[k] = gl.getUniformLocation(prog, k === "uB" ? "uB[0]" : k)));
+    ["ph", "uFire", "fadeR", "R", "cap", "med", "glow", "uB", "crop", "img", "pt"].forEach((k) => (L[k] = gl.getUniformLocation(prog, k === "uB" ? "uB[0]" : k)));
     gl.uniform1i(L.img, 0); gl.uniform1i(L.pt, 1);
     return (glReady = true);
   }
@@ -132,25 +138,31 @@ void main(){
   // sparkles, embers / petals and the little letter flames — all repeat exactly every LOOP seconds
   function effects(c, D, box, t) {
     const [CX, CY, CW, CH] = D.crop, k = OW / CW, ph = t / LOOP * TAU, u = t / LOOP;
+    // particles fade out the same way as the flames, so nothing floats at the cut edge of the picture
+    const fadeAt = (x, y) => { const d = Math.hypot(x - Math.min(Math.max(x, D.cap[0]), D.cap[1]), y - D.cap[2]) - D.cap[3], a = D.fadeR * .35;
+      return d <= a ? 1 : d >= D.fadeR ? 0 : 1 - (d - a) / (D.fadeR - a); };
     c.setTransform(k, 0, 0, D.OH / CH, -CX * k, -CY * D.OH / CH); c.globalCompositeOperation = "lighter";
     D.glints.forEach(([x, y, p0, kk]) => { const v = Math.pow(Math.max(0, Math.sin(ph * kk + p0)), 14); if (v < .02) return; const r = 3 + v * 9;
       c.globalAlpha = v; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, "#fff"); g.addColorStop(.3, D.glintCol); g.addColorStop(1, "rgba(255,0,120,0)");
       c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); c.strokeStyle = "rgba(255,255,255,.95)"; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x - r * 1.6, y); c.lineTo(x + r * 1.6, y); c.moveTo(x, y - r * 1.6); c.lineTo(x, y + r * 1.6); c.stroke(); });
     if (D.fx === "embers") {
       D.parts.forEach((e) => { const y = CY + CH - ((u * e.k + e.off) % 1) * CH, x = e.x + Math.sin(ph * e.k + e.ph) * 6;
-        c.globalAlpha = .5 + .5 * Math.sin(ph * 3 + e.ph); c.fillStyle = "#ffa040"; c.beginPath(); c.arc(x, y, e.s, 0, 7); c.fill(); });
+        const fa = fadeAt(x, y); if (!fa) return;
+        c.globalAlpha = (.5 + .5 * Math.sin(ph * 3 + e.ph)) * fa; c.fillStyle = "#ffa040"; c.beginPath(); c.arc(x, y, e.s, 0, 7); c.fill(); });
       for (let i = 0; i < 14; i++) { const x = box.x0 + (i + .5) / 14 * (box.x1 - box.x0), f = .5 + .5 * Math.sin(ph * 4 + i * 2.1) * Math.sin(ph * 3 + i), h = 14 + f * 16, y = box.top + 6;
         c.globalAlpha = .35 + f * .4; const g = c.createLinearGradient(0, y, 0, y - h); g.addColorStop(0, "rgba(255,200,80,.9)"); g.addColorStop(.5, "rgba(255,110,20,.6)"); g.addColorStop(1, "rgba(255,40,0,0)"); c.fillStyle = g;
         c.beginPath(); c.moveTo(x - h * .22, y); c.quadraticCurveTo(x - h * .25, y - h * .5, x, y - h); c.quadraticCurveTo(x + h * .25, y - h * .5, x + h * .22, y); c.closePath(); c.fill(); }
     } else {
       c.globalCompositeOperation = "source-over";
       D.parts.forEach((e) => { const y = CY + ((u + e.off) % 1) * CH, x = e.x + Math.sin(ph + e.ph) * 20;
-        c.globalAlpha = .55 + .35 * Math.sin(ph * 2 + e.ph); c.save(); c.translate(x, y); c.rotate(e.r + ph * e.dir); c.scale(1, .55 + .45 * Math.sin(ph * 2 + e.ph));
+        const fa = fadeAt(x, y); if (!fa) return;
+        c.globalAlpha = (.55 + .35 * Math.sin(ph * 2 + e.ph)) * fa; c.save(); c.translate(x, y); c.rotate(e.r + ph * e.dir); c.scale(1, .55 + .45 * Math.sin(ph * 2 + e.ph));
         const g = c.createLinearGradient(-e.s * 2, 0, e.s * 2, 0); g.addColorStop(0, "#ff7ab0"); g.addColorStop(1, "#ffd0e4"); c.fillStyle = g;
         c.beginPath(); c.ellipse(0, 0, e.s * 2.2, e.s * 1.3, 0, 0, 7); c.fill(); c.restore(); });
       c.globalCompositeOperation = "lighter";
       D.dust.forEach((e) => { const y = CY + CH - ((u + e.off) % 1) * CH, x = e.x + Math.sin(ph + e.ph) * 6;
-        c.globalAlpha = Math.pow(Math.max(0, Math.sin(ph * 2 + e.ph)), 3); c.fillStyle = "#ffe0f0"; c.beginPath(); c.arc(x, y, e.s * .6, 0, 7); c.fill(); });
+        const fa = fadeAt(x, y); if (!fa) return;
+        c.globalAlpha = Math.pow(Math.max(0, Math.sin(ph * 2 + e.ph)), 3) * fa; c.fillStyle = "#ffe0f0"; c.beginPath(); c.arc(x, y, e.s * .6, 0, 7); c.fill(); });
     }
     c.globalCompositeOperation = "source-over"; c.globalAlpha = 1; c.setTransform(1, 0, 0, 1, 0, 0);
   }
@@ -159,7 +171,7 @@ void main(){
     const [CX, CY, CW, CH] = D.crop; c.clearRect(0, 0, OW, D.OH);
     if (gl && D.tex) {
       gl.viewport(0, 0, OW, D.OH);
-      gl.uniform1f(L.ph, t / LOOP * TAU); gl.uniform1f(L.uFire, D.fire); gl.uniform2f(L.R, D.RW, D.RH); gl.uniform4f(L.crop, CX, CY, CW, CH);
+      gl.uniform1f(L.ph, t / LOOP * TAU); gl.uniform1f(L.uFire, D.fire); gl.uniform1f(L.fadeR, D.fadeR); gl.uniform2f(L.R, D.RW, D.RH); gl.uniform4f(L.crop, CX, CY, CW, CH);
       gl.uniform4f(L.cap, ...D.cap); gl.uniform3f(L.med, ...D.med); gl.uniform3f(L.glow, ...D.glow);
       const bf = []; for (let i = 0; i < 8; i++) bf.push(...(D.bf[i] || FAR)); gl.uniform3fv(L.uB, bf);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, D.tex); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, ptex);
@@ -173,7 +185,7 @@ void main(){
 
   /* ---------- saved badges ---------- */
   const mem = new Map();   // key → object URL of the finished 20-picture strip
-  const keyOf = (design, num) => `/fid/v1/${design}/${num}/${OW}`;
+  const keyOf = (design, num) => `/fid/v2/${design}/${num}/${OW}`;
   function touch(key) {
     try {
       const l = JSON.parse(localStorage.getItem(LRU_KEY) || "[]").filter((k) => k !== key); l.push(key);
@@ -234,7 +246,7 @@ void main(){
   }
 
   const css = document.createElement("style");
-  css.textContent = `.pf2-idline.fire{display:block;margin:28px auto 0;padding:0;line-height:0;background:none;border:0;cursor:pointer}
+  css.textContent = `.pf2-idline.fire{display:block;margin:22px auto 0;padding:0;line-height:0;background:none;border:0;cursor:pointer}
   .pf2-idline.fire::after{content:none}
   .pf2-idline.fire .fid-cv,.pf2-idline.fire .fid-box{display:block;width:${CSSW}px;max-width:78vw;height:auto}
   .fid-box{overflow:hidden;contain:strict;position:relative}
