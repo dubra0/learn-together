@@ -212,7 +212,7 @@ function renderPaid(targets) {
   }));
   document.querySelectorAll("#sheet [data-pg]").forEach((b) => b.addEventListener("click", () => {
     if (W.chosen === b.dataset.pg) return sendPaidGift(targets); // second tap sends
-    W.chosen = b.dataset.pg; renderPaid(targets);
+    W.chosen = b.dataset.pg; renderPaid(targets); window.GiftFX?.warm?.(W.chosen);
   }));
   $("#pg-send").addEventListener("click", () => sendPaidGift(targets));
   $("#pg-note")?.addEventListener("input", (e) => { W.note = e.target.value; }); // 💌 a message with the gift
@@ -239,7 +239,12 @@ function sendPaidGift(targets) {
   // show it now (my coins go down at once, the counter goes up at once)
   W.wallet = { ...W.wallet, coins: (W.wallet?.coins || 0) - g.price };
   paintCoins();
-  window.GiftFX?.play(g.id, profile?.name || "", toName, me?.id, { qty: 1, price: g.price }); // others get it from the server
+  window.GiftFX?.play(g.id, profile?.name || "", toName, me?.id, { qty: 1, price: g.price });
+  // ⚡ tell everyone in the live right now (LiveKit, ~0.1 s) instead of waiting for the server (~2 s).
+  // Coins, the chat line and the receiver's wallet still come only from the server.
+  if (room && typeof lk !== "undefined" && lk) {
+    try { lk.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({ type: "pgift", g: g.id, to: String(toName).slice(0, 60) })), { reliable: true, topic: "gift" }); } catch {}
+  }
   tapCount(g, to);
   // group the taps: send when the finger stops for a moment (or every 500 taps)
   const note = (W.note || "").trim().slice(0, 80);
@@ -325,15 +330,32 @@ async function sendBatch(q) {
    (Before, every phone heard every gift in the whole app — a big gift storm slowed everyone down.) */
 let giftSub = null, roomSub = null, roomSubId = null;
 const seenGift = new Set();
+// ⚡ gifts already shown from the sender's live message: "sender|gift" → [{ n, at }]. When the server's copy
+// arrives (with the real count), only the part not shown yet is played, so nothing plays twice.
+const peerShown = new Map();
+window.PeerGift = (p, msg) => {
+  const g = W.catalog.find((x) => x.id === msg.g); if (!g || !p?.identity || p.identity === me?.id) return;
+  if (!currentRoom) return;
+  const key = p.identity + "|" + g.id, now = Date.now();
+  const list = (peerShown.get(key) || []).filter((x) => now - x.at < 20000); list.push({ n: 1, at: now }); peerShown.set(key, list);
+  window.GiftFX?.play(g.id, p.name || "", typeof msg.to === "string" ? msg.to.slice(0, 60) : "", p.identity, { qty: 1, price: g.price });
+};
+function takeShown(key, qty) {
+  const now = Date.now(), list = (peerShown.get(key) || []).filter((x) => now - x.at < 20000);
+  let left = qty; while (left > 0 && list.length) { list.shift(); left--; }
+  if (list.length) peerShown.set(key, list); else peerShown.delete(key);
+  return left;   // how many of these were NOT shown yet
+}
 function onGiftRow(payload) {
   const row = payload.new; if (!row || seenGift.has(row.id)) return;
   seenGift.add(row.id); if (seenGift.size > 500) seenGift.delete(seenGift.values().next().value);
   const qty = Math.max(1, Number(row.qty) || 1), unit = Math.round((Number(row.price) || 0) / qty);
+  const notShown = row.from_id && row.from_id !== me.id ? takeShown(row.from_id + "|" + row.gift_id, qty) : qty;
   const emoji = window.GiftFX?.emoji(row.gift_id) || "🎁";
   {
       if (row.room_id && currentRoom && row.room_id === currentRoom.id) window.TopGifters?.soon(); // 👑 top gifters strip
       if (row.room_id && currentRoom && row.room_id === currentRoom.id && row.from_id !== me.id) {
-        window.GiftFX?.play(row.gift_id, row.from_name, row.to_name, row.from_id, { qty, price: unit });
+        if (notShown > 0) window.GiftFX?.play(row.gift_id, row.from_name, row.to_name, row.from_id, { qty: notShown, price: unit });
         if (typeof addSystem === "function") addSystem(`🪙 ${row.from_name} ${emoji}${qty > 1 ? " ×" + qty : ""} → ${row.to_name}${row.note ? ` · 💌 “${row.note}”` : ""}`);
         // in a battle, premium gifts count too (1 point per 10 coins)
         try {
@@ -346,7 +368,7 @@ function onGiftRow(payload) {
       if (row.to_id === me.id) {
         // a gift for me from outside my current room (e.g. from my profile): I still see the animation
         const shownInRoom = row.room_id && currentRoom && row.room_id === currentRoom.id;
-        if (!shownInRoom && row.from_id !== me.id) window.GiftFX?.play(row.gift_id, row.from_name, row.to_name, row.from_id, { qty, price: unit });
+        if (!shownInRoom && row.from_id !== me.id && notShown > 0) window.GiftFX?.play(row.gift_id, row.from_name, row.to_name, row.from_id, { qty, price: unit });
         toast(t("w_got", { name: row.from_name || "", gift: `${emoji}${qty > 1 ? " ×" + qty : ""}`, d: fmtN(row.diamonds) }) + (row.note ? ` · 💌 “${row.note}”` : ""));
         clearTimeout(onGiftRow._w); onGiftRow._w = setTimeout(loadWallet, 1500);   // once after a burst, not 100 times
       }

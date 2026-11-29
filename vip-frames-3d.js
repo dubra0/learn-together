@@ -10,7 +10,8 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/+esm";
 import { RoomEnvironment } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js/+esm";
 
 // drawn big enough to stay sharp on phone screens (a 100 px photo on a 3× screen needs ~500 px)
-const SIZE = Math.min(420, Math.round(150 * Math.min(3, window.devicePixelRatio || 2))), FRAMES = 12, LOOP = 3.3;
+// ⚡ 24 pictures per loop (smooth), drawn once and saved on the phone; size capped so memory stays small on old phones
+const SIZE = Math.min(360, Math.round(150 * Math.min(2.4, window.devicePixelRatio || 2))), FRAMES = 24, LOOP = 3.3;
 const canvas = document.createElement("canvas");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true, premultipliedAlpha: true });
 renderer.setPixelRatio(1); renderer.setSize(SIZE, SIZE, false); renderer.setClearColor(0x000000, 0);

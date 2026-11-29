@@ -861,10 +861,10 @@ function profileCardHtml(p, o) {
           ${avHtml(p.name, p.avatar_url, "lg")}${isMe ? `<span class="pf2-cam">📷</span>` : ""}
           <span class="pf2-lv" data-act="level">${lvHtml(p)}</span>
         </button>
+        <button type="button" class="pf2-idline" hidden></button>
         <div class="pf2-acts">${acts}</div>
       </div>
       <div class="pf2-name" dir="auto"><span>${esc(p.name || "")}</span> ${flag(p.country)} ${rel ? `<span class="tag">${esc(rel)}</span>` : ""}</div>
-      <button type="button" class="pf2-idline" hidden></button>
       ${pfSince(p) ? `<div class="pf2-since">${esc(pfSince(p))}</div>` : ""}
       ${p.bio ? `<p class="pf2-bio" dir="auto">${esc(p.bio)}</p>` : ""}
       ${langs ? `<div class="pf2-langs">${langs}</div>` : ""}
@@ -1683,6 +1683,8 @@ async function joinRoom(row, code) {
         if (topic === "battle" && msg?.type === "vote" && amHost()) onBattleVote(p, msg.side);
         if (topic === "battle" && msg?.type === "gift" && amHost()) onGiftReceived(p, msg);
         if (topic === "battle" && msg?.type === "giftshow" && p.identity === currentRoom?.host_id) showGift(msg);
+        // 🎁 a paid gift, told by the sender's phone the moment it is tapped → everyone sees it at the same time
+        if (topic === "gift" && msg?.type === "pgift" && !blocked.has(p.identity)) window.PeerGift?.(p, msg);
         // 🎉 someone in the room went up a level (they tell the room after their gift went through)
         if (topic === "lv" && msg?.type === "levelup" && Number.isInteger(msg.lv) && msg.lv >= 2 && msg.lv <= 100 && !blocked.has(p.identity)) {
           window.LevelFX?.levelup(p.name || t("guest"), msg.lv);

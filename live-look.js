@@ -230,10 +230,12 @@
     if (typeof lk === "undefined" || !lk) return;
     const all = [lk.localParticipant, ...lk.remoteParticipants.values()];
     const n = document.getElementById("ll-n"), stk = document.getElementById("ll-stk");
-    if (n) n.textContent = `👤 ${all.length}`;
+    // ⚡ only touch the page when something really changed (it ran every second and reloaded the little photos each time)
+    const nt = `👤 ${all.length}`; if (n && n.textContent !== nt) n.textContent = nt;
     if (stk) {
       const ls = all.filter((p) => !(typeof isSpeaker === "function" && isSpeaker(p))).slice(0, 3);
-      stk.innerHTML = ls.map((p) => avHtml(p.name, (typeof partMeta === "function" ? partMeta(p) : {}).avatar, "xs")).join("");
+      const html = ls.map((p) => avHtml(p.name, (typeof partMeta === "function" ? partMeta(p) : {}).avatar, "xs")).join("");
+      if (stk._h !== html) { stk._h = html; stk.innerHTML = html; }
     }
   }
 

@@ -1032,9 +1032,19 @@ function playGift(id, fromName, toName, fromId, opts) {
   const add = Math.min(qty, Math.max(0, BIG_WAIT_MAX - pending));
   for (let i = 0; i < add; i++) queueBig(g, to);
 }
+// 🎬 a video gift starts only when its picture AND its sound are ready, so the banner, the sound and the
+// animation all begin in the same moment (before, the sound/banner could come first and the video ~1–2 s later).
+// Never waits more than 2.5 s.
+function mediaReady(g) {
+  if (!g.video) return Promise.resolve();
+  const p = clipMedia(g.video, soundOn).then((m) => (m && m.sound ? m.sound : null)).catch(() => null);
+  return Promise.race([p, wait(2500)]);
+}
+function warmGift(id) { const g = BY_ID[id]; if (g?.video) { try { audio(); } catch {} mediaReady(g); } }
 function queueBig(g, to) {
   pending++;
-  queueP = queueP.then(() => { activeSize = SIZE[g.id] || 0; return g.run(g, to); })
+  const ready = mediaReady(g);   // start loading now, even while an earlier gift is still playing
+  queueP = queueP.then(() => ready).then(() => { activeSize = SIZE[g.id] || 0; return g.run(g, to); })
     .catch((e) => console.warn("gift fx", e)).finally(() => { activeSize = 0; pending--; });
 }
 // 📏 the size the admin chose for each gift (from the admin panel); 0 / missing = the gift's own size
@@ -1046,6 +1056,7 @@ document.addEventListener("pointerdown", unlock, { once: true, capture: true });
 
 window.GiftFX = {
   play: playGift,
+  warm: warmGift,   // get a video gift ready before it is needed (e.g. when the sender picks it)
   has: (id) => !!BY_ID[id],
   tierOf: (id) => BY_ID[id]?.tier || null,
   emoji: (id) => BY_ID[id]?.e || "🎁",

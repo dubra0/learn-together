@@ -44,7 +44,8 @@
     return enginePromise;
   }
   // finished sheets are kept on the phone (Cache Storage), so each frame is drawn only once ever
-  const SHEET_BOX = "vip-frames-v4", sheets = new Map();
+  const SHEET_BOX = "vip-frames-v5", sheets = new Map(), NF = 24;
+  try { caches.delete("vip-frames-v4"); } catch {}   // the old 12-picture strips
   // scale = frame box ÷ photo size (chosen so the gold ring sits just over the photo's edge and moving wings stay inside the box)
   const metaOf = (code) => (code.startsWith("image:") ? { scale: 1.6, yoff: .022 } : { scale: 1.87, yoff: 0 });
   async function sheetFromBox(code) {
@@ -58,7 +59,7 @@
         const E = await engine(); const s = await E.sheet(code); url = s.url;
         try { const box = await caches.open(SHEET_BOX); await box.put("/vf/" + code, new Response(s.blob, { headers: { "Content-Type": s.blob.type || "image/png" } })); } catch {}
       }
-      return { url, n: 12, ...metaOf(code) };
+      return { url, n: NF, ...metaOf(code) };
     })().catch((e) => { sheets.delete(code); throw e; }));
     return sheets.get(code);
   }
@@ -92,38 +93,18 @@
   function overlay(host, av, code, isLive) {
     let ov = host.querySelector(":scope > .vfx");
     if (!code) { ov?.remove(); return; }
-    if (ov && ov.dataset.code === code && !!ov.dataset.live === !!isLive) { if (ov.dataset.scale) place(ov, av); return; }
+    // ⚡ already there with the same frame: nothing to do (measuring the page on every change made phones slow)
+    if (ov && ov.dataset.code === code) { if (ov.dataset.w !== String(av.offsetWidth)) place(ov, av); return; }
     ov?.remove();
     ov = document.createElement("span"); ov.className = "vfx"; ov.dataset.code = code; ov.setAttribute("aria-hidden", "true");
-    if (isLive) ov.dataset.live = "1";
     if (getComputedStyle(host).position === "static") host.style.position = "relative";
     host.appendChild(ov);
-    if (isLive) {
-      // real-time 3D, drawn every frame at the phone's full sharpness.
-      // While the 3D engine wakes up, the saved picture of the same frame is shown at once (no waiting).
-      const m = metaOf(code); ov.dataset.scale = m.scale; ov.dataset.yoff = m.yoff; place(ov, av);
-      let live = false;
-      const goLive = (E) => {
-        if (live || !ov.isConnected || ov.dataset.code !== code) return; live = true;
-        const cv = document.createElement("canvas"); E.live(cv, code);   // the engine draws the first picture straight away
-        ov.innerHTML = ""; ov.appendChild(cv);
-      };
-      if (E3) goLive(E3);   // engine already awake → the 3D frame is there in the same moment
-      else {
-        const quick = readyUrl.get(code);
-        if (quick) ov.innerHTML = `<i style="background-image:url(${quick});width:1200%;animation-timing-function:steps(12)"></i>`;
-        else sheetFromBox(code).then((url) => { if (url) { readyUrl.set(code, url); if (!live && ov.isConnected && ov.dataset.code === code) ov.innerHTML = `<i style="background-image:url(${url});width:1200%;animation-timing-function:steps(12)"></i>`; } });
-        engine().then(goLive).catch(() => { if (!ov.firstChild) ov.remove(); });
-      }
-      if (!sheets.has(code)) sheet(code).catch(() => {});   // keep a saved picture for next time
-      return;
-    }
-    sheet(code).then((s) => {
-      if (!ov.isConnected || ov.dataset.code !== code) return;
-      ov.dataset.scale = s.scale; ov.dataset.yoff = s.yoff;
-      ov.innerHTML = `<i style="background-image:url(${s.url});width:${s.n * 100}%;animation-timing-function:steps(${s.n})"></i>`;
-      place(ov, av);
-    }).catch(() => ov.remove());
+    // every frame — the profile too — is a saved strip of pictures played by the browser (no live 3D drawing any more)
+    const m = metaOf(code); ov.dataset.scale = m.scale; ov.dataset.yoff = m.yoff; place(ov, av);
+    const put = (url) => { if (ov.isConnected && ov.dataset.code === code) ov.innerHTML = `<i style="background-image:url(${url});width:${NF * 100}%;animation-timing-function:steps(${NF})"></i>`; };
+    const quick = readyUrl.get(code);
+    if (quick) { put(quick); return; }
+    sheet(code).then((s) => { readyUrl.set(code, s.url); put(s.url); }).catch(() => ov.remove());
   }
   function place(ov, av) {
     // measure the photo's real place on screen (works whatever the layout, borders or padding of its box)
@@ -131,6 +112,7 @@
     const ar = av.getBoundingClientRect(), hr = host.getBoundingClientRect(); if (!ar.width) return;
     const sx = host.offsetWidth ? hr.width / host.offsetWidth : 1;      // undo any scale animation on the box
     const w = ar.width / sx, cx = (ar.left + ar.width / 2 - hr.left) / sx - host.clientLeft, cy = (ar.top + ar.height / 2 - hr.top) / sx - host.clientTop;
+    ov.dataset.w = String(av.offsetWidth);
     const size = w * (+ov.dataset.scale || 1.75), yo = (+ov.dataset.yoff || 0) * size;
     ov.style.width = ov.style.height = size + "px";
     ov.style.left = (cx - size / 2) + "px";
@@ -164,10 +146,16 @@
     }
     addSettingsRow();
   }
-  let raf = 0;
-  function schedule() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; try { decorate(); } catch (e) { console.warn(e); } }); }
-  new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
-  window.addEventListener("resize", schedule);
+  // ⚡ at most ~5 times a second, and never for changes inside our own frames (chat messages in a live used to trigger it 60×/s)
+  let raf = 0, tmr = 0, lastRun = 0;
+  function schedule() {
+    if (raf || tmr) return;
+    const wait = Math.max(0, 200 - (performance.now() - lastRun));
+    tmr = setTimeout(() => { tmr = 0; raf = requestAnimationFrame(() => { raf = 0; lastRun = performance.now(); try { decorate(); } catch (e) { console.warn(e); } }); }, wait);
+  }
+  new MutationObserver((list) => { for (const m of list) { if (!(m.target.closest && m.target.closest(".vfx"))) { schedule(); return; } } })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener("resize", () => { document.querySelectorAll(".vfx").forEach((o) => (o.dataset.w = "")); schedule(); });
   // remember whose small profile sheet is open
   if (typeof window.openProfile === "function") {
     const orig = window.openProfile;
@@ -318,10 +306,10 @@
   (function wait() {
     if (typeof me !== "undefined" && me && typeof sb !== "undefined" && sb) {
       loadMine(); schedule();
-      // wake the 3D engine early (quietly, when the phone is idle) so frames appear without a pause later
-      const warm = () => engine().catch(() => {});
-      if (myFrame) warm();   // I wear a frame → get it ready right away
-      else setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(warm, { timeout: 4000 }) : warm()), 2500);
+      // ⚡ the 3D engine is NOT loaded at start any more. Only my own frame is prepared once (quietly, when the phone is idle);
+      // after that it comes from the phone's storage, so the engine is needed only for a frame never seen before.
+      const warm = () => { if (myFrame) sheet(myFrame).then((s) => readyUrl.set(myFrame, s.url)).catch(() => {}); };
+      setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(warm, { timeout: 4000 }) : warm()), 1500);
     } else if (tries++ < 120) setTimeout(wait, 1000);
   })();
 
