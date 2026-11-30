@@ -69,7 +69,7 @@
   html[dir="rtl"] .st-night .tgl.on .sw::after{transform:translateX(-22px)}
   /* look: one long golden pill */
   .st-night .sp-row{flex-direction:column;align-items:stretch;gap:8px}
-  .st-night .sp-theme{margin:0;display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1.5px solid rgba(226,182,90,.7);border-radius:999px;padding:3px;background:rgba(0,0,0,.35)}
+  .st-night .sp-theme{margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1.5px solid rgba(226,182,90,.7);border-radius:999px;padding:3px;background:rgba(0,0,0,.35)}
   .st-night .sp-theme button{border:0;background:none;color:var(--ink2);border-radius:999px;padding:7px 4px}
   .st-night .sp-theme button.on{background:linear-gradient(180deg,#f7d98b,#d9a441);color:#2a1a00;box-shadow:0 0 10px rgba(243,204,107,.55)}
   .st-night .st-lang{padding:6px 10px 10px}
@@ -78,11 +78,11 @@
   .st-night .stc .stats3 span,.st-night .stc .badge-l{color:var(--mut2)}`;
   document.head.appendChild(css);
 
-  const getMode = () => { try { return localStorage.getItem("themeMode") || "auto"; } catch { return "auto"; } };
+  const getMode = () => { try { const m = localStorage.getItem("themeMode"); return m === "light" || m === "dark" ? m : "auto"; } catch { return "auto"; } };
   function setMode(m) {
     try { if (m === "auto") localStorage.removeItem("themeMode"); else localStorage.setItem("themeMode", m); } catch {}
     if (m === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", m);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", m === "light" ? "#f2f5f3" : m === "dark" ? "#08110f" : m === "royal" ? "#0b0a0d" : "#0c1a17");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", m === "light" ? "#f2f5f3" : m === "dark" ? "#08110f" : "#0c1a17");
   }
 
   window.SettingsPlus = {
@@ -92,8 +92,7 @@
       return `<div class="sp-row"><span>${esc(t("sp_theme"))}</span><span class="sp-theme" id="sp-theme">
           <button type="button" data-tm="auto" class="${m === "auto" ? "on" : ""}">${esc(t("sp_auto"))}</button>
           <button type="button" data-tm="light" class="${m === "light" ? "on" : ""}">${esc(t("sp_light"))}</button>
-          <button type="button" data-tm="dark" class="${m === "dark" ? "on" : ""}">${esc(t("sp_dark"))}</button>
-          <button type="button" data-tm="royal" class="${m === "royal" ? "on" : ""}">${esc(t("sp_royal"))}</button></span></div>`;
+          <button type="button" data-tm="dark" class="${m === "dark" ? "on" : ""}">${esc(t("sp_dark"))}</button></span></div>`;
     },
     friendsHtml: () => `<button type="button" id="sp-friends" class="tgl">${esc(t("sp_friends"))}<span class="end" id="sp-friends-st">…</span><span class="sw" aria-hidden="true"></span></button>`,
     blockedHtml: () => `<button type="button" id="sp-blocked">${esc(t("sp_blocked"))}<span class="end">${blocked.size || ""}</span><span class="chev">›</span></button>`,
