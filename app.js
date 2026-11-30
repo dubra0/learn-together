@@ -371,6 +371,20 @@ function goMain(tab, force) {
   show("screen-main");
   renderTopbar();
   renderTab(force);
+  prewarmTabs();
+}
+// ⚡ a few seconds after the app opens, quietly get the lives and the chat list ready,
+// so the first tap on those sections shows them at once instead of "…"
+let prewarmed = false;
+function prewarmTabs() {
+  if (prewarmed || !sb || !me) return;
+  prewarmed = true;
+  setTimeout(() => {
+    try {
+      if (!tabShownAt.rooms && !roomFilter && !roomLevel) fetchRoomRows().catch(() => {});
+      if (!tabShownAt.chats) fillInbox(document.createElement("div"), true).catch(() => {});
+    } catch {}
+  }, 2500);
 }
 function renderTopbar() {
   $("#top-streak").textContent = `🔥 ${profile?.streak || 0}`;
@@ -451,22 +465,38 @@ async function renderRoomsTab() {
   // 📞 random call: the big card at the top of the rooms page
   box.querySelectorAll("#rc-open, #rc-open-go").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); openRandomCall(); }));
   if (typeof rcFillCard === "function") rcFillCard(box);
+  // ⚡ show the lives from last time at once (no "…"), the fresh list replaces them a moment later
+  if (!roomFilter && !roomLevel) { const c = roomsCacheGet(); if (c && c.length) paintRooms(c, true); }
   await loadRooms();
+}
+const ROOMS_CACHE = "rooms_cache_v1";
+function roomsCacheGet() {
+  try { const o = JSON.parse(localStorage.getItem(ROOMS_CACHE) || "null"); return o && Date.now() - o.at < 10 * 60e3 && Array.isArray(o.rows) ? o.rows : null; } catch { return null; }
+}
+async function fetchRoomRows() {
+  const f = roomFilter, lv = roomLevel;
+  let q = sb.from("rooms").select("*").eq("is_live", true).order("created_at", { ascending: false }).limit(100);
+  if (f) q = q.eq("language", f);
+  if (lv) q = q.eq("level", lv);
+  const res = await q;
+  if (!res.error && !f && !lv) { try { localStorage.setItem(ROOMS_CACHE, JSON.stringify({ at: Date.now(), rows: (res.data || []).slice(0, 40) })); } catch {} }
+  return res;
 }
 async function loadRooms() {
   if (!sb || currentTab !== "rooms") return;
   const seq = ++roomsSeq;
-  let q = sb.from("rooms").select("*").eq("is_live", true).order("created_at", { ascending: false }).limit(100);
-  if (roomFilter) q = q.eq("language", roomFilter);
-  if (roomLevel) q = q.eq("level", roomLevel);
-  const { data, error } = await q;
+  const { data, error } = await fetchRoomRows();
   if (seq !== roomsSeq || !$("#live-list")) return;
   if (error) { $("#live-list").innerHTML = `<div class="empty">${esc(t("loadFail"))}<br><small>${esc(error.message)}</small></div>`; return; }
+  paintRooms(data, false);
+}
+function paintRooms(data, cached) {
+  if (!$("#live-list")) return;
   const now = Date.now(), H12 = 12 * 3600e3, D7 = 7 * 24 * 3600e3;
   const rows = (data || []).filter((r) => !blocked.has(r.host_id));
   const startOf = (r) => (r.starts_at ? new Date(r.starts_at).getTime() : new Date(r.created_at).getTime());
   // a live room must have heard from its host recently (rooms from before update 3 have no last_seen)
-  const alive = (r) => !("last_seen" in r) || now - new Date(r.last_seen).getTime() < 90e3;
+  const alive = (r) => cached || !("last_seen" in r) || now - new Date(r.last_seen).getTime() < 90e3;
   const live = rows.filter((r) => startOf(r) <= now && now - startOf(r) < H12 && alive(r));
   const upcoming = rows.filter((r) => startOf(r) > now && startOf(r) - now < D7).sort((a, b) => startOf(a) - startOf(b));
   $("#live-list").innerHTML = live.length ? live.map(roomCard).join("")
@@ -2668,6 +2698,7 @@ async function renderChatsTab() {
     <div class="friends-strip" id="friends-strip"></div>
     <input class="chat-search" id="chat-search" type="search" placeholder="🔍 ${esc(t("searchChats"))}" autocomplete="off">
     <div id="inbox-list"><div class="empty">…</div></div>`;
+  const inboxP = fillInbox($("#inbox-list")); // ⚡ the chat list loads at the same time as the friends row, not after it
   await loadProfiles(friends);
   if (seq !== chatsSeq) return;
   const strip = $("#friends-strip");
@@ -2687,13 +2718,29 @@ async function renderChatsTab() {
       el.hidden = !!q && !(p?.name || "").toLowerCase().includes(q);
     });
   });
-  await fillInbox($("#inbox-list"));
+  await inboxP;
+}
+// ⚡ the chat list from last time (kept on this phone, per account) shows at once; the fresh one replaces it
+const inboxKey = () => "inbox_cache_v1_" + (me?.id || "");
+function inboxCacheGet() { try { const o = JSON.parse(localStorage.getItem(inboxKey()) || "null"); return o && Array.isArray(o.list) ? o.list : null; } catch { return null; } }
+function paintInbox(box, list) {
+  box.innerHTML = list.length ? list.map((c) => {
+    const p = profileCache.get(c.id) || c.p || { name: t("guest") };
+    const snip = c.last.body ? (sharedPostId(c.last.body) ? `📌 ${t("sharedPost")}` : window.Stories?.snippet(c.last.body) || c.last.body) : `🎤 ${t("voiceMsg")}`;
+    return `<div class="row-item" data-dm="${esc(c.id)}">${avHtml(p.name, p.avatar_url, "sm")}
+      <div class="info"><div class="name" dir="auto">${esc(p.name)} ${flag(p.country)}</div>
+        <div class="meta" dir="auto">${c.last.sender === me.id ? "↪ " : ""}${esc(snip)}</div></div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="small muted">${esc(shortTime(c.last.created_at))}</span>
+        ${c.unread ? `<span class="unread">${c.unread}</span>` : ""}</div></div>`;
+  }).join("") : `<div class="empty"><span class="big">💬</span>${esc(t("noChats"))}<br><small>${esc(t("chatsHelp"))}</small></div>`;
+  box.querySelectorAll("[data-dm]").forEach((el) => el.addEventListener("click", () => openDm(el.dataset.dm)));
+  window.Stories?.ringList(box);   // 📸 ring on the photo of people with a story
 }
 async function fillInbox(box, quiet) {
-  if (!quiet) box.innerHTML = `<div class="empty">…</div>`; // a quiet refresh keeps the old list on screen until the new one is ready
+  if (!quiet) { const c = inboxCacheGet(); if (c && c.length) paintInbox(box, c); else box.innerHTML = `<div class="empty">…</div>`; } // a quiet refresh keeps the old list on screen until the new one is ready
   const { data, error } = await sb.from("messages").select("id,sender,receiver,body,audio_path,created_at,read_at")
     .or(`sender.eq.${me.id},receiver.eq.${me.id}`).order("created_at", { ascending: false }).limit(300);
-  if (error) { if (!quiet) box.innerHTML = `<div class="empty">${esc(t("loadFail"))}<br><small>${esc(error.message)}</small></div>`; return; }
+  if (error) { if (!quiet && !box.querySelector("[data-dm]")) box.innerHTML = `<div class="empty">${esc(t("loadFail"))}<br><small>${esc(error.message)}</small></div>`; return; }
   const convs = new Map();
   for (const m of data || []) {
     const other = m.sender === me.id ? m.receiver : m.sender;
@@ -2706,17 +2753,16 @@ async function fillInbox(box, quiet) {
     const r = await sb.from("profiles").select(PROFILE_COLS).in("id", ids);
     (r.data || []).forEach((p) => profileCache.set(p.id, p));
   }
-  box.innerHTML = ids.length ? ids.map((id) => {
-    const c = convs.get(id), p = profileCache.get(id) || { name: t("guest") };
-    const snip = c.last.body ? (sharedPostId(c.last.body) ? `📌 ${t("sharedPost")}` : window.Stories?.snippet(c.last.body) || c.last.body) : `🎤 ${t("voiceMsg")}`;
-    return `<div class="row-item" data-dm="${esc(id)}">${avHtml(p.name, p.avatar_url, "sm")}
-      <div class="info"><div class="name" dir="auto">${esc(p.name)} ${flag(p.country)}</div>
-        <div class="meta" dir="auto">${c.last.sender === me.id ? "↪ " : ""}${esc(snip)}</div></div>
-      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="small muted">${esc(shortTime(c.last.created_at))}</span>
-        ${c.unread ? `<span class="unread">${c.unread}</span>` : ""}</div></div>`;
-  }).join("") : `<div class="empty"><span class="big">💬</span>${esc(t("noChats"))}<br><small>${esc(t("chatsHelp"))}</small></div>`;
-  box.querySelectorAll("[data-dm]").forEach((el) => el.addEventListener("click", () => openDm(el.dataset.dm)));
-  window.Stories?.ringList(box);   // 📸 ring on the photo of people with a story
+  const list = ids.map((id) => {
+    const c = convs.get(id), p = profileCache.get(id);
+    return { id, unread: c.unread, last: { sender: c.last.sender, body: c.last.body ? String(c.last.body).slice(0, 300) : "", created_at: c.last.created_at },
+      p: p ? { name: p.name, avatar_url: p.avatar_url, country: p.country } : null };
+  });
+  try { localStorage.setItem(inboxKey(), JSON.stringify({ at: Date.now(), list: list.slice(0, 60) })); } catch {}
+  if (!box.isConnected) return;
+  const q = ($("#chat-search")?.value || "").trim().toLowerCase();
+  paintInbox(box, list);
+  if (q) box.querySelectorAll("[data-dm]").forEach((el) => { const p = profileCache.get(el.dataset.dm); el.hidden = !(p?.name || "").toLowerCase().includes(q); });
 }
 
 async function openDm(otherId) {
@@ -2851,6 +2897,8 @@ async function sendVoice(blob, mime, secs) {
    ===================================================================== */
 let feedKind = "all";
 const likedSet = new Set(), feedCache = new Map();
+const FEED_CACHE = "feed_cache_v1";
+let feedFromCache = false;
 
 /* full-screen vertical feed: one post per screen, swipe up for the next one */
 let feedLast = null, feedLoading = false, feedDone = false;
@@ -2867,8 +2915,26 @@ async function renderFeedTab() {
   }));
   $("#feed-new").addEventListener("click", openCompose);
   $("#feed-search")?.addEventListener("click", () => window.PeopleSearch.open()); // 🔍 find someone by name or ID
-  feedLast = null; feedDone = false; feedLoading = false;
+  feedLast = null; feedDone = false; feedLoading = false; feedFromCache = false;
   box.onscroll = () => { if (box.scrollTop + box.clientHeight * 2.5 > box.scrollHeight) loadMoreFeed(); };
+  // ⚡ posts saved last time that I have NOT seen yet show at once; the fresh posts come in behind them
+  if (feedKind === "all") {
+    try {
+      const o = JSON.parse(localStorage.getItem(FEED_CACHE) || "null"), seen = feedSeen();
+      const posts = o && Date.now() - o.at < 12 * 3600e3 && Array.isArray(o.posts) ? o.posts.filter((p) => !seen[p.id] && !blocked.has(p.user_id)) : [];
+      if (posts.length) {
+        (o.profiles || []).forEach((p) => { if (p && !profileCache.has(p.id)) profileCache.set(p.id, p); });
+        (o.liked || []).forEach((id) => likedSet.add(id));
+        posts.forEach((p) => feedCache.set(p.id, p));
+        const list = $("#feed-list"), tmp = document.createElement("div");
+        tmp.innerHTML = posts.map(reelHtml).join("");
+        wireReels(tmp);
+        tmp.querySelectorAll(".reel[data-post]").forEach((el) => seenObserver().observe(el));
+        list.innerHTML = ""; [...tmp.children].forEach((el) => list.appendChild(el));
+        feedFromCache = true;
+      }
+    } catch {}
+  }
   await loadMoreFeed(true);
 }
 // 👀 posts I have looked at (kept on the phone for 3 days, at most 400) — they are shown lower next time
@@ -2919,8 +2985,19 @@ async function loadMoreFeed(first) {
     if (data && data.length) feedLast = data[data.length - 1].created_at;
     await hydratePosts(posts);
     if (kind !== feedKind || !$("#feed-list")) return;
-    if (first) $("#feed-list").innerHTML = "";
-    if (first && !posts.length) {
+    // 💾 keep the top posts (+ their people) for the next opening
+    if (first && kind === "all" && posts.length) {
+      try {
+        const top = posts.slice(0, 10), uids = [...new Set(top.map((p) => p.user_id))];
+        localStorage.setItem(FEED_CACHE, JSON.stringify({ at: Date.now(), posts: top, profiles: uids.map((id) => profileCache.get(id)).filter(Boolean), liked: top.filter((p) => likedSet.has(p.id)).map((p) => p.id) }));
+      } catch {}
+    }
+    if (first && feedFromCache) {
+      // the saved posts are already on screen: add only the fresh posts that are not shown yet
+      const shown = new Set([...document.querySelectorAll("#feed-list .reel[data-post]")].map((el) => el.dataset.post));
+      for (let i = posts.length - 1; i >= 0; i--) if (shown.has(String(posts[i].id))) posts.splice(i, 1);
+    } else if (first) $("#feed-list").innerHTML = "";
+    if (first && !posts.length && !feedFromCache) {
       $("#feed-list").innerHTML = `<section class="reel reel-empty"><div><div style="font-size:3rem">📝</div>${esc(t("noPosts"))}<br><br>
         <button type="button" class="btn" id="feed-first">＋ ${esc(t("newPost"))}</button></div></section>`;
       $("#feed-first")?.addEventListener("click", openCompose);
