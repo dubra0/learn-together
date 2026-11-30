@@ -1,7 +1,7 @@
 // Service worker: makes the app open fast even on weak internet. Never caches Supabase / LiveKit traffic.
 //  - app files: try the internet for the newest version, but if it takes more than 2.5 s use the saved copy
 //  - libraries with a fixed version (jsdelivr) and fonts: never change, so always from the saved copy
-const CACHE = "talk-together-v82";
+const CACHE = "talk-together-v84";
 // 🎁 gift videos + sounds come WITH the app: downloaded once when the app is installed/opened, then kept on the phone.
 // They have their own box (not emptied on app updates). A new or changed gift video → add/rename it here and bump GIFTS.
 const GIFTS = "learn-together-gifts-v1";
@@ -20,9 +20,10 @@ self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== GIFTS && k !== "lt-prefs").map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
-      .then(() => saveGifts()),
+      .then(() => self.clients.claim()),
   );
+  // ⚡ the big gift videos download a little later, so they don't slow down the app's first opening
+  e.waitUntil(new Promise((r) => setTimeout(r, 8000)).then(() => saveGifts()));
 });
 // fetch the gift files that are not saved yet, one by one (a missing file never stops the others)
 async function saveGifts() {
@@ -128,11 +129,23 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // app files: newest from the internet, but don't wait more than 2.5 s for it
+  // ⚡ app files (js / css / icons): the saved copy at once, and quietly check the internet for a newer one
+  // for next time. A new version still arrives at once: every upload changes CACHE above, so the new
+  // service worker downloads all files fresh and the app reloads itself once (app.js, controllerchange).
+  if (req.mode !== "navigate" && /\.(js|css|png|svg|json)$/i.test(url.pathname)) {
+    e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => {
+      const fresh = fetch(new Request(req, { cache: "no-cache" })).then((res) => save(req, res)).catch(() => null);
+      if (hit) { e.waitUntil(fresh); return hit; }
+      return fresh.then((r) => r || Response.error());
+    }));
+    return;
+  }
+
+  // the page itself: newest from the internet, but don't wait more than 1.5 s for it
   e.respondWith(new Promise((resolve) => {
     let done = false;
     const fallback = () => caches.match(req, { ignoreSearch: true }).then((r) => r || caches.match("index.html"));
-    const timer = setTimeout(() => fallback().then((r) => { if (r && !done) { done = true; resolve(r); } }), 2500);
+    const timer = setTimeout(() => fallback().then((r) => { if (r && !done) { done = true; resolve(r); } }), 1500);
     // "no-cache" = always ask the server if the file changed (a tiny check), so an update shows at once
     // (a page opening can't carry extra options, so for pages we ask by address)
     fetch(req.mode === "navigate" ? new Request(req.url, { cache: "no-cache", credentials: "same-origin" }) : new Request(req, { cache: "no-cache" })).then((res) => {

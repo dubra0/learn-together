@@ -2938,14 +2938,16 @@ const safeVideo = (u) => (typeof u === "string" && u.startsWith(VIDEO_PREFIX) &&
 let feedMuted = true;
 const viewedSet = new Set();
 const fmtNum = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : String(n || 0));
-function reelHtml(post) {
+function reelHtml(post, i) {
   const u = profileCache.get(post.user_id) || { name: t("guest") };
   const vid = safeVideo(post.video_url);
   const img = !vid && post.image_url && safeAvatar(post.image_url) ? post.image_url : "";
   const canFollow = post.user_id !== me.id && !following.has(post.user_id);
+  // ⚡ only the first 3 posts load their picture/video at once; the rest load when they come close to the screen
+  const lazy = Number.isInteger(i) && i >= 3;
   return `<section class="reel ${img || vid ? "" : "tg" + (post.id % 6)}" data-post="${post.id}">
-    ${vid ? `<video class="reel-video" src="${esc(vid)}" playsinline loop muted preload="${slowNet ? "none" : "metadata"}" data-rv="${post.id}"></video><div class="reel-paused" hidden>▶</div>`
-      : img ? `<div class="reel-bg" style="background-image:url('${esc(img)}')"></div><img class="reel-img" src="${esc(img)}" alt="" loading="lazy">`
+    ${vid ? `<video class="reel-video" src="${esc(vid)}" playsinline loop muted preload="${slowNet || lazy ? "none" : "metadata"}" data-rv="${post.id}"></video><div class="reel-paused" hidden>▶</div>`
+      : img ? `<div class="reel-bg" ${lazy ? `data-bg="${esc(img)}"` : `style="background-image:url('${esc(img)}')"`}></div><img class="reel-img" src="${esc(img)}" alt="" loading="lazy">`
       : `<div class="reel-text" dir="auto">${esc(post.body || "")}</div>`}
     <div class="reel-shade"></div>
     <div class="reel-rail">
@@ -2999,8 +3001,23 @@ function wireReels(root) {
     });
   });
   root.querySelectorAll("video.reel-video").forEach((v) => reelObserver().observe(v));
+  root.querySelectorAll(".reel[data-post]").forEach((el) => { if (el.querySelector(".reel-bg[data-bg], video.reel-video[preload='none']")) nearObserver().observe(el); });
   window.PostEditor?.decorate(root);   // ✂️ texts on the post + play only the trimmed part
   window.FeedPlus?.wire(root);         // 🔖 save · 🔁 repost · 👁 views on photo/text posts
+}
+/* ⚡ a post's picture / video starts loading only when it is about 1–2 screens away (was: all 45 at once) */
+let _nearObs = null;
+function nearObserver() {
+  if (_nearObs) return _nearObs;
+  _nearObs = new IntersectionObserver((entries) => entries.forEach((en) => {
+    if (!en.isIntersecting) return;
+    const r = en.target; _nearObs.unobserve(r);
+    const bg = r.querySelector(".reel-bg[data-bg]");
+    if (bg) { bg.style.backgroundImage = `url("${bg.dataset.bg}")`; bg.removeAttribute("data-bg"); }
+    const v = r.querySelector("video.reel-video[preload='none']");
+    if (v && !slowNet) v.preload = "metadata";
+  }), { root: $("#tab-feed"), rootMargin: "150% 0px" });
+  return _nearObs;
 }
 /* play the video that is on screen, pause the others; count a view after 1.5 s of watching */
 let _reelObs = null;
@@ -3754,4 +3771,14 @@ function showGift(m) {
 /* ---------- PWA ---------- */
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch(() => {});
+  // 🔄 a new version was uploaded: the new service worker took over — reload once so all new files are used together.
+  // Only right after opening the app, and never during a live / call.
+  const hadSw = !!navigator.serviceWorker.controller, swOpenedAt = Date.now();
+  let swReloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadSw || swReloaded || Date.now() - swOpenedAt > 20000) return;
+    if (typeof currentRoom !== "undefined" && currentRoom) return;
+    if (typeof RC !== "undefined" && RC && (RC.poll || RC.timer)) return;
+    swReloaded = true; location.reload();
+  });
 }
