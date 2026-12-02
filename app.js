@@ -551,6 +551,9 @@ async function loadRooms() {
   if (seq !== roomsSeq || !$("#live-list")) return;
   if (error) { $("#live-list").innerHTML = `<div class="empty">${esc(t("loadFail"))}<br><small>${esc(error.message)}</small></div>`; return; }
   paintRooms(data, false);
+  // hosts whose profile isn't on this phone yet: get them, then show their real photo and name
+  const need = [...new Set((data || []).map((r) => r.host_id))].filter((id) => id && !profileCache.has(id));
+  if (need.length) loadProfiles(need).then(() => { if (seq === roomsSeq && $("#live-list")) paintRooms(data, false); }).catch(() => {});
 }
 function paintRooms(data, cached) {
   if (!$("#live-list")) return;
@@ -582,6 +585,9 @@ const fmtTime = (iso) => {
   try { return new Intl.DateTimeFormat(uiLang, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)); }
   catch { return new Date(iso).toLocaleString(); }
 };
+// 👑 who opened the live: their profile now, the room row only when the profile isn't known yet
+const hostName = (r) => profileCache.get(r.host_id)?.name || r.host_name || t("guest");
+const hostPhoto = (r) => profileCache.get(r.host_id)?.avatar_url || r.host_avatar || null;
 function roomCard(r) {
   const upcoming = r.starts_at && new Date(r.starts_at).getTime() > Date.now();
   const mine = r.host_id === me.id;
@@ -606,7 +612,7 @@ function roomCard(r) {
   return `<article class="room-card">
     <div class="rc-tags">${tags}</div>
     <h3 dir="auto">${esc(r.title)}</h3>${spk}
-    <div class="rc-bottom"><span class="host">${avHtml(r.host_name, r.host_avatar, "xs")}<span dir="auto">${esc(r.host_name)}</span><span class="small">· ${esc(t("seats", { n: r.max_people || 20 }))}</span></span>${actions}</div>
+    <div class="rc-bottom"><span class="host">${avHtml(hostName(r), hostPhoto(r), "xs")}<span dir="auto">${esc(hostName(r))}</span><span class="small">· ${esc(t("seats", { n: r.max_people || 20 }))}</span></span>${actions}</div>
   </article>`;
 }
 async function startScheduled(r) {
@@ -1954,13 +1960,25 @@ $("#audio-unlock").addEventListener("click", async () => { try { await lk?.start
 /* ---------- stage + audience ---------- */
 const SEAT_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>`;
 function seatHtml(p, i) {
+  // 👑 the host's seat while their phone is reconnecting (screen off, a call, weak internet): keep their photo
+  // and name there instead of an empty seat, so everyone still sees who opened the live
+  if (!p && i === 0 && currentRoom) {
+    const hp = profileCache.get(currentRoom.host_id) || {};
+    const name = hp.name || currentRoom.host_name || t("guest");
+    return `<button type="button" class="seat host-away" data-hostaway="1" style="opacity:.7">
+      <span class="ring2">${avHtml(name, hp.avatar_url || currentRoom.host_avatar, "md")}<span class="host-b">👑</span><span class="muted-ic">💤</span></span>
+      <span class="nm" dir="auto">${esc(name)}</span></button>`;
+  }
   if (!p) return `<button type="button" class="seat empty" data-seat="${i}"><span class="ring2">${i === 0 ? "👑" : SEAT_SVG}</span><span class="nm">${i + 1}</span></button>`;
-  const name = p.name || t("guest"), meta = partMeta(p);
+  const meta = partMeta(p), known = profileCache.get(p.identity);
+  const name = p.name || known?.name || t("guest");
   const isHost = p.identity === currentRoom.host_id, isMe = p === lk.localParticipant;
   const speaking = p.isSpeaking && p.isMicrophoneEnabled;
   const hasVideo = !blocked.has(p.identity) && !!videoTrackOf(p);
+  // 📷 the photo from their profile when the live ticket doesn't carry one (or carries an old one)
+  const photo = (isMe ? profile?.avatar_url : null) || known?.avatar_url || meta.avatar || (isHost ? currentRoom.host_avatar : null);
   return `<button type="button" class="seat ${speaking ? "speaking" : ""} ${hasVideo ? "has-video" : ""}" data-pid="${esc(p.identity)}" ${blocked.has(p.identity) ? 'style="opacity:.4"' : ""}>
-    <span class="ring2">${hasVideo ? `<span class="vslot" data-vid="${esc(p.identity)}"></span>` : avHtml(name, meta.avatar, "md")}${!p.isMicrophoneEnabled ? '<span class="muted-ic">🔇</span>' : ""}
+    <span class="ring2">${hasVideo ? `<span class="vslot" data-vid="${esc(p.identity)}"></span>` : avHtml(name, photo, "md")}${!p.isMicrophoneEnabled ? '<span class="muted-ic">🔇</span>' : ""}
       ${meta.country ? `<span class="flag-b">${flag(meta.country)}</span>` : ""}${isHost ? '<span class="host-b">👑</span>' : ""}${!isHost && window.Extras?.isMod(p.identity) ? '<span class="mod-b">🛡️</span>' : ""}</span>
     <span class="nm" dir="auto">${esc(name)}${isMe ? " " + esc(t("you")) : ""}</span></button>`;
 }

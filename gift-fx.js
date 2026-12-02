@@ -484,11 +484,15 @@ async function playKeyedVideo(src, { mode = "green", height = "78vh", bottom = "
   // iPhone: muted + playsinline must be set as attributes BEFORE the source, or Safari refuses to play it inline
   video.setAttribute("muted", ""); video.setAttribute("playsinline", ""); video.setAttribute("webkit-playsinline", "");
   video.muted = true; video.playsInline = true; video.crossOrigin = "anonymous"; video.preload = "auto";
-  // with sound: the file is downloaded ONCE and used for both picture and sound (before, it was downloaded twice
-  // and the gift waited for the sound to be decoded before it started — slow on old phones)
-  // every gift video is read whole (from the copy saved with the app when there is one — instant, no internet)
-  const media = await clipMedia(src, withSound && soundOn).catch(() => null);
-  video.src = media?.url || src;
+  // ⚡ iPhone: the picture starts right away — from the copy on the phone when there is one, otherwise it
+  // streams from the internet while it plays. Before, the WHOLE file had to download (and its sound be
+  // decoded) before anything showed, so on iPhone gifts came many seconds late.
+  // The sound is read in the background and joins the picture the moment it is ready.
+  const mediaP = clipMedia(src, withSound && soundOn).catch(() => null);
+  const ready = clipCache.get(src);
+  // saved on the phone (service worker box): it arrives in a blink, so use it; still downloading: stream instead
+  const media = await Promise.race([mediaP, wait(ready ? 4000 : 300).then(() => null)]);
+  video.src = (media || ready)?.url || src;
   // iPhone Safari does not load a video until play() is asked for, so "canplay" never came and the gift waited forever.
   // Start it now (muted is always allowed), pause right away, and give up after 8 s so other gifts are never blocked.
   await new Promise((res, rej) => {
@@ -567,10 +571,10 @@ async function playKeyedVideo(src, { mode = "green", height = "78vh", bottom = "
   await video.play(); draw();
   // the sound joins as soon as it is decoded, in step with the picture (the picture never waits for it)
   let src0 = null, ended = false;
-  media?.sound?.then((snd) => {
+  Promise.resolve(media || mediaP).then((m) => m?.sound).then((snd) => {
     if (!snd || ended || !audio()) return;
     try { src0 = ac.createBufferSource(); src0.buffer = snd; src0.connect(master); src0.start(0, Math.min(video.currentTime, snd.duration - 0.05)); } catch { src0 = null; }
-  });
+  }).catch(() => {});
   await new Promise((res) => { video.onended = res; if (maxMs) setTimeout(res, maxMs); });
   await cvs.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fadeMs, fill: "forwards" }).finished;
   ended = true; try { src0?.stop(); } catch {}
@@ -579,12 +583,53 @@ async function playKeyedVideo(src, { mode = "green", height = "78vh", bottom = "
 }
 // src → { url: local copy of the file, sound: promise of the decoded sound } — kept, so the second gift is instant
 const clipCache = new Map();
+// 📱 the iPhone app has no service worker, so gift videos were downloaded again every time the app opened.
+// Keep them in the phone's own storage there (the web version's service worker already does this).
+const GIFT_BOX = "gift-media-v1";
+const ownBox = () => typeof caches !== "undefined" && !(navigator.serviceWorker && navigator.serviceWorker.controller);
+async function fetchClip(src) {
+  if (ownBox()) {
+    try {
+      const box = await caches.open(GIFT_BOX);
+      const hit = await box.match(src);
+      if (hit) return await hit.arrayBuffer();
+      const res = await fetch(src);
+      if (!res.ok) throw new Error("video " + res.status);
+      box.put(src, res.clone()).catch(() => {});
+      return await res.arrayBuffer();
+    } catch (e) { if (/video \d/.test(e?.message || "")) throw e; }
+  }
+  const res = await fetch(src);
+  if (!res.ok) throw new Error("video " + res.status);
+  return await res.arrayBuffer();
+}
+// 🔮 when a live opens: quietly put every video gift on the phone (one at a time, only the ones not saved yet),
+// so even the first gift of each kind plays at once
+let warmedAll = false;
+async function warmAllClips() {
+  if (warmedAll) return; warmedAll = true;
+  if (!ownBox()) {
+    // web link (Safari, Chrome…): the service worker keeps each gift video it sees, so just ask for each once
+    for (const g of Object.values(BY_ID)) {
+      if (!g?.video || !liveOnScreen()) continue;
+      try { const r = await fetch(g.video); await r.arrayBuffer(); } catch {}
+      await wait(800);
+    }
+    return;
+  }
+  try {
+    const box = await caches.open(GIFT_BOX);
+    for (const g of Object.values(BY_ID)) {
+      if (!g?.video || !liveOnScreen()) continue;
+      try { if (!(await box.match(g.video))) { const res = await fetch(g.video); if (res.ok) await box.put(g.video, res); } } catch {}
+      await wait(800);
+    }
+  } catch {}
+}
 async function clipMedia(src, wantSound) {
   let m = clipCache.get(src);
   if (!m) {
-    const res = await fetch(src);
-    if (!res.ok) throw new Error("video " + res.status);
-    const buf = await res.arrayBuffer();
+    const buf = await fetchClip(src);
     const url = URL.createObjectURL(new Blob([buf], { type: /\.mov/i.test(src) ? "video/quicktime" : "video/mp4" }));
     m = { url, buf, sound: null }; clipCache.set(src, m);
   }
@@ -1029,7 +1074,10 @@ function stopAllGifts() {
   try { cx.clearRect(0, 0, W, H); } catch {}
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden) stopAllGifts(); });
-setInterval(() => { if (!liveOnScreen() && (pending || fx.children.length > 2)) stopAllGifts(); }, 1000);
+setInterval(() => {
+  if (!liveOnScreen() && (pending || fx.children.length > 2)) stopAllGifts();
+  if (liveOnScreen() && !warmedAll) setTimeout(() => warmAllClips().catch(() => {}), 4000);   // 📱 iPhone: save the gift videos once
+}, 1000);
 function playGift(id, fromName, toName, fromId, opts) {
   const meta = BY_ID[id]; if (!meta) return;
   if (!liveOnScreen()) return;
@@ -1061,8 +1109,9 @@ function playGift(id, fromName, toName, fromId, opts) {
 // Never waits more than 2.5 s.
 function mediaReady(g) {
   if (!g.video) return Promise.resolve();
+  // ⚡ wait a moment at most (so a saved clip starts in step with its banner), never the whole download
   const p = clipMedia(g.video, soundOn).then((m) => (m && m.sound ? m.sound : null)).catch(() => null);
-  return Promise.race([p, wait(2500)]);
+  return Promise.race([p, wait(clipCache.has(g.video) ? 900 : 350)]);
 }
 function warmGift(id) { const g = BY_ID[id]; if (g?.video) { try { audio(); } catch {} mediaReady(g); } }
 function queueBig(g, to) {
