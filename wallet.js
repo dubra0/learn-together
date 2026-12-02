@@ -198,6 +198,9 @@ function renderPaid(targets) {
   const tabs = [];
   const list = W.catalog;
   if (!list.some((g) => g.id === W.chosen)) W.chosen = list[0]?.id || null;
+  // 📍 the list stays where it was (no jump back to the top when it is drawn again)
+  const sh = $("#sheet"), wasOpen = sh && !sh.hidden && !!sh.querySelector(".pg-head");
+  const keepTop = wasOpen ? sh.scrollTop : 0, keepGrid = wasOpen ? (sh.querySelector(".pg-grid")?.scrollTop || 0) : 0;
   openSheet(`<div class="pg-head"><h1 style="margin:0">🪙 ${esc(t("w_paidGifts"))}</h1><span class="pg-coins">🪙 ${fmtN(coins)}</span></div>
     <div class="muted small" style="margin-top:8px">${esc(t("sendTo"))}</div>
     <div class="gift-targets">${targets.map((x) => `<button type="button" class="btn sm ${x.id === W.target ? "" : "ghost"}" data-pt="${esc(x.id)}">${x.side === "a" ? "❤️ " : x.side === "b" ? "💙 " : ""}${esc(x.name)}</button>`).join("")}</div>
@@ -210,9 +213,14 @@ function renderPaid(targets) {
   document.querySelectorAll("#sheet [data-tab]").forEach((b) => b.addEventListener("click", () => {
     W.tab = b.dataset.tab; W.chosen = W.catalog.find((g) => TIER_OF(g.id) === W.tab)?.id || null; renderPaid(targets);
   }));
+  if (wasOpen) { sh.scrollTop = keepTop; const gr = sh.querySelector(".pg-grid"); if (gr) gr.scrollTop = keepGrid; }
   document.querySelectorAll("#sheet [data-pg]").forEach((b) => b.addEventListener("click", () => {
     if (W.chosen === b.dataset.pg) return sendPaidGift(targets); // second tap sends
-    W.chosen = b.dataset.pg; renderPaid(targets); window.GiftFX?.warm?.(W.chosen);
+    // choose another gift: mark it in place — the list is not drawn again, so it never moves
+    W.chosen = b.dataset.pg;
+    document.querySelectorAll("#sheet [data-pg]").forEach((x) => x.classList.toggle("on", x === b));
+    const send = $("#pg-send"); if (send) send.textContent = `${t("w_send")} ${W.catalog.find((g) => g.id === W.chosen)?.emoji || "🎁"}`;
+    window.GiftFX?.warm?.(W.chosen);
   }));
   $("#pg-send").addEventListener("click", () => sendPaidGift(targets));
   $("#pg-note")?.addEventListener("input", (e) => { W.note = e.target.value; }); // 💌 a message with the gift

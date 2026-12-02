@@ -522,6 +522,11 @@ html[dir="rtl"] body > .screen:not(#screen-main):not([hidden]){animation-name:pg
 #screen-main:not([hidden]){animation:pgInL .3s cubic-bezier(.2,.8,.2,1)}
 html[dir="rtl"] #screen-main:not([hidden]){animation-name:pgInR}
 #screen-main .tab:not([hidden]){animation:tabIn .22s ease-out}
+/* 🎁 while the gift list is open: the gift animation plays BEHIND the list (the list stays clear on top,
+   open, in the same place, ready for the next tap), and the dark veil is lifted so the animation is seen above it */
+body:has(#sheet:not([hidden]) .pg-head) #tgfx{z-index:49}
+body:has(#sheet:not([hidden]) .pg-head) .gc-wrap{z-index:49}
+body:has(#sheet:not([hidden]) .pg-head) #sheet-backdrop{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
 /* 🔄 pull to refresh: the frozen copy shown while the page reloads behind it */
 .pt-ghost,.pt-ghost *{animation:none!important;transition:none!important}
 /* 🔄 pull to refresh */
