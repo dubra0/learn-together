@@ -73,6 +73,7 @@ details.tbl td,details.tbl th{border-bottom:1px solid var(--line);padding:4px 6p
     <button data-t="resolved">✅ چارەسەرکراو</button>
     <button data-t="banned">⛔ بلۆککراوەکان</button>
     <button data-t="rooms">🎙️ ژوورە کراوەکان</button>
+    <button data-t="verified">✔️ پشتڕاستکراوەکان</button>
     <button data-t="plans" id="tabPlans">💡 پلانە بەخۆڕاییەکان</button>
   </div>
   <div id="planAlert"></div>
@@ -299,6 +300,31 @@ async function load() {
     box.innerHTML = (data || []).map((p) => `<div class="card"><b>${esc(p.name)}</b> <span class="muted">${esc(p.id.slice(0, 8))}</span>
       <div class="row"><button class="btn" data-unban="${esc(p.id)}">لابردنی بلۆک</button></div></div>`).join("") || `<div class="empty">کەس بلۆک نەکراوە</div>`;
   }
+  if (tab === "verified") {
+    // ✔️ give / take the blue badge (needs update-52-verified-speakers.sql)
+    const { data, error } = await sb.from("profiles").select("id,name").eq("verified", true).order("name").limit(300);
+    if (error) { box.innerHTML = `<div class="card">⚠️ سەرەتا <b>update-52-verified-speakers.sql</b> لە Supabase ڕابکە.<br><span class="muted">${esc(error.message)}</span></div>`; return; }
+    box.innerHTML = `<div class="card"><b>✔️ پشتڕاستکردنەوەی کەسێک</b>
+        <div class="muted" style="margin:4px 0 8px">ناو یان ID ـی ئەپەکەی بنووسە (وەک 2222)</div>
+        <div class="row"><input id="vf-q" placeholder="ناو یان ID" style="flex:1;min-width:160px;padding:10px;border-radius:12px;border:1px solid var(--line);font:inherit">
+        <button class="btn" id="vf-go">🔍 گەڕان</button></div><div id="vf-res" style="margin-top:8px"></div></div>
+      <h3 style="margin:14px 4px 6px">پشتڕاستکراوەکان (${(data || []).length})</h3>` +
+      ((data || []).map((p) => `<div class="card"><b dir="auto">${esc(p.name)}</b> ✔️ <span class="muted">${esc(p.id.slice(0, 8))}</span>
+        <div class="row"><button class="btn danger" data-vfoff="${esc(p.id)}">لابردنی ✔️</button></div></div>`).join("") || `<div class="empty">هێشتا کەس پشتڕاست نەکراوەتەوە</div>`);
+    $("#vf-go").onclick = async () => {
+      const q = $("#vf-q").value.trim(); if (!q) return;
+      const out = $("#vf-res"); out.innerHTML = `<div class="muted">…</div>`;
+      // the app's own people search (name or ID), then their ✔️ state
+      const found = await sb.rpc("search_people", { p_q: q });
+      const ids = (found.data || []).map((r) => r.id).filter(Boolean).slice(0, 20);
+      if (found.error) { out.innerHTML = `<div class="muted">${esc(found.error.message)}</div>`; return; }
+      if (!ids.length) { out.innerHTML = `<div class="muted">کەس نەدۆزرایەوە</div>`; return; }
+      const { data: ppl, error: e2 } = await sb.from("profiles").select("id,name,verified").in("id", ids);
+      if (e2) { out.innerHTML = `<div class="muted">${esc(e2.message)}</div>`; return; }
+      out.innerHTML = (ppl || []).map((p) => `<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:6px"><span><b dir="auto">${esc(p.name)}</b> <span class="muted">${esc(p.id.slice(0, 8))}</span></span>
+        ${p.verified ? `<button class="btn danger" data-vfoff="${esc(p.id)}">لابردنی ✔️</button>` : `<button class="btn ok" data-vfon="${esc(p.id)}">✔️ پشتڕاستکردنەوە</button>`}</div>`).join("") || `<div class="muted">کەس نەدۆزرایەوە</div>`;
+    };
+  }
   if (tab === "rooms") {
     const { data } = await sb.from("rooms").select("*").eq("is_live", true).order("created_at", { ascending: false }).limit(100);
     box.innerHTML = (data || []).map((r) => `<div class="card"><b dir="auto">${esc(r.title)}</b> ${r.is_private ? "🔒" : ""}
@@ -309,9 +335,11 @@ async function load() {
 }
 
 document.addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-ban],[data-unban],[data-close],[data-resolve],[data-delpost]");
+  const b = e.target.closest("[data-ban],[data-unban],[data-close],[data-resolve],[data-delpost],[data-vfon],[data-vfoff]");
   if (!b) return;
   let res;
+  if (b.dataset.vfon) res = await sb.rpc("set_verified", { p_user: b.dataset.vfon, p_on: true });
+  if (b.dataset.vfoff) { if (!confirm("✔️ لابدرێت؟")) return; res = await sb.rpc("set_verified", { p_user: b.dataset.vfoff, p_on: false }); }
   if (b.dataset.delpost) { if (!confirm("ئەم پۆستە بسڕدرێتەوە؟")) return; res = await sb.from("posts").delete().eq("id", Number(b.dataset.delpost)); }
   if (b.dataset.ban) { if (!confirm("ئەم بەکارهێنەرە بە هەمیشەیی بلۆک بکرێت؟ ژوورەکانیشی دادەخرێن.")) return; res = await sb.rpc("admin_set_ban", { p_user: b.dataset.ban, p_banned: true }); }
   if (b.dataset.unban) res = await sb.rpc("admin_set_ban", { p_user: b.dataset.unban, p_banned: false });

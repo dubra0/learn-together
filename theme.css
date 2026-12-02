@@ -490,3 +490,58 @@ html[data-theme="dark"]{
 html[data-theme="dark"] .pill#top-streak,html[data-theme="dark"] .hh-streak{color:var(--amber)}
 html[data-theme="dark"] .pf2-lvbar .tx{color:#ffcf85}
 html[data-theme="dark"] .pf2-name .tag,html[data-theme="dark"] .pf2-langs span.native{color:#7fe6d2}
+
+/* =====================================================================
+   ✨ polish (polish.js): skeletons · page slides · pull to refresh · ✔️ · who is talking
+   ===================================================================== */
+/* ✔️ verified */
+.vf{display:inline-block;width:1.05em;height:1.05em;min-width:15px;min-height:15px;vertical-align:-.18em;margin-inline:3px 2px;flex:none}
+/* ⬜ skeletons */
+.empty.sk-wrap{display:flex;flex-direction:column;gap:12px;padding:6px 0;background:none;border:0;text-align:start}
+.sk{display:block;border-radius:10px;background:linear-gradient(90deg,var(--line) 25%,color-mix(in srgb,var(--line) 35%,var(--card)) 50%,var(--line) 75%);background-size:200% 100%;animation:skShim 1.15s linear infinite}
+@keyframes skShim{from{background-position:200% 0}to{background-position:-200% 0}}
+.skr{display:flex;align-items:center;gap:12px;padding:6px 4px}
+.skr .c{width:46px;height:46px;border-radius:50%;flex:none}
+.skr span{flex:1;display:flex;flex-direction:column;gap:8px}
+.skr .l1{height:13px;width:45%}.skr .l2{height:11px;width:75%}
+.skc{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:24px;background:var(--card);border:1px solid var(--line)}
+.skc .t1{height:22px;width:38%;border-radius:999px}.skc .t2{height:18px;width:80%}.skc .t3{height:40px;border-radius:14px}
+.reel-empty.sk-reel{position:relative}
+.skreel{position:absolute;inset:0}
+.skreel .sk{background:linear-gradient(90deg,rgba(255,255,255,.07) 25%,rgba(255,255,255,.16) 50%,rgba(255,255,255,.07) 75%);background-size:200% 100%}
+.skreel .rail{position:absolute;inset-inline-end:14px;bottom:120px;display:flex;flex-direction:column;gap:16px}
+.skreel .rail .c{width:46px;height:46px;border-radius:50%}
+.skreel .info{position:absolute;inset-inline-start:16px;inset-inline-end:84px;bottom:100px;display:flex;flex-direction:column;gap:10px}
+.skreel .l1{height:16px;width:40%}.skreel .l2{height:13px;width:85%}
+/* ↔️ pages slide in (forward from the reading side, back to the main page from the other side) */
+@keyframes pgInR{from{opacity:0;transform:translateX(26px)}}
+@keyframes pgInL{from{opacity:0;transform:translateX(-26px)}}
+@keyframes tabIn{from{opacity:0}}
+body > .screen:not(#screen-main):not([hidden]){animation:pgInR .3s cubic-bezier(.2,.8,.2,1)}
+html[dir="rtl"] body > .screen:not(#screen-main):not([hidden]){animation-name:pgInL}
+#screen-main:not([hidden]){animation:pgInL .3s cubic-bezier(.2,.8,.2,1)}
+html[dir="rtl"] #screen-main:not([hidden]){animation-name:pgInR}
+#screen-main .tab:not([hidden]){animation:tabIn .22s ease-out}
+/* 🔄 pull to refresh */
+#ptr{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;z-index:60;width:42px;height:42px;margin-left:-21px;border-radius:50%;display:grid;place-items:center;
+  background:var(--card);color:var(--brand);box-shadow:0 8px 22px rgba(0,0,0,.2);opacity:0;transform:translateY(-70px);pointer-events:none}
+#ptr svg{width:22px;height:22px}
+#ptr.spin svg{animation:ptrSpin .8s linear infinite}
+@keyframes ptrSpin{to{transform:rotate(360deg)}}
+/* 🎙️ who is talking, on the live card */
+.rc-spk{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:14px;background:color-mix(in srgb,var(--brand) 10%,transparent);margin:2px 0}
+.rc-spk .who{display:flex;flex:none}
+.rc-spk .who .av{border:2px solid var(--card);margin-inline-start:-8px;animation:rcTalk 1.3s ease-in-out infinite}
+.rc-spk .who .av:first-child{margin-inline-start:0}
+.rc-spk .who .av:nth-child(2){animation-delay:.45s}.rc-spk .who .av:nth-child(3){animation-delay:.9s}
+@keyframes rcTalk{0%,100%{box-shadow:0 0 0 0 rgba(47,209,179,.7)}50%{box-shadow:0 0 0 5px rgba(47,209,179,0)}}
+.rc-spk .tx{flex:1;min-width:0;font-size:12.5px;font-weight:800;color:var(--brand);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc-spk .eq{display:flex;align-items:flex-end;gap:2px;height:16px;flex:none}
+.rc-spk .eq i{width:3px;border-radius:2px;background:var(--brand);transform-origin:bottom;animation:rcEq .9s ease-in-out infinite}
+.rc-spk .eq i:nth-child(1){height:40%}.rc-spk .eq i:nth-child(2){height:100%;animation-delay:.15s}.rc-spk .eq i:nth-child(3){height:60%;animation-delay:.3s}.rc-spk .eq i:nth-child(4){height:85%;animation-delay:.45s}
+@keyframes rcEq{50%{transform:scaleY(.35)}}
+.lowend .sk,.lowend .rc-spk .who .av,.lowend .rc-spk .eq i{animation:none}
+@media (prefers-reduced-motion:reduce){
+  .sk,.rc-spk .who .av,.rc-spk .eq i,#ptr.spin svg{animation:none}
+  body > .screen:not([hidden]),#screen-main .tab:not([hidden]){animation:none}
+}

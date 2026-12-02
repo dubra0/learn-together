@@ -534,9 +534,16 @@ function roomCard(r) {
       ? `<span style="display:flex;gap:6px"><button class="btn ghost sm" data-share="${esc(r.id)}">${esc(t("share"))}</button><button class="btn sm" data-start="${esc(r.id)}">${esc(t("startNow"))}</button></span>`
       : `<button class="btn ghost sm" data-share="${esc(r.id)}">${esc(t("share"))}</button>`;
   } else actions = `<button class="btn sm" data-join="${esc(r.id)}">${esc(t("join"))}</button>`;
+  // 🎙️ who is talking right now (sent by the host's app every 20 s)
+  const fresh = !r.last_seen || Date.now() - new Date(r.last_seen).getTime() < 90e3;
+  const sp = !upcoming && fresh && Array.isArray(r.speakers) ? r.speakers.filter((s) => s && s.on && !blocked.has(s.id)).slice(0, 3) : [];
+  const spWord = { ckb: [" ئێستا قسە دەکات", " ئێستا قسە دەکەن", " و "], ar: [" يتحدث الآن", " يتحدثون الآن", " و"] }[uiLang] || [" is talking now", " are talking now", " and "];
+  const spNames = sp.map((s) => s.n || t("guest"));
+  const spText = spNames.length === 1 ? spNames[0] + spWord[0] : spNames.length === 2 ? spNames[0] + spWord[2] + spNames[1] + spWord[1] : spNames.length ? spNames.slice(0, 2).join("، ") + " +" + (spNames.length - 2) + spWord[1] : "";
+  const spk = sp.length ? `<div class="rc-spk"><span class="who">${sp.map((s) => avHtml(s.n, s.a, "xs")).join("")}</span><span class="tx" dir="auto">${esc(spText)}</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>` : "";
   return `<article class="room-card">
     <div class="rc-tags">${tags}</div>
-    <h3 dir="auto">${esc(r.title)}</h3>
+    <h3 dir="auto">${esc(r.title)}</h3>${spk}
     <div class="rc-bottom"><span class="host">${avHtml(r.host_name, r.host_avatar, "xs")}<span dir="auto">${esc(r.host_name)}</span><span class="small">· ${esc(t("seats", { n: r.max_people || 20 }))}</span></span>${actions}</div>
   </article>`;
 }
@@ -778,10 +785,13 @@ const coinsOf = (x) => Number(typeof x === "object" && x ? x.gift_coins : x) || 
 const coinLevel = (x) => { const c = coinsOf(x); let L = 1; while (L < 100 && c >= LV_NEED[L + 1]) L++; return L; };
 // look of the badge: 1 plain · 10 bronze · 20 silver · 25 jade · 40 gold · 60 ruby · 80 diamond · 100 legend
 const lvKind = (L) => (L >= 100 ? 8 : L >= 80 ? 7 : L >= 60 ? 6 : L >= 40 ? 5 : L >= 25 ? 4 : L >= 20 ? 3 : L >= 10 ? 2 : 1);
+// ✔️ the blue verified badge (only people the admin verified — list comes from polish.js)
+const VF_SVG = `<svg class="vf" viewBox="0 0 24 24" role="img" aria-label="verified"><path d="M12 1.6l2.5 1.9 3.1-.4 1.2 2.9 2.7 1.6-.5 3.1L22.4 12l-1.4 2.8.5 3.1-2.7 1.6-1.2 2.9-3.1-.4L12 22.4l-2.5-1.9-3.1.4-1.2-2.9-2.7-1.6.5-3.1L1.6 12 3 9.2l-.5-3.1 2.7-1.6 1.2-2.9 3.1.4z" fill="#1D9BF0"/><path d="M7.6 12.3l3 3 5.9-6.1" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const vfHtml = (x) => (x && x.id && window.VF_IDS && window.VF_IDS.has(x.id) ? VF_SVG : "");
 const lvHtml = (x) => {
   const L = coinLevel(x);
-  if (L >= 20 && window.LevelFX) return LevelFX.badge(L);   // 👑 Lv 20–100: a new look every 2 levels (levels.js)
-  return `<span class="lvb k${lvKind(L)}">${L >= 90 ? "👑" : L >= 80 ? "💎" : ""}Lv ${L}</span>`;
+  if (L >= 20 && window.LevelFX) return vfHtml(x) + LevelFX.badge(L);   // 👑 Lv 20–100: a new look every 2 levels (levels.js)
+  return vfHtml(x) + `<span class="lvb k${lvKind(L)}">${L >= 90 ? "👑" : L >= 80 ? "💎" : ""}Lv ${L}</span>`;
 };
 const ringCls = (x) => "lr" + lvKind(coinLevel(x));
 async function followCounts(id) {
@@ -1843,7 +1853,27 @@ document.addEventListener("pointerdown", (e) => {
 /* the host's app tells the server every 30 s that the room is still alive */
 function startHeartbeat() {
   clearInterval(heartbeatTimer);
-  const beat = () => { if (currentRoom && amHost()) sb.from("rooms").update({ last_seen: new Date().toISOString() }).eq("id", currentRoom.id).then(() => {}); };
+  // 🎙️ also tell who is on the mic, so the live cards can show "Sara and Ali are talking"
+  const micPeople = () => {
+    try {
+      return allParticipants().filter(isSpeaker).slice(0, 6).map((p) => {
+        const pr = profileCache.get(p.identity) || (p.identity === me?.id ? profile : null) || {};
+        return { id: p.identity, n: String(pr.name || p.name || "").slice(0, 30), a: pr.avatar_url || null, on: !!p.isMicrophoneEnabled };
+      });
+    } catch { return []; }
+  };
+  const beat = () => {
+    if (!currentRoom || !amHost()) return;
+    const row = { last_seen: new Date().toISOString() };
+    if (!window.__noSpeakersCol) row.speakers = micPeople();
+    sb.from("rooms").update(row).eq("id", currentRoom.id).then(({ error }) => {
+      // the new column is not in the database yet (update-52 not run): keep the room alive without it
+      if (error && row.speakers && /speakers/i.test(error.message || "")) {
+        window.__noSpeakersCol = true;
+        sb.from("rooms").update({ last_seen: row.last_seen }).eq("id", currentRoom?.id).then(() => {});
+      }
+    });
+  };
   beat();
   heartbeatTimer = setInterval(beat, 20000);
 }
