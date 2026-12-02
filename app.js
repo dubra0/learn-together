@@ -2028,7 +2028,25 @@ function renderPeopleNow() {
     $("#seats").innerHTML = "";
   } else {
     $("#video-grid").innerHTML = "";
-    $("#seats").innerHTML = stage.map(seatHtml).join("");
+    // 👑 seats are changed one by one, and only when something real changed (person, photo, mic on/off).
+    // Before, all seats were drawn again every time someone started or stopped talking (many times a
+    // second), which wiped the VIP frames on people at the mic — so frames flickered or didn't show.
+    const box = $("#seats"), htmls = stage.map(seatHtml);
+    const key = (h) => h.replace(/class="seat speaking /, 'class="seat ');
+    if (box.children.length !== htmls.length) {
+      box.innerHTML = htmls.join("");
+      [...box.children].forEach((el, i) => (el._k = key(htmls[i])));
+    } else {
+      htmls.forEach((h, i) => {
+        const old = box.children[i], k = key(h);
+        if (old._k === k) return;
+        const tmp = document.createElement("div"); tmp.innerHTML = h;
+        const n = tmp.firstElementChild; if (!n) return;
+        n._k = k; old.replaceWith(n);
+      });
+    }
+    stage.forEach((p, i) => box.children[i]?.classList.toggle("speaking", !!(p && p.isSpeaking && p.isMicrophoneEnabled)));
+    window.VipFrames?.paintNow?.();   // a changed seat gets its frame back at once
   }
   // put the (kept-alive) video elements into their places
   document.querySelectorAll("#screen-room [data-vid]").forEach((slot) => {

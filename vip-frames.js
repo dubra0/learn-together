@@ -136,6 +136,8 @@
     document.querySelectorAll(".profile-head .ring").forEach((h) => { const av = h.querySelector(":scope > .av"); if (lastSheetId && av) out.push([h, av, lastSheetId]); });
     // live room: the host's picture at the top, and the small "LIVE" bubble when the room is minimised
     const room = typeof currentRoom !== "undefined" ? currentRoom : null;
+    // the host's seat while their phone reconnects keeps their frame too
+    if (room?.host_id) document.querySelectorAll(".seat[data-hostaway] .ring2").forEach((h) => { const av = h.querySelector(":scope > .av"); if (av) out.push([h, av, room.host_id]); });
     if (room?.host_id) ["ll-av", "ll-mini"].forEach((x) => { const h = document.getElementById(x); const av = h?.querySelector(":scope > .av"); if (av) out.push([h, av, room.host_id]); });
     return out;
   }
@@ -313,5 +315,5 @@
     } else if (tries++ < 120) setTimeout(wait, 1000);
   })();
 
-  window.VipFrames = { openShop, refresh: () => { worn.clear(); loadMine(); } };
+  window.VipFrames = { openShop, refresh: () => { worn.clear(); loadMine(); }, paintNow: () => { try { decorate(); } catch {} } };
 })();
