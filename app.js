@@ -1087,6 +1087,7 @@ function wireProfileCard(root, p, isMe, rerender) {
   root.querySelectorAll(".pf2-stats [data-fl]").forEach((b) => b.addEventListener("click", () => {
     if (b.dataset.fl !== "likes") openFollowsPage(p.id, b.dataset.fl);
   }));
+  window.Extras?.profile(root, p, isMe);   // ✨ animated background · 💞 CP
   root.querySelectorAll("[data-pftab]").forEach((b) => b.addEventListener("click", () => { root._pfTab = b.dataset.pftab; renderPfContent(root); }));
   window.Stories?.decorateProfile(root, p, isMe);   // 📸 ring on the photo → watch their story (friends or not)
   // my coins on the 💰 button
@@ -1594,8 +1595,9 @@ async function openProfile(id, participant) {
         if (handUp(participant)) actions += `<button class="btn ghost" id="sh-speaker">${esc(t("allow"))}</button>`;
       }
       if (typeof safetyButtons === "function") actions += safetyButtons(participant); // 🛡️ mic off / stop chat
+      actions += window.Extras?.hostButtons(id) || "";   // 🛡️ make / remove assistant
       actions += `<button class="btn danger-ghost" id="sh-kick">🚪 ${esc(t("removeFromRoom"))}</button>`;
-    }
+    } else if (inRoom) actions += window.Extras?.modButtons(id, participant) || "";   // 🛡️ I am an assistant
     actions += `<button class="btn line" id="sh-report">🚩 ${esc(t("report"))}</button>`;
     actions += `<button class="btn danger-ghost" id="sh-block">${esc(blocked.has(id) ? t("unblock") : "⛔ " + t("block"))}</button>`;
   }
@@ -1619,6 +1621,7 @@ async function openProfile(id, participant) {
   $("#sh-speaker")?.addEventListener("click", async () => { closeSheet(); await setSpeaker(id, !speaker); });
   $("#sh-invite")?.addEventListener("click", async () => { closeSheet(); await inviteToStage(id); });
   if (typeof wireSafetyButtons === "function") wireSafetyButtons(id);
+  window.Extras?.wireProfileSheet(id, participant, p.name || t("guest"));
   $("#sh-kick")?.addEventListener("click", async () => {
     if (!confirm(t("removeConfirm", { name: p.name }))) return;
     closeSheet(); await hostAction({ action: "kick", identity: id });
@@ -1836,6 +1839,7 @@ async function joinRoom(row, code) {
         }
         if (topic !== "control" || !msg) return;
         const fromHost = p.identity === currentRoom?.host_id;
+        if (msg.type === "modact") window.Extras?.onModAct(p, msg);   // 🛡️ an assistant asked the host's phone to do something
         if (msg.type === "end" && fromHost) { toast(t("roomEnded")); leaveRoom(); }
         if (msg.type === "move" && fromHost && typeof msg.roomId === "string") followHostToBattle(msg.roomId);
         if (msg.type === "invite" && fromHost) showInvite(p);
@@ -1957,7 +1961,7 @@ function seatHtml(p, i) {
   const hasVideo = !blocked.has(p.identity) && !!videoTrackOf(p);
   return `<button type="button" class="seat ${speaking ? "speaking" : ""} ${hasVideo ? "has-video" : ""}" data-pid="${esc(p.identity)}" ${blocked.has(p.identity) ? 'style="opacity:.4"' : ""}>
     <span class="ring2">${hasVideo ? `<span class="vslot" data-vid="${esc(p.identity)}"></span>` : avHtml(name, meta.avatar, "md")}${!p.isMicrophoneEnabled ? '<span class="muted-ic">🔇</span>' : ""}
-      ${meta.country ? `<span class="flag-b">${flag(meta.country)}</span>` : ""}${isHost ? '<span class="host-b">👑</span>' : ""}</span>
+      ${meta.country ? `<span class="flag-b">${flag(meta.country)}</span>` : ""}${isHost ? '<span class="host-b">👑</span>' : ""}${!isHost && window.Extras?.isMod(p.identity) ? '<span class="mod-b">🛡️</span>' : ""}</span>
     <span class="nm" dir="auto">${esc(name)}${isMe ? " " + esc(t("you")) : ""}</span></button>`;
 }
 function vtileHtml(p) {
@@ -2865,6 +2869,7 @@ async function openDm(otherId) {
   $("#dm-input").value = "";
   show("screen-dm");
   window.ChatPlus?.open(otherId); // 🟢 online / typing… / 🔇
+  window.Extras?.dmOpen(otherId); // ⏱️ 🎨 🎁
   const [can, msgs] = await Promise.all([
     sb.rpc("can_message", { p_other: otherId }),
     sb.from("messages").select("*")
@@ -2907,6 +2912,8 @@ function appendDm(m) {
     sb.storage.from("voice-notes").createSignedUrl(m.audio_path, 3600).then(({ data }) => { if (data?.signedUrl) div.querySelector("audio").src = data.signedUrl; });
   } else if (window.Stories && Stories.chatCard(div, m, mine, tm)) {
     // 📸 a reply to a story: the story picture + the reply
+  } else if (window.Extras && Extras.chatCard(div, m, mine, tm)) {
+    // 🎙️ a live invite or 🎁 a gift sent in the chat (extras.js)
   } else if (sharedPostId(m.body)) {
     const pid = sharedPostId(m.body);
     div.innerHTML = `<div class="b"><div class="dm-post"><div class="th">📌</div><div class="tx muted">…</div></div>${tm}</div>`;
@@ -2917,6 +2924,7 @@ function appendDm(m) {
     div.querySelector(".b").addEventListener("click", () => (window.ChatPlus ? ChatPlus.menu(m) : dmActions(m.body)));
   }
   window.ChatPlus?.decorate(div, m, mine); // ↩️ reply quote, 😍 reactions, hold for the menu
+  window.Extras?.decorate(div, m, mine);   // ↩️ swipe to reply, ⏱️ disappearing
   list.appendChild(div);
   scrollDm();
 }
@@ -2936,7 +2944,7 @@ $("#dm-form").addEventListener("submit", async (e) => {
   const text = $("#dm-input").value.trim().slice(0, 1000);
   if (!text) return;
   $("#dm-input").value = "";
-  const { data, error } = await sb.from("messages").insert({ receiver: dmWith.id, body: text, ...(window.ChatPlus?.sendExtra() || {}) }).select().single();
+  const { data, error } = await sb.from("messages").insert({ receiver: dmWith.id, body: text, ...(window.ChatPlus?.sendExtra() || {}), ...(window.Extras?.sendExtra() || {}) }).select().single();
   if (error) { $("#dm-input").value = text; return toast(/row-level|policy/i.test(error.message) ? t("mutualOnly") : t("error") + error.message); }
   appendDm(data);
   window.Push?.notify("dm", { target: dmWith.id }); // 🔔

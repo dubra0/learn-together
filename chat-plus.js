@@ -112,14 +112,17 @@
   const snip = (m) => (m?.body ? String(m.body).slice(0, 80) : t("cp_voice"));
   const nameOf = (uid) => (uid === me.id ? t("cp_you") : S.other?.name || t("guest"));
 
+  // 😍 S.reacts: message id → { person: [emoji, emoji…] } — a person can now put several (update-53)
+  const asList = (v) => (Array.isArray(v) ? v : v ? [v] : []).filter((e) => EMO.includes(e));
   function paintReacts(mid) {
     const div = document.querySelector(`#dm-list .dmsg[data-mid="${mid}"]`); if (!div) return;
     let rx = div.querySelector(".rx");
     const r = S.reacts.get(Number(mid)) || {};
-    const list = Object.entries(r);
-    if (!list.length) { rx?.remove(); return; }
+    const count = new Map(), mineSet = new Set(asList(r[me.id]));
+    Object.values(r).forEach((v) => asList(v).forEach((e) => count.set(e, (count.get(e) || 0) + 1)));
+    if (!count.size) { rx?.remove(); return; }
     if (!rx) { rx = document.createElement("div"); rx.className = "rx"; div.appendChild(rx); }
-    rx.innerHTML = list.map(([u, e]) => `<span class="${u === me.id ? "me" : ""}">${esc(e)}</span>`).join("");
+    rx.innerHTML = [...count].map(([e, n]) => `<span class="${mineSet.has(e) ? "me" : ""}">${esc(e)}${n > 1 ? " " + n : ""}</span>`).join("");
   }
   function setTick(mid, read) {
     const tk = document.querySelector(`#dm-list .dmsg[data-mid="${mid}"] .tk`); if (!tk) return;
@@ -158,15 +161,22 @@
     document.getElementById("dm-input")?.focus();
   }
   async function react(m, emoji) {
-    const mine = (S.reacts.get(m.id) || {})[me.id];
     const r = { ...(S.reacts.get(m.id) || {}) };
+    let mine = asList(r[me.id]);
     let res;
-    if (mine === emoji) { delete r[me.id]; res = await sb.from("message_reactions").delete().eq("message_id", m.id).eq("user_id", me.id); }
-    else if (mine) { r[me.id] = emoji; res = await sb.from("message_reactions").update({ emoji }).eq("message_id", m.id).eq("user_id", me.id); }
-    else { r[me.id] = emoji; res = await sb.from("message_reactions").insert({ message_id: m.id, user_id: me.id, emoji }); }
+    if (mine.includes(emoji)) {
+      mine = mine.filter((e) => e !== emoji);
+      res = await sb.from("message_reactions").delete().eq("message_id", m.id).eq("user_id", me.id).eq("emoji", emoji);
+    } else {
+      res = await sb.from("message_reactions").insert({ message_id: m.id, user_id: me.id, emoji });
+      // an older database allows only one per person: change it instead
+      if (res.error && res.error.code === "23505") { res = await sb.from("message_reactions").update({ emoji }).eq("message_id", m.id).eq("user_id", me.id); mine = []; }
+      mine = [...mine, emoji];
+    }
     if (res.error) return toast(t("error") + res.error.message);
+    if (mine.length) r[me.id] = mine; else delete r[me.id];
     S.reacts.set(m.id, r); paintReacts(m.id);
-    S.chan?.send({ type: "broadcast", event: "react", payload: { mid: m.id, user: me.id, emoji: r[me.id] || null } });
+    S.chan?.send({ type: "broadcast", event: "react", payload: { mid: m.id, user: me.id, list: mine, emoji: mine[mine.length - 1] || null } });
   }
   async function del(m) {
     if (!confirm(t("cp_delQ"))) return;
@@ -244,17 +254,20 @@
       if (S.reacts.has(m.id)) paintReacts(m.id);
     },
     menu(m) {
-      const myR = (S.reacts.get(m.id) || {})[me.id];
+      const myR = asList((S.reacts.get(m.id) || {})[me.id]);
       const mine = m.sender === me.id;
       openSheet(`${m.body ? `<div class="muted small" dir="auto" style="margin-bottom:8px">${esc(String(m.body).slice(0, 300))}</div>` : ""}
-        <div class="cp-emo">${EMO.map((e) => `<button type="button" data-emo="${e}" class="${myR === e ? "on" : ""}">${e}</button>`).join("")}</div>
+        <div class="cp-emo">${EMO.map((e) => `<button type="button" data-emo="${e}" class="${myR.includes(e) ? "on" : ""}">${e}</button>`).join("")}</div>
         <div class="menu" style="box-shadow:none">
           ${dmCanSend ? `<button type="button" id="cp-reply">${esc(t("cp_reply"))}</button>` : ""}
+          ${m.body && window.Extras ? `<button type="button" id="cp-fwd">↪️ ${esc(uiLang === "ckb" ? "ناردن بۆ کەسێکی تر" : uiLang === "ar" ? "إعادة توجيه" : "Forward")}</button>` : ""}
           ${m.body ? `<button type="button" id="cp-tr">🌐 ${esc(t("translate"))}</button><button type="button" id="cp-save">⭐ ${esc(t("saveWord"))}</button>` : ""}
           ${mine ? `<button type="button" id="cp-del" class="danger">${esc(t("cp_del"))}</button>` : ""}
           <button type="button" id="cp-close">${esc(t("close"))}</button></div>`);
-      document.querySelectorAll("#sheet [data-emo]").forEach((b) => b.addEventListener("click", () => { closeSheet(); react(m, b.dataset.emo); }));
+      // tap several faces: the sheet stays open so you can add more than one
+      document.querySelectorAll("#sheet [data-emo]").forEach((b) => b.addEventListener("click", async () => { b.classList.toggle("on"); await react(m, b.dataset.emo); }));
       document.getElementById("cp-reply")?.addEventListener("click", () => { closeSheet(); S.replyTo = m; replyBar(); });
+      document.getElementById("cp-fwd")?.addEventListener("click", () => { closeSheet(); window.Extras?.forward(m); });
       document.getElementById("cp-tr")?.addEventListener("click", () => { closeSheet(); translateText(m.body); });
       document.getElementById("cp-save")?.addEventListener("click", () => { closeSheet(); saveWord(m.body); });
       document.getElementById("cp-del")?.addEventListener("click", () => { closeSheet(); del(m); });
@@ -278,8 +291,10 @@
       S.chan = sb.channel("dmx:" + key, { config: { broadcast: { self: false } } })
         .on("broadcast", { event: "typing" }, (p) => { if (p.payload?.user === S.other) { S.typingT = Date.now(); paintStatus(); setTimeout(paintStatus, 3600); } })
         .on("broadcast", { event: "react" }, (p) => {
-          const { mid, user, emoji } = p.payload || {}; if (user !== S.other || !mid) return;
-          const r = { ...(S.reacts.get(mid) || {}) }; if (emoji && EMO.includes(emoji)) r[user] = emoji; else delete r[user];
+          const { mid, user, emoji, list } = p.payload || {}; if (user !== S.other || !mid) return;
+          const r = { ...(S.reacts.get(mid) || {}) };
+          const l = Array.isArray(list) ? asList(list) : asList(emoji);
+          if (l.length) r[user] = l; else delete r[user];
           S.reacts.set(mid, r); paintReacts(mid);
         })
         .on("broadcast", { event: "del" }, (p) => { const mid = Number(p.payload?.mid); if (mid && S.byId.get(mid)?.sender === S.other) removeMsg(mid); })
@@ -308,13 +323,15 @@
       const other = S.other;
       const { data } = await sb.from("message_reactions").select("message_id,user_id,emoji").in("message_id", ids.slice(-300));
       if (other !== S.other) return;
-      (data || []).forEach((r) => { const o = S.reacts.get(r.message_id) || {}; o[r.user_id] = r.emoji; S.reacts.set(r.message_id, o); });
+      (data || []).forEach((r) => { const o = S.reacts.get(r.message_id) || {}; o[r.user_id] = [...asList(o[r.user_id]), r.emoji]; S.reacts.set(r.message_id, o); });
       [...S.reacts.keys()].forEach(paintReacts);
     },
     close() {
       if (S.chan) { try { sb.removeChannel(S.chan); } catch {} S.chan = null; }
       clearInterval(S.stTimer); S.stTimer = 0; S.other = null; S.replyTo = null; replyBar();
     },
+    // ↩️ reply to this message (used by swipe-to-reply in extras.js)
+    reply(m) { if (!m) return; S.replyTo = m; replyBar(); },
     // what to add to a message I send now (the reply), then the reply bar goes away
     sendExtra() {
       if (!S.replyTo) return {};
@@ -332,6 +349,8 @@
         btn.disabled = true;
         const { data, error } = await sb.rpc("set_hide_online", { p_hide: !hide });
         btn.disabled = false;
+        // 👻 hiding is Premium now (update-53): point to Premium in 📞 random call
+        if (error && /premium_only/.test(error.message || "")) return toast(uiLang === "ckb" ? "👻 شاردنەوەی ئۆنلاین بوون تەنها بۆ Premium ـە (لە 📞 پەیوەندی ڕاندۆم)" : uiLang === "ar" ? "👻 إخفاء الاتصال لمشتركي Premium فقط" : "👻 Hiding that you're online is for Premium only (in 📞 Random call)");
         if (error) return toast(t("error") + error.message);
         hide = data === true; show();
       });
