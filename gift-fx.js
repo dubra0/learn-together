@@ -490,8 +490,11 @@ async function playKeyedVideo(src, { mode = "green", height = "78vh", bottom = "
   // The sound is read in the background and joins the picture the moment it is ready.
   const mediaP = clipMedia(src, withSound && soundOn).catch(() => null);
   const ready = clipCache.get(src);
-  // saved on the phone (service worker box): it arrives in a blink, so use it; still downloading: stream instead
-  const media = await Promise.race([mediaP, wait(ready ? 4000 : 300).then(() => null)]);
+  // 📱 iPhone/iPad: Safari can only draw a gift video from the copy in the phone's memory (streaming it
+  // straight from the internet into the animation does not work there, so gifts didn't show at all).
+  // The videos are saved on the phone when a live opens, so this copy is ready fast.
+  // Other phones: the saved copy if it comes in a blink, otherwise stream it while it plays.
+  const media = IOS ? await mediaP : await Promise.race([mediaP, wait(ready ? 4000 : 300).then(() => null)]);
   video.src = (media || ready)?.url || src;
   // iPhone Safari does not load a video until play() is asked for, so "canplay" never came and the gift waited forever.
   // Start it now (muted is always allowed), pause right away, and give up after 8 s so other gifts are never blocked.
@@ -586,6 +589,7 @@ const clipCache = new Map();
 // 📱 the iPhone app has no service worker, so gift videos were downloaded again every time the app opened.
 // Keep them in the phone's own storage there (the web version's service worker already does this).
 const GIFT_BOX = "gift-media-v1";
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const ownBox = () => typeof caches !== "undefined" && !(navigator.serviceWorker && navigator.serviceWorker.controller);
 async function fetchClip(src) {
   if (ownBox()) {
@@ -612,7 +616,8 @@ async function warmAllClips() {
     // web link (Safari, Chrome…): the service worker keeps each gift video it sees, so just ask for each once
     for (const g of Object.values(BY_ID)) {
       if (!g?.video || !liveOnScreen()) continue;
-      try { const r = await fetch(g.video); await r.arrayBuffer(); } catch {}
+      // the service worker saves the whole file by itself; this page doesn't need to hold it in memory
+      try { const r = await fetch(g.video); try { await r.body?.cancel(); } catch {} } catch {}
       await wait(800);
     }
     return;
