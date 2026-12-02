@@ -126,7 +126,9 @@
       const inOther = !!h.closest("#pf-body"); const id = inOther ? (typeof pfId !== "undefined" ? pfId : null) : meId;
       const av = h.querySelector(":scope > .av"); if (id && av) out.push([h, av, id, true]);
     });
-    document.querySelectorAll(".seat[data-pid] .ring2, .aud[data-pid], .vtile[data-pid]:not(.has-video)").forEach((h) => {
+    // 🎙️ no frames on the people at the mic in a live (the owner's choice): only the "talking now" sign shows there
+    document.querySelectorAll(".seat[data-pid] .ring2 > .vfx, .vtile .vfx, .seat[data-hostaway] .vfx").forEach((o) => o.remove());
+    document.querySelectorAll(".aud[data-pid]").forEach((h) => {
       const id = h.closest("[data-pid]")?.dataset.pid; const av = h.querySelector(":scope > .av"); if (id && av) out.push([h, av, id]);
     });
     // posts: the author's picture on the feed / full-screen posts, and comment writers
@@ -136,8 +138,6 @@
     document.querySelectorAll(".profile-head .ring").forEach((h) => { const av = h.querySelector(":scope > .av"); if (lastSheetId && av) out.push([h, av, lastSheetId]); });
     // live room: the host's picture at the top, and the small "LIVE" bubble when the room is minimised
     const room = typeof currentRoom !== "undefined" ? currentRoom : null;
-    // the host's seat while their phone reconnects keeps their frame too
-    if (room?.host_id) document.querySelectorAll(".seat[data-hostaway] .ring2").forEach((h) => { const av = h.querySelector(":scope > .av"); if (av) out.push([h, av, room.host_id]); });
     if (room?.host_id) ["ll-av", "ll-mini"].forEach((x) => { const h = document.getElementById(x); const av = h?.querySelector(":scope > .av"); if (av) out.push([h, av, room.host_id]); });
     return out;
   }

@@ -1979,7 +1979,7 @@ function seatHtml(p, i) {
   const photo = (isMe ? profile?.avatar_url : null) || known?.avatar_url || meta.avatar || (isHost ? currentRoom.host_avatar : null);
   return `<button type="button" class="seat ${speaking ? "speaking" : ""} ${hasVideo ? "has-video" : ""}" data-pid="${esc(p.identity)}" ${blocked.has(p.identity) ? 'style="opacity:.4"' : ""}>
     <span class="ring2">${hasVideo ? `<span class="vslot" data-vid="${esc(p.identity)}"></span>` : avHtml(name, photo, "md")}${!p.isMicrophoneEnabled ? '<span class="muted-ic">🔇</span>' : ""}
-      ${meta.country ? `<span class="flag-b">${flag(meta.country)}</span>` : ""}${isHost ? '<span class="host-b">👑</span>' : ""}${!isHost && window.Extras?.isMod(p.identity) ? '<span class="mod-b">🛡️</span>' : ""}</span>
+      ${meta.country ? `<span class="flag-b">${flag(meta.country)}</span>` : ""}${isHost ? '<span class="host-b">👑</span>' : ""}${!isHost && window.Extras?.isMod(p.identity) ? '<span class="mod-b">🛡️</span>' : ""}<span class="talk-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>
     <span class="nm" dir="auto">${esc(name)}${isMe ? " " + esc(t("you")) : ""}</span></button>`;
 }
 function vtileHtml(p) {

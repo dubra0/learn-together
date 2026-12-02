@@ -522,6 +522,17 @@ html[dir="rtl"] body > .screen:not(#screen-main):not([hidden]){animation-name:pg
 #screen-main:not([hidden]){animation:pgInL .3s cubic-bezier(.2,.8,.2,1)}
 html[dir="rtl"] #screen-main:not([hidden]){animation-name:pgInR}
 #screen-main .tab:not([hidden]){animation:tabIn .22s ease-out}
+/* 🎙️ who is talking: a soft green ripple around the photo and a small sound bar under it — only while talking */
+.seat .ring2{position:relative}
+.seat .talk-eq{position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);display:none;align-items:flex-end;gap:2px;height:16px;padding:3px 7px;border-radius:999px;
+  background:linear-gradient(180deg,#3fe3c4,#0fa88f);box-shadow:0 3px 10px rgba(15,168,143,.55);z-index:3}
+.seat .talk-eq i{width:3px;border-radius:2px;background:#fff;transform-origin:bottom;animation:talkEq .7s ease-in-out infinite}
+.seat .talk-eq i:nth-child(1){height:40%}.seat .talk-eq i:nth-child(2){height:100%;animation-delay:.12s}.seat .talk-eq i:nth-child(3){height:65%;animation-delay:.24s}.seat .talk-eq i:nth-child(4){height:85%;animation-delay:.36s}
+@keyframes talkEq{50%{transform:scaleY(.3)}}
+.seat.speaking .talk-eq{display:flex}
+.seat.speaking .ring2::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(47,209,179,.7);animation:talkRipple 1.2s ease-out infinite;pointer-events:none}
+@keyframes talkRipple{from{transform:scale(.92);opacity:1}to{transform:scale(1.25);opacity:0}}
+@media (prefers-reduced-motion:reduce){.seat .talk-eq i,.seat.speaking .ring2::after{animation:none}}
 /* 🎁 while the gift list is open: the gift animation plays BEHIND the list (the list stays clear on top,
    open, in the same place, ready for the next tap), and the dark veil is lifted so the animation is seen above it */
 body:has(#sheet:not([hidden]) .pg-head) #tgfx{z-index:49}
