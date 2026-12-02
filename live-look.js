@@ -202,12 +202,16 @@
     build();
     const r = typeof currentRoom !== "undefined" ? currentRoom : null; if (!r) return;
     const av = document.getElementById("ll-av");
-    if (av) av.innerHTML = avHtml(r.host_name, r.host_avatar, "sm");
+    // 📷 the host's photo: their profile now (the room row keeps the photo from when the live opened,
+    // which may be an old or deleted file — that's why the photo sometimes didn't show)
+    const known = typeof profileCache !== "undefined" ? profileCache.get(r.host_id) : null;
+    if (av) av.innerHTML = avHtml(known?.name || r.host_name, known?.avatar_url || r.host_avatar, "sm");
     if (headFor === r.id) return putTags();
     headFor = r.id; headInfo = null;
     let host = null, pid = null;
     try { [host, pid] = await Promise.all([getProfile(r.host_id), sb.rpc("public_id_of", { p_user: r.host_id }).then((x) => x.data, () => null)]); } catch {}
     if (!currentRoom || currentRoom.id !== r.id) return;
+    if (host && av) av.innerHTML = avHtml(host.name || r.host_name, host.avatar_url || r.host_avatar, "sm");
     headInfo = { lv: host && typeof coinLevel === "function" ? coinLevel(host) : null, pid };
     putTags();
   }
@@ -323,7 +327,8 @@
       document.body.appendChild(m);
       m.addEventListener("click", restore);
     }
-    m.innerHTML = `${avHtml(currentRoom.host_name, currentRoom.host_avatar, "md")}<span class="eq">LIVE</span>`;
+    const hp = typeof profileCache !== "undefined" ? profileCache.get(currentRoom.host_id) : null;
+    m.innerHTML = `${avHtml(hp?.name || currentRoom.host_name, hp?.avatar_url || currentRoom.host_avatar, "md")}<span class="eq">LIVE</span>`;
     m.hidden = false;
   }
   function restore() {
