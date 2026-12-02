@@ -9,7 +9,9 @@
 <!-- 🌙 / ☀️ the look chosen in ⚙️ Settings (before anything is drawn, so nothing flashes) -->
 <script>try { var tm = localStorage.getItem("themeMode"); if (tm === "dark" || tm === "light") document.documentElement.setAttribute("data-theme", tm); } catch (e) {}
 // 🐢 weaker phones get the light version of the look (no see-through blur, which is very heavy for them)
-try { if ((navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)) document.documentElement.classList.add("lowend"); } catch (e) {}</script>
+try { if ((navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)) document.documentElement.classList.add("lowend"); } catch (e) {}
+// 🔄 while the app starts: a dark feed look if the feed will open, otherwise a list look (never a blank white screen)
+try { var lp = JSON.parse(sessionStorage.getItem("lt_page") || "null"); if (!lp || (lp.tab === "feed" && !lp.screen)) document.documentElement.classList.add("boot-feed"); } catch (e) { document.documentElement.classList.add("boot-feed"); }</script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -604,10 +606,25 @@ code{background:var(--soft);padding:1px 6px;border-radius:6px;direction:ltr;disp
 .vv-name{flex:1;font-weight:800;text-align:center}
 .invite-card{text-align:center;padding:10px 0}
 .invite-card .big{font-size:3rem}
+/* 🔄 the look shown for the moment the app is starting (removed as soon as a page shows) */
+#boot{position:fixed;inset:0;z-index:999;background:var(--bg);display:flex;flex-direction:column;gap:14px;padding:calc(18px + env(safe-area-inset-top)) 16px 0;overflow:hidden}
+#boot .bk{border-radius:16px;background:linear-gradient(90deg,var(--line) 25%,var(--card) 50%,var(--line) 75%);background-size:200% 100%;animation:bootShim 1.15s linear infinite}
+#boot .b1{height:30px;width:45%}
+#boot .b2{height:120px;border-radius:24px}
+#boot .bar{position:absolute;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));height:var(--tabbar);border-radius:24px}
+html.boot-feed #boot{background:#000}
+html.boot-feed #boot .bk{background:linear-gradient(90deg,rgba(255,255,255,.06) 25%,rgba(255,255,255,.14) 50%,rgba(255,255,255,.06) 75%);background-size:200% 100%}
+html.boot-feed #boot .b2{display:none}
+html.boot-feed #boot .b3{display:block}
+#boot .b3{display:none;position:absolute;inset-inline:16px 84px;bottom:calc(var(--tabbar) + 40px);height:16px;width:50%}
+@keyframes bootShim{from{background-position:200% 0}to{background-position:-200% 0}}
+body:has(> .screen:not([hidden])) #boot{display:none}
+@media (prefers-reduced-motion:reduce){#boot .bk{animation:none}}
 </style>
 <link rel="stylesheet" href="theme.css">
 </head>
 <body>
+<div id="boot" aria-hidden="true"><div class="bk b1"></div><div class="bk b2"></div><div class="bk b2"></div><div class="bk b2"></div><div class="bk b3"></div><div class="bk bar"></div></div>
 
 <!-- ============ Onboarding ============ -->
 <section id="screen-onboarding" class="screen" hidden>

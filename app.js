@@ -120,7 +120,18 @@ function errText(code, fallback) { return code && I18N.en["e_" + code] ? t("e_" 
 function show(id) {
   if (id !== "screen-main") pauseReels();
   document.querySelectorAll("body > .screen").forEach((s) => (s.hidden = s.id !== id));
+  document.getElementById("boot")?.remove();   // the loading look is no longer needed
   window.scrollTo(0, 0);
+  // 🔄 remember the page, so a refresh opens it again
+  try {
+    if (typeof me !== "undefined" && me) {
+      const tab = typeof currentTab !== "undefined" ? currentTab : "feed";
+      if (id === "screen-dm" && typeof dmWith !== "undefined" && dmWith?.id) savePage({ tab, screen: "dm", id: dmWith.id });
+      else if (id === "screen-profile" && typeof pfId !== "undefined" && pfId) savePage({ tab, screen: "profile", id: pfId });
+      else if (id === "screen-room") savePage({ tab: "rooms" });
+      else savePage({ tab });
+    }
+  } catch {}
 }
 function openSheet(html) {
   $("#sheet").classList.remove("compact", "cm-mode", "mo-mode");
@@ -148,6 +159,31 @@ if (!configured) show("screen-setup"); else init();
 async function init() {
   sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY);
   const { data: { session } } = await sb.auth.getSession();
+  // ⚡ refresh / reopen: if this phone already knows me, open the app at once from what it saved,
+  // and check with the server quietly behind it (before: a blank screen until 4–5 server answers came back)
+  if (session?.user) {
+    let saved = null;
+    try { const o = JSON.parse(localStorage.getItem("me_profile_v1") || "null"); if (o && o.id === session.user.id && o.p) saved = o.p; } catch {}
+    if (saved) {
+      me = session.user; profile = saved; profileCache.set(saved.id, saved);
+      enterApp();
+      (async () => {
+        const { data: u, error: ue } = await sb.auth.getUser();
+        // only a real "this account is gone" answer signs out — no internet must never sign anyone out
+        if (ue && (ue.status === 401 || ue.status === 403 || /not found|invalid|expired/i.test(ue.message || ""))) {
+          try { localStorage.removeItem("me_profile_v1"); } catch {}
+          await sb.auth.signOut().catch(() => {}); location.reload(); return;
+        }
+        if (!u?.user) return;
+        me = u.user;
+        await loadMyProfile();
+        if (!profile) return;
+        renderTopbar();
+        if (currentTab === "me" && !$("#screen-main").hidden) renderMeTab();
+      })().catch(() => {});
+      return;
+    }
+  }
   if (session) {
     // the phone may remember a sign-in for an account that was deleted: forget it and start fresh
     const { data: u, error: ue } = await sb.auth.getUser();
@@ -182,6 +218,8 @@ async function loadMyProfile() {
     profile = ins.data || null;
   }
   if (profile) profileCache.set(profile.id, profile);
+  // ⚡ kept on this phone so the next opening / refresh shows the app at once
+  try { if (profile) localStorage.setItem("me_profile_v1", JSON.stringify({ id: me.id, at: Date.now(), p: profile })); } catch {}
 }
 
 /* =====================================================================
@@ -301,8 +339,10 @@ async function enterApp() {
       try { await navigator.clipboard.writeText(location.href); toast(t("linkCopied")); } catch { prompt(t("copyLink"), location.href); }
     });
   }
-  await Promise.all([loadSocial(), checkAdmin()]);
-  goMain("feed");
+  // people I follow / blocked: from the phone at once (when saved before), fresh from the server behind it
+  const socialP = Promise.all([loadSocial(), checkAdmin()]).catch(() => {});
+  if (!restoreSocial()) await socialP;
+  restorePage();   // 🔄 a refresh opens the same page you were on (not always the feed)
   subscribeRooms();
   subscribeMessages();
   refreshUnread().catch(() => {});
@@ -361,6 +401,28 @@ async function loadSocial() {
   (f.data || []).forEach((r) => following.add(r.followee));
   (b.data || []).forEach((r) => blocked.add(r.blocked));
   (fm.data || []).forEach((r) => myFollowers.add(r.follower));
+  if (!f.error && !b.error) { try { localStorage.setItem("social_v1_" + me.id, JSON.stringify({ f: [...following], b: [...blocked], m: [...myFollowers].slice(0, 1000) })); } catch {} }
+}
+function restoreSocial() {
+  try {
+    const o = JSON.parse(localStorage.getItem("social_v1_" + me.id) || "null");
+    if (!o) return false;
+    (o.f || []).forEach((x) => following.add(x)); (o.b || []).forEach((x) => blocked.add(x)); (o.m || []).forEach((x) => myFollowers.add(x));
+    return true;
+  } catch { return false; }
+}
+/* 🔄 which page is open — kept for this window only, so a refresh comes back to the same place */
+const PAGE_KEY = "lt_page";
+function savePage(o) { try { sessionStorage.setItem(PAGE_KEY, JSON.stringify(o)); } catch {} }
+function restorePage() {
+  let p = null;
+  try { p = JSON.parse(sessionStorage.getItem(PAGE_KEY) || "null"); } catch {}
+  const TABS = ["feed", "rooms", "chats", "partners", "ranking", "me"];
+  goMain(p && TABS.includes(p.tab) ? p.tab : "feed");
+  try {
+    if (p?.screen === "dm" && p.id) openDm(p.id)?.catch?.(() => {});
+    else if (p?.screen === "profile" && p.id && p.id !== me.id) openProfilePage(p.id)?.catch?.(() => {});
+  } catch {}
 }
 async function checkAdmin() {
   const { data } = await sb.from("admins").select("user_id").eq("user_id", me.id).maybeSingle();
