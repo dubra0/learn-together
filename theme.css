@@ -522,6 +522,8 @@ html[dir="rtl"] body > .screen:not(#screen-main):not([hidden]){animation-name:pg
 #screen-main:not([hidden]){animation:pgInL .3s cubic-bezier(.2,.8,.2,1)}
 html[dir="rtl"] #screen-main:not([hidden]){animation-name:pgInR}
 #screen-main .tab:not([hidden]){animation:tabIn .22s ease-out}
+/* 🔄 pull to refresh: the frozen copy shown while the page reloads behind it */
+.pt-ghost,.pt-ghost *{animation:none!important;transition:none!important}
 /* 🔄 pull to refresh */
 #ptr{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;z-index:60;width:42px;height:42px;margin-left:-21px;border-radius:50%;display:grid;place-items:center;
   background:var(--card);color:var(--brand);box-shadow:0 8px 22px rgba(0,0,0,.2);opacity:0;transform:translateY(-70px);pointer-events:none}

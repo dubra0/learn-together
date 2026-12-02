@@ -788,10 +788,10 @@ const lvKind = (L) => (L >= 100 ? 8 : L >= 80 ? 7 : L >= 60 ? 6 : L >= 40 ? 5 : 
 // ✔️ the blue verified badge (only people the admin verified — list comes from polish.js)
 const VF_SVG = `<svg class="vf" viewBox="0 0 24 24" role="img" aria-label="verified"><path d="M12 1.6l2.5 1.9 3.1-.4 1.2 2.9 2.7 1.6-.5 3.1L22.4 12l-1.4 2.8.5 3.1-2.7 1.6-1.2 2.9-3.1-.4L12 22.4l-2.5-1.9-3.1.4-1.2-2.9-2.7-1.6.5-3.1L1.6 12 3 9.2l-.5-3.1 2.7-1.6 1.2-2.9 3.1.4z" fill="#1D9BF0"/><path d="M7.6 12.3l3 3 5.9-6.1" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const vfHtml = (x) => (x && x.id && window.VF_IDS && window.VF_IDS.has(x.id) ? VF_SVG : "");
-const lvHtml = (x) => {
-  const L = coinLevel(x);
-  if (L >= 20 && window.LevelFX) return vfHtml(x) + LevelFX.badge(L);   // 👑 Lv 20–100: a new look every 2 levels (levels.js)
-  return vfHtml(x) + `<span class="lvb k${lvKind(L)}">${L >= 90 ? "👑" : L >= 80 ? "💎" : ""}Lv ${L}</span>`;
+const lvHtml = (x, noVf) => {
+  const L = coinLevel(x), vf = noVf ? "" : vfHtml(x);   // on a profile page the ✔️ sits next to the name instead
+  if (L >= 20 && window.LevelFX) return vf + LevelFX.badge(L);   // 👑 Lv 20–100: a new look every 2 levels (levels.js)
+  return vf + `<span class="lvb k${lvKind(L)}">${L >= 90 ? "👑" : L >= 80 ? "💎" : ""}Lv ${L}</span>`;
 };
 const ringCls = (x) => "lr" + lvKind(coinLevel(x));
 async function followCounts(id) {
@@ -895,12 +895,12 @@ function profileCardHtml(p, o) {
       <div class="pf2-avrow">
         <button type="button" class="pf2-av${kind >= 5 ? " tier" + kind : ""}" ${isMe ? 'data-act="avatar"' : ""} aria-label="photo">
           ${avHtml(p.name, p.avatar_url, "lg")}${isMe ? `<span class="pf2-cam">📷</span>` : ""}
-          <span class="pf2-lv" data-act="level">${lvHtml(p)}</span>
+          <span class="pf2-lv" data-act="level">${lvHtml(p, true)}</span>
         </button>
         <button type="button" class="pf2-idline" hidden></button>
         <div class="pf2-acts">${acts}</div>
       </div>
-      <div class="pf2-name" dir="auto"><span>${esc(p.name || "")}</span> ${flag(p.country)} ${rel ? `<span class="tag">${esc(rel)}</span>` : ""}</div>
+      <div class="pf2-name" dir="auto"><span>${esc(p.name || "")}</span>${vfHtml(p)} ${flag(p.country)} ${rel ? `<span class="tag">${esc(rel)}</span>` : ""}</div>
       ${pfSince(p) ? `<div class="pf2-since">${esc(pfSince(p))}</div>` : ""}
       ${p.bio ? `<p class="pf2-bio" dir="auto">${esc(p.bio)}</p>` : ""}
       ${langs ? `<div class="pf2-langs">${langs}</div>` : ""}
@@ -1346,7 +1346,7 @@ function refreshLevel(userId, coins) {
   if (typeof pfId !== "undefined" && pfId === userId) roots.push(document.getElementById("pf-body"));
   for (const root of roots) {
     if (!root) continue;
-    const lv = root.querySelector(".pf2-lv"); if (lv) lv.innerHTML = lvHtml(p);
+    const lv = root.querySelector(".pf2-lv"); if (lv) lv.innerHTML = lvHtml(p, true);
     const bar = root.querySelector(".pf2-lvbar");
     if (bar) { const tmp = document.createElement("div"); tmp.innerHTML = pfLevelBarHtml(p); bar.innerHTML = tmp.firstElementChild.innerHTML; }
   }
@@ -2966,6 +2966,27 @@ async function renderFeedTab() {
     } catch {}
   }
   await loadMoreFeed(true);
+}
+// 🔄 pull-to-refresh on the feed: the posts on screen stay until the fresh ones are ready, then they swap at once
+// (no black / white screen in between)
+async function refreshFeedQuiet() {
+  const box = $("#tab-feed"), old = $("#feed-list");
+  if (!box || !old || feedLoading) return;
+  old.id = "feed-list-old";
+  const fresh = document.createElement("div");
+  fresh.id = "feed-list"; fresh.style.display = "none";
+  old.after(fresh);
+  const keep = { feedLast, feedDone };
+  feedLast = null; feedDone = false; feedFromCache = false;
+  try { await loadMoreFeed(true); } catch {}
+  if (!fresh.isConnected) return;
+  if (!fresh.querySelector(".reel[data-post]")) {   // nothing came (no internet…): keep what is there
+    fresh.remove(); old.id = "feed-list"; feedLast = keep.feedLast; feedDone = keep.feedDone; return;
+  }
+  old.querySelectorAll("video").forEach((v) => { try { v.pause(); v.removeAttribute("src"); v.load(); } catch {} });
+  old.remove();
+  fresh.style.display = "";
+  box.scrollTop = 0;
 }
 // 👀 posts I have looked at (kept on the phone for 3 days, at most 400) — they are shown lower next time
 const FEED_SEEN = "feed_seen";

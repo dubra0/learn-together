@@ -28,27 +28,61 @@
   new MutationObserver((ms) => { for (const m of ms) m.addedNodes.forEach(scan); }).observe(document.body, { childList: true, subtree: true });
   scan(document.body);
 
-  /* ---------- 7) pull to refresh ---------- */
-  const CAN = new Set(["rooms", "chats", "me", "ranking", "partners"]);
+  /* ---------- 7) pull to refresh — on every section, you stay on the same page,
+     and what you see stays on screen until the fresh version is ready (never a white screen) ---------- */
   const ptr = document.createElement("div");
   ptr.id = "ptr"; ptr.setAttribute("aria-hidden", "true");
   ptr.innerHTML = '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   document.body.appendChild(ptr);
-  let y0 = null, x0 = 0, dist = 0, busy = false;
-  const mainOpen = () => { const m = document.getElementById("screen-main"); return m && !m.hidden; };
-  const okHere = (target) =>
-    !busy && mainOpen() && typeof currentTab !== "undefined" && CAN.has(currentTab) && (window.scrollY || 0) <= 0 &&
-    document.getElementById("sheet")?.hidden !== false && !target.closest("input, textarea, select, #sheet, .chips, .friends-strip");
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const $id = (id) => document.getElementById(id);
+  const open = (id) => { const el = $id(id); return el && !el.hidden; };
+
+  // a frozen copy of the page sits exactly on top while the real page reloads behind it
+  async function behindGlass(el, job) {
+    const g = el.cloneNode(true);
+    g.classList.add("pt-ghost"); g.removeAttribute("hidden"); g.setAttribute("aria-hidden", "true");
+    const fixed = getComputedStyle(el).position === "fixed";
+    if (!fixed) Object.assign(g.style, { position: "absolute", top: el.offsetTop + "px", left: el.offsetLeft + "px", width: el.offsetWidth + "px", margin: "0" });
+    g.style.zIndex = "30"; g.style.pointerEvents = "none";
+    el.after(g);                       // after the real one, so the app still finds its own parts first
+    el.style.visibility = "hidden";
+    try {
+      await Promise.race([Promise.resolve().then(job), wait(7000)]);
+      for (let i = 0; i < 30 && el.querySelector(".sk-wrap, .sk-reel"); i++) await wait(100);   // parts still loading: wait a little
+    } catch {} finally { el.style.visibility = ""; g.remove(); }
+  }
+
+  // what "refresh" means on the page you are on (null = this page has nothing to refresh)
+  function plan() {
+    if (open("screen-profile") && typeof renderProfilePage === "function") return { el: $id("screen-profile"), job: () => renderProfilePage(), scroller: null };
+    if (!open("screen-main") || typeof currentTab === "undefined") return null;
+    const tab = $id("tab-" + currentTab); if (!tab) return null;
+    switch (currentTab) {
+      case "feed": return typeof refreshFeedQuiet === "function" ? { quiet: () => refreshFeedQuiet(), scroller: tab } : null;
+      case "rooms": return { quiet: () => loadRooms(), scroller: null };                 // the list stays until the new one is ready
+      case "chats": return { quiet: () => fillInbox($id("inbox-list"), true), scroller: null };
+      case "me": return { el: tab, job: () => renderMeTab(), scroller: null };
+      case "ranking": return { el: tab, job: () => renderRankingTab(), scroller: null };
+      case "partners": return { el: tab, job: () => renderPartnersTab(), scroller: null };
+      default: return null;
+    }
+  }
+
+  let y0 = null, x0 = 0, dist = 0, busy = false, cur = null;
+  const atTop = (p) => (p.scroller ? p.scroller.scrollTop <= 0 : (window.scrollY || 0) <= 0);
   const reset = () => { ptr.style.transition = "transform .3s, opacity .3s"; ptr.style.opacity = "0"; ptr.style.transform = "translateY(-70px)"; };
   document.addEventListener("touchstart", (e) => {
-    y0 = null;
-    if (e.touches.length !== 1 || !okHere(e.target)) return;
-    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dist = 0;
+    y0 = null; cur = null;
+    if (busy || e.touches.length !== 1) return;
+    if ($id("sheet")?.hidden === false || e.target.closest("input, textarea, select, #sheet, .chips, .friends-strip, .rank-seg")) return;
+    const p = plan(); if (!p || !atTop(p)) return;
+    cur = p; y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dist = 0;
   }, { passive: true });
   document.addEventListener("touchmove", (e) => {
     if (y0 == null) return;
     const dy = e.touches[0].clientY - y0, dx = Math.abs(e.touches[0].clientX - x0);
-    if (dx > Math.abs(dy) || (window.scrollY || 0) > 0) { y0 = null; reset(); return; }   // sideways swipe or scrolling: not a pull
+    if (dx > Math.abs(dy) || !atTop(cur) || dy < -4) { y0 = null; reset(); return; }   // sideways swipe or scrolling down: not a pull
     dist = Math.max(0, Math.min(150, dy * 0.5));
     ptr.style.transition = "none";
     ptr.style.opacity = String(Math.min(1, dist / 60));
@@ -57,12 +91,13 @@
   document.addEventListener("touchend", () => {
     if (y0 == null) return;
     y0 = null;
-    if (dist < 70) return reset();
+    if (dist < 70 || !cur) return reset();
     busy = true;
     ptr.style.transition = "transform .25s"; ptr.style.transform = "translateY(18px)"; ptr.classList.add("spin");
     try { navigator.vibrate?.(10); } catch {}
-    Promise.resolve().then(() => (typeof renderTab === "function" ? renderTab(true) : null)).catch(() => {})
-      .finally(() => setTimeout(() => { ptr.classList.remove("spin"); reset(); busy = false; }, 500));
+    const p = cur;
+    const run = p.quiet ? Promise.race([Promise.resolve().then(p.quiet), wait(7000)]) : behindGlass(p.el, p.job);
+    Promise.resolve(run).catch(() => {}).finally(() => setTimeout(() => { ptr.classList.remove("spin"); reset(); busy = false; }, 250));
   });
 
   /* ---------- 17) ✔️ verified people ---------- */
