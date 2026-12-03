@@ -555,8 +555,9 @@ async function syncClock() {
     if (!error && Number.isFinite(s)) clockSkew = Math.abs(s - (t0 + t1) / 2) > 15e3 ? s - (t0 + t1) / 2 : 0;
   } catch {}
 }
-// 💓 a live is really on only if the host's app was heard from in the last 4 minutes (rows without last_seen: old rooms)
-const liveAlive = (r) => !r || !r.last_seen || srvNow() - new Date(r.last_seen).getTime() < 240e3;
+// 💓 a live stays on (in the list, on the profile, openable) until its host ends it — never hidden because
+// the host's phone went quiet for a while (minimised app, weak internet, phone call)
+const liveAlive = (r) => !r || r.is_live !== false;
 function roomsCacheGet() {
   try { const o = JSON.parse(localStorage.getItem(ROOMS_CACHE) || "null"); return o && Date.now() - o.at < 10 * 60e3 && Array.isArray(o.rows) ? o.rows : null; } catch { return null; }
 }
@@ -589,8 +590,8 @@ function paintRooms(data, cached) {
   // (the saved list from last time is checked the same way, so an ended live never shows again)
   // 4 minutes, not less: a phone that puts the app in the background stops the host's heartbeat for a while
   // (a minimised app, a phone call) — before, the live vanished from the list then. A live that was really closed is is_live = false.
-  const alive = (r) => !("last_seen" in r) || now - new Date(r.last_seen).getTime() < 240e3;
-  const live = rows.filter((r) => startOf(r) <= now && now - startOf(r) < H12 && alive(r));
+  // 🔴 every live that has started shows until its host ends it (no time limit, no "host quiet" check)
+  const live = rows.filter((r) => startOf(r) <= now && liveAlive(r));
   const upcoming = rows.filter((r) => startOf(r) > now && startOf(r) - now < D7).sort((a, b) => startOf(a) - startOf(b));
   $("#live-list").innerHTML = live.length ? live.map(roomCard).join("")
     : `<div class="empty"><span class="big">🎧</span>${t("noRooms")}</div>`;
@@ -2914,10 +2915,8 @@ async function liveStillOpen(room, hostGone) {
   const { data, error } = await sb.from("rooms").select("is_live,last_seen").eq("id", id).maybeSingle();
   if (lk !== room || !currentRoom || currentRoom.id !== id) return;
   if (error && !hostGone) return;   // no answer (weak internet): try again later
-  const back = !!findParticipant(currentRoom.host_id);
-  const stale = data?.last_seen && srvNow() - new Date(data.last_seen).getTime() > 240e3;
-  // (a private live may not be readable here: then only "the host is gone" counts)
-  if ((data && data.is_live === false) || (hostGone && !back) || (stale && !back)) {
+  // 🔴 the live ends for me only when its host really ended it (not when the host's phone went quiet for a while)
+  if (data && data.is_live === false) {
     toast(t("roomEnded"));
     leaveRoom();
   }
@@ -3653,7 +3652,6 @@ async function startLives() {
   await syncClock();
   const now = srvNow();
   liveQueue = (data || []).filter((r) => !blocked.has(r.host_id)
-    && (!("last_seen" in r) || now - new Date(r.last_seen).getTime() < 240e3)
     && (!r.starts_at || new Date(r.starts_at).getTime() <= now));
   if (!liveQueue.length) {
     if ($("#feed-list")) {
