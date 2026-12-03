@@ -583,6 +583,8 @@ function paintRooms(data, cached) {
   $("#upcoming-wrap").hidden = !upcoming.length;
   $("#upcoming-list").innerHTML = upcoming.map(roomCard).join("");
   const all = [...live, ...upcoming];
+  // ⚡ the first lives on the list get their entry ticket already (kept 90 s), so tapping one opens it at once
+  if (!lk && currentTab === "rooms" && !document.hidden) live.filter((r) => !r.locked && r.host_id !== me?.id).slice(0, 3).forEach((r) => prefetchToken(r.id, null));
   document.querySelectorAll("#tab-rooms [data-join]").forEach((b) =>
     b.addEventListener("click", async () => {
       liveMode = false;
@@ -736,6 +738,7 @@ async function shareRoom(r) {
   catch { prompt(t("share"), url); }
 }
 async function openRoomLink(id, code) {
+  if (!lk) prefetchToken(id, code || null);   // ⚡ the entry ticket comes while the room is being checked (not after)
   const { data, error } = await sb.rpc("get_room", { p_id: id, p_code: code || null });
   const row = Array.isArray(data) ? data[0] : null;
   if (!error && !row && window.RoomsPlus && !code) { // 🔒 a room with a password, opened from a link: ask it
@@ -1095,7 +1098,9 @@ function paintPfLive(root, liveData) {
     lb.innerHTML = room ? `<button type="button" class="pf2-live"><span class="eq"><i></i><i></i><i></i></span>
       <span class="t"><b>${esc(t("pf_live"))}</b><span dir="auto">${esc(room.title)} · ${esc(pfLangName(room.language))}</span></span>
       <span class="go">${esc(t("pf_goIn"))}</span></button>` : "";
-    lb.querySelector(".pf2-live")?.addEventListener("click", () => openRoomLink(room.id));
+    const go = lb.querySelector(".pf2-live");
+    go?.addEventListener("pointerdown", () => { if (!lk && !room.locked) prefetchToken(room.id, null); }, { passive: true });
+    go?.addEventListener("click", () => openRoomLink(room.id));
   }
 }
 function wireProfileCard(root, p, isMe, rerender) {
@@ -1767,15 +1772,18 @@ async function joinRoom(row, code) {
   $("#seats").innerHTML = ""; $("#audience").innerHTML = ""; $("#topic-box").innerHTML = ""; $("#chat-list").innerHTML = "";
   $("#mic-btn").disabled = true; $("#mic-btn").hidden = true; $("#hand-btn").hidden = true; $("#topic-btn").hidden = true;
   if ($("#bg-btn")) $("#bg-btn").hidden = true;
+  prePaintRoom(row);   // ⚡ the host's photo + name are there at once (not an empty screen while connecting)
   show("screen-room");
 
-  // ⚡ the host's microphone is opened at the same time as the entry ticket is fetched (not after connecting)
+  // ⚡ the entry ticket, the host's microphone and the line to the voice server all start at the same moment
+  const tokP = roomToken(row.id, currentCode); // often already asked for when the finger touched the live
+  try { const u = store.get("lkUrl"); if (u) new LivekitClient.Room().prepareConnection(u).catch(() => {}); } catch {}
   let preMic = null;
   if (row.host_id === me?.id) { try { preMic = LivekitClient.createLocalAudioTrack({ echoCancellation: true, noiseSuppression: true, autoGainControl: true }).catch(() => null); } catch {} }
   try {
     const { data: { session } } = await sb.auth.getSession();
     accessToken = session?.access_token || null;
-    const { data, error } = await roomToken(row.id, currentCode); // ⚡ often already asked for when the finger touched "Join"
+    const { data, error } = await tokP;
     if (data?.url) { try { store.set("lkUrl", data.url); } catch {} }
     if (error) {
       let code2 = "";
@@ -1906,6 +1914,8 @@ async function joinRoom(row, code) {
     await room.connect(data.url, data.token);
     setTimeout(() => { if (lk === room) rejoinTries = 0; }, 60000);   // stayed in for a minute: a later drop may reconnect again
     renderPeople(); $("#room-status").textContent = ""; // ⚡ show the seats as soon as we are in, before the mic is ready
+    // ⚡ lives feed: the tickets for the lives above and below are fetched now, so a swipe opens them at once
+    if (liveMode) [liveIdx + 1, liveIdx - 1].forEach((i) => { const r = liveQueue[i]; if (r && !r.locked) prefetchToken(r.id, null); });
     // ⚡ hearing the others and sending my voice start together (before: one after the other)
     const canPub = !!room.localParticipant.permissions?.canPublish;
     const micUp = async () => {
@@ -1945,24 +1955,60 @@ function warmVoice() {
   sb.functions.invoke(CONFIG.FUNCTION, { body: { warm: true } }).catch(() => {});
   try { const u = store.get("lkUrl"); if (u && LivekitClient?.Room) new LivekitClient.Room().prepareConnection(u).catch(() => {}); } catch {}
 }
+// a ticket is good for 4 hours; one fetched ahead is used for up to 90 s (the room-full / ban checks stay fresh)
+const TOK_KEEP = 90e3;
 const tokCache = new Map();   // "room|code" → { at, p }
 function roomToken(roomId, code) {
   const k = roomId + "|" + (code || ""), c = tokCache.get(k);
   tokCache.delete(k);
-  if (c && Date.now() - c.at < 20e3) return c.p;
+  if (c && Date.now() - c.at < TOK_KEEP) return c.p.then((r) => (r?.error ? sb.functions.invoke(CONFIG.FUNCTION, { body: { roomId, code: code || null } }) : r));
   return sb.functions.invoke(CONFIG.FUNCTION, { body: { roomId, code: code || null } });
 }
 function prefetchToken(roomId, code) {
+  if (!sb || !me || !roomId) return;
   const k = roomId + "|" + (code || "");
-  if (tokCache.has(k) && Date.now() - tokCache.get(k).at < 20e3) return;
-  tokCache.set(k, { at: Date.now(), p: sb.functions.invoke(CONFIG.FUNCTION, { body: { roomId, code: code || null } }) });
+  if (tokCache.has(k) && Date.now() - tokCache.get(k).at < TOK_KEEP) return;
+  const p = sb.functions.invoke(CONFIG.FUNCTION, { body: { roomId, code: code || null } });
+  p.catch(() => {});
+  tokCache.set(k, { at: Date.now(), p });
 }
+// ⚡ the moment a finger touches a live (Rooms list, a "Live now" profile, a live invite in chat…) its ticket is asked for
 document.addEventListener("pointerdown", (e) => {
-  const b = e.target.closest("#tab-rooms [data-join]"); if (!b || !sb || !me || lk) return;
+  if (!sb || !me || lk) return;
+  const b = e.target.closest("[data-join]"); if (!b || !/^[0-9a-f-]{36}$/i.test(b.dataset.join || "")) return;
   const card = b.closest(".room-card");
   if (card && card.innerHTML.includes("🔒")) return;   // a password room: the ticket needs the password first
   prefetchToken(b.dataset.join, null);
-}, { passive: true });
+}, { passive: true, capture: true });
+
+/* ⚡ the live screen is drawn at once with the host's photo and name, a soft gold pulse while it connects */
+function prePaintRoom(row) {
+  try {
+    const mine = row.host_id === me?.id;
+    const hp = (mine ? profile : profileCache.get(row.host_id)) || {};
+    const name = hp.name || row.host_name || t("guest"), photo = hp.avatar_url || row.host_avatar || null;
+    const vid = !!row.video;
+    $("#screen-room").classList.toggle("video-mode", vid);
+    $("#video-grid").hidden = !vid;
+    if (vid) {
+      $("#video-grid").dataset.n = "1";
+      $("#video-grid").innerHTML = `<div class="vtile pre-live">${avHtml(name, photo, "lg")}<span class="vlabel" dir="auto">👑${esc(name)}</span></div>`;
+    } else {
+      $("#video-grid").innerHTML = "";
+      let s = `<button type="button" class="seat pre-live"><span class="ring2">${avHtml(name, photo, "md")}<span class="host-b">👑</span></span><span class="nm" dir="auto">${esc(name)}</span></button>`;
+      for (let i = 1; i < MAX_STAGE; i++) s += `<button type="button" class="seat empty"><span class="ring2">${SEAT_SVG}</span><span class="nm">${i + 1}</span></button>`;
+      $("#seats").innerHTML = s;
+    }
+  } catch {}
+}
+(() => {
+  const st = document.createElement("style");
+  st.textContent = `.pre-live .ring2,.vtile.pre-live .av{animation:preLive 1.2s ease-in-out infinite}
+    .vtile.pre-live{display:grid;place-items:center}
+    @keyframes preLive{50%{box-shadow:0 0 0 7px rgba(245,201,90,.28),0 0 26px rgba(245,201,90,.45)}}
+    @media (prefers-reduced-motion:reduce){.pre-live .ring2,.vtile.pre-live .av{animation:none}}`;
+  document.head.appendChild(st);
+})();
 
 /* the host's app tells the server every 30 s that the room is still alive */
 function startHeartbeat() {
