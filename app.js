@@ -444,9 +444,10 @@ function prewarmTabs() {
   prewarmed = true;
   // 🧹 my own live that stayed "on" after the app was closed (phone killed it, battery…): close it now,
   // so it no longer shows "Live now" on my profile or in the list (only when I'm not in a live, and not a planned one)
-  setTimeout(() => {
+  setTimeout(async () => {
+    await syncClock();
     if (currentRoom || !me) return;
-    const old = new Date(Date.now() - 240e3).toISOString(), nowIso = new Date().toISOString();
+    const old = new Date(srvNow() - 240e3).toISOString(), nowIso = new Date(srvNow()).toISOString();
     sb.from("rooms").update({ is_live: false }).eq("host_id", me.id).eq("is_live", true).lt("last_seen", old)
       .or(`starts_at.is.null,starts_at.lt."${nowIso}"`).then(() => {}, () => {});
   }, 4000);
@@ -541,8 +542,21 @@ async function renderRoomsTab() {
   await loadRooms();
 }
 const ROOMS_CACHE = "rooms_cache_v1";
+// 🕒 the server's clock: "last_seen" is now written by the server (update-57), so it is compared with the
+// server's time too — a phone whose clock is a few minutes off no longer hides open lives (or keeps dead ones)
+let clockSkew = 0, clockAsked = 0;
+const srvNow = () => Date.now() + clockSkew;
+async function syncClock() {
+  if (!sb || Date.now() - clockAsked < 10 * 60e3) return;
+  clockAsked = Date.now();
+  try {
+    const t0 = Date.now(), { data, error } = await sb.rpc("server_now"), t1 = Date.now();
+    const s = data ? new Date(data).getTime() : NaN;
+    if (!error && Number.isFinite(s)) clockSkew = Math.abs(s - (t0 + t1) / 2) > 15e3 ? s - (t0 + t1) / 2 : 0;
+  } catch {}
+}
 // 💓 a live is really on only if the host's app was heard from in the last 4 minutes (rows without last_seen: old rooms)
-const liveAlive = (r) => !r || !r.last_seen || Date.now() - new Date(r.last_seen).getTime() < 240e3;
+const liveAlive = (r) => !r || !r.last_seen || srvNow() - new Date(r.last_seen).getTime() < 240e3;
 function roomsCacheGet() {
   try { const o = JSON.parse(localStorage.getItem(ROOMS_CACHE) || "null"); return o && Date.now() - o.at < 10 * 60e3 && Array.isArray(o.rows) ? o.rows : null; } catch { return null; }
 }
@@ -551,7 +565,7 @@ async function fetchRoomRows() {
   let q = sb.from("rooms").select("*").eq("is_live", true).order("created_at", { ascending: false }).limit(100);
   if (f) q = q.eq("language", f);
   if (lv) q = q.eq("level", lv);
-  const res = await q;
+  const [res] = await Promise.all([q, syncClock()]);
   if (!res.error && !f && !lv) { try { localStorage.setItem(ROOMS_CACHE, JSON.stringify({ at: Date.now(), rows: (res.data || []).slice(0, 40) })); } catch {} }
   return res;
 }
@@ -568,7 +582,7 @@ async function loadRooms() {
 }
 function paintRooms(data, cached) {
   if (!$("#live-list")) return;
-  const now = Date.now(), H12 = 12 * 3600e3, D7 = 7 * 24 * 3600e3;
+  const now = srvNow(), H12 = 12 * 3600e3, D7 = 7 * 24 * 3600e3;
   const rows = (data || []).filter((r) => !blocked.has(r.host_id));
   const startOf = (r) => (r.starts_at ? new Date(r.starts_at).getTime() : new Date(r.created_at).getTime());
   // a live room must have heard from its host recently (rooms from before update 3 have no last_seen)
@@ -619,7 +633,7 @@ function roomCard(r) {
       : `<button class="btn ghost sm" data-share="${esc(r.id)}">${esc(t("share"))}</button>`;
   } else actions = `<button class="btn sm" data-join="${esc(r.id)}">${esc(t("join"))}</button>`;
   // 🎙️ who is talking right now (sent by the host's app every 20 s)
-  const fresh = !r.last_seen || Date.now() - new Date(r.last_seen).getTime() < 90e3;
+  const fresh = !r.last_seen || srvNow() - new Date(r.last_seen).getTime() < 90e3;
   const sp = !upcoming && fresh && Array.isArray(r.speakers) ? r.speakers.filter((s) => s && s.on && !blocked.has(s.id)).slice(0, 3) : [];
   const spWord = { ckb: [" ئێستا قسە دەکات", " ئێستا قسە دەکەن", " و "], ar: [" يتحدث الآن", " يتحدثون الآن", " و"] }[uiLang] || [" is talking now", " are talking now", " and "];
   const spNames = sp.map((s) => s.n || t("guest"));
@@ -747,8 +761,8 @@ async function openRoomLink(id, code) {
   }
   if (error || !row || !row.is_live) return toast(t("e_room_closed"));
   // a live whose host is gone (closed the app without ending it): don't open an empty live
-  if (row.host_id !== me.id && (!row.starts_at || new Date(row.starts_at).getTime() <= Date.now()) && !liveAlive(row)) return toast(t("e_room_closed"));
-  if (row.starts_at && new Date(row.starts_at).getTime() > Date.now() && row.host_id !== me.id) {
+  if (row.host_id !== me.id && (!row.starts_at || new Date(row.starts_at).getTime() <= srvNow()) && !liveAlive(row)) return toast(t("e_room_closed"));
+  if (row.starts_at && new Date(row.starts_at).getTime() > srvNow() && row.host_id !== me.id) {
     return toast(`${t("e_not_started")} ${t("startsAt", { time: fmtTime(row.starts_at) })}`);
   }
   joinRoom(row, code);
@@ -1092,7 +1106,7 @@ function paintPfLive(root, liveData) {
   if (!liveData) return;   // (from memory: the live box waits for the fresh answer)
   // 🔴 hosting a live right now? (scheduled rooms that haven't started don't count)
   // (and only if the host's app was heard from lately: a live whose host closed the app is not "live now")
-  const room = liveData.find((r) => (!r.starts_at || new Date(r.starts_at).getTime() <= Date.now()) && liveAlive(r));
+  const room = liveData.find((r) => (!r.starts_at || new Date(r.starts_at).getTime() <= srvNow()) && liveAlive(r));
   const lb = root.querySelector(".pf2-livebox");
   if (lb) {
     lb.innerHTML = room ? `<button type="button" class="pf2-live"><span class="eq"><i></i><i></i><i></i></span>
@@ -2883,7 +2897,7 @@ async function liveStillOpen(room, hostGone) {
   if (lk !== room || !currentRoom || currentRoom.id !== id) return;
   if (error && !hostGone) return;   // no answer (weak internet): try again later
   const back = !!findParticipant(currentRoom.host_id);
-  const stale = data?.last_seen && Date.now() - new Date(data.last_seen).getTime() > 240e3;
+  const stale = data?.last_seen && srvNow() - new Date(data.last_seen).getTime() > 240e3;
   // (a private live may not be readable here: then only "the host is gone" counts)
   if ((data && data.is_live === false) || (hostGone && !back) || (stale && !back)) {
     toast(t("roomEnded"));
@@ -3618,7 +3632,8 @@ async function startLives() {
   if (box) box.innerHTML = `<section class="reel reel-empty">…</section>`;
   const { data } = await sb.from("rooms").select("*").eq("is_live", true).eq("video", true).eq("is_private", false)
     .neq("host_id", me.id).order("created_at", { ascending: false }).limit(40);
-  const now = Date.now();
+  await syncClock();
+  const now = srvNow();
   liveQueue = (data || []).filter((r) => !blocked.has(r.host_id)
     && (!("last_seen" in r) || now - new Date(r.last_seen).getTime() < 240e3)
     && (!r.starts_at || new Date(r.starts_at).getTime() <= now));
@@ -4109,7 +4124,7 @@ async function openBattlePicker() {
     <div id="bp-lives"><div class="empty">…</div></div>`);
   document.querySelectorAll("#sheet [data-bstart]").forEach((b) => b.addEventListener("click", () => startBattle(b.dataset.bstart)));
   const { data } = await sb.from("rooms").select("*").eq("is_live", true).eq("video", true).neq("host_id", me.id).order("created_at", { ascending: false }).limit(30);
-  const now = Date.now();
+  const now = srvNow();
   const lives = (data || []).filter((r) => !blocked.has(r.host_id) && (!("last_seen" in r) || now - new Date(r.last_seen).getTime() < 90e3)
     && (!r.starts_at || new Date(r.starts_at).getTime() <= now));
   if (!$("#bp-lives")) return;
