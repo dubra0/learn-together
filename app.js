@@ -563,7 +563,9 @@ function paintRooms(data, cached) {
   const startOf = (r) => (r.starts_at ? new Date(r.starts_at).getTime() : new Date(r.created_at).getTime());
   // a live room must have heard from its host recently (rooms from before update 3 have no last_seen)
   // (the saved list from last time is checked the same way, so an ended live never shows again)
-  const alive = (r) => !("last_seen" in r) || now - new Date(r.last_seen).getTime() < 90e3;
+  // 4 minutes, not less: a phone that puts the app in the background stops the host's heartbeat for a while
+  // (a minimised app, a phone call) — before, the live vanished from the list then. A live that was really closed is is_live = false.
+  const alive = (r) => !("last_seen" in r) || now - new Date(r.last_seen).getTime() < 240e3;
   const live = rows.filter((r) => startOf(r) <= now && now - startOf(r) < H12 && alive(r));
   const upcoming = rows.filter((r) => startOf(r) > now && startOf(r) - now < D7).sort((a, b) => startOf(a) - startOf(b));
   $("#live-list").innerHTML = live.length ? live.map(roomCard).join("")
@@ -1689,7 +1691,7 @@ function openReport({ userId, roomId, postId }) {
    Voice room (LiveKit) — stage with seats, audience, chat with replies
    ===================================================================== */
 const MAX_STAGE = 10;              // seats on stage, host included (2 rows of 5)
-let replyTo = null, heartbeatTimer = null, accessToken = null;
+let replyTo = null, heartbeatTimer = null, accessToken = null, rejoinTries = 0;
 const pendingInvites = new Set();  // people the host invited to the stage
 const enc = (o) => new TextEncoder().encode(JSON.stringify(o));
 
@@ -1798,7 +1800,7 @@ async function joinRoom(row, code) {
       .on(E.ParticipantDisconnected, (p) => {
         pendingInvites.delete(p.identity); handSeen.delete(p.identity); renderPeople();
         // the host is gone: check soon whether the live was ended (in case the "end" message didn't arrive)
-        if (lk === room && currentRoom && p.identity === currentRoom.host_id && !amHost()) { setTimeout(() => liveStillOpen(room), 3000); setTimeout(() => liveStillOpen(room, true), 45000); }
+        if (lk === room && currentRoom && p.identity === currentRoom.host_id && !amHost()) { setTimeout(() => liveStillOpen(room), 3000); setTimeout(() => liveStillOpen(room, true), 150000); }   // 2.5 min: time for a host who only minimised the app to come back
       })
       .on(E.ActiveSpeakersChanged, renderPeople)
       .on(E.TrackMuted, renderPeople)
@@ -1867,11 +1869,23 @@ async function joinRoom(row, code) {
       })
       .on(E.Disconnected, (reason) => {
         if (lk !== room) return;
+        // 📶 the line dropped by itself (the app was in the background, weak internet): go straight back into the
+        // same live instead of throwing the person out (the host's live stays open for everyone)
+        const R = LivekitClient.DisconnectReason || {};
+        const meant = [R.CLIENT_INITIATED, R.PARTICIPANT_REMOVED, R.ROOM_DELETED, R.DUPLICATE_IDENTITY, R.ROOM_CLOSED].filter((x) => x !== undefined).includes(reason);
+        const again = currentRoom, againCode = currentCode;
+        if (!meant && again && rejoinTries < 2) {
+          rejoinTries++;
+          toast(t("connecting"));
+          leaveRoom(true).then(() => setTimeout(() => joinRoom(again, againCode), 800));
+          return;
+        }
         toast(reason === LivekitClient.DisconnectReason?.PARTICIPANT_REMOVED ? t("removedFromRoom") : t("disconnected"));
         leaveRoom();
       });
 
     await room.connect(data.url, data.token);
+    setTimeout(() => { if (lk === room) rejoinTries = 0; }, 60000);   // stayed in for a minute: a later drop may reconnect again
     renderPeople(); $("#room-status").textContent = ""; // ⚡ show the seats as soon as we are in, before the mic is ready
     // ⚡ hearing the others and sending my voice start together (before: one after the other)
     const canPub = !!room.localParticipant.permissions?.canPublish;
@@ -2804,7 +2818,7 @@ async function liveStillOpen(room, hostGone) {
   if (lk !== room || !currentRoom || currentRoom.id !== id) return;
   if (error && !hostGone) return;   // no answer (weak internet): try again later
   const back = !!findParticipant(currentRoom.host_id);
-  const stale = data?.last_seen && Date.now() - new Date(data.last_seen).getTime() > 90e3;
+  const stale = data?.last_seen && Date.now() - new Date(data.last_seen).getTime() > 240e3;
   // (a private live may not be readable here: then only "the host is gone" counts)
   if ((data && data.is_live === false) || (hostGone && !back) || (stale && !back)) {
     toast(t("roomEnded"));
@@ -2838,7 +2852,14 @@ async function hostBack() {
   renderPeople();
 }
 window.HostAway = { away: hostAway, back: hostBack };
-document.addEventListener("visibilitychange", () => { if (document.hidden) { window.GiftFX?.stopAll?.(); hostAway(); } else hostBack(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { window.GiftFX?.stopAll?.(); hostAway(); return; }
+  hostBack();
+  // back in the app: the host tells the server at once that the live is still open (the phone paused the heartbeat),
+  // and the lives list is fetched fresh (it may be old after a while in the background)
+  if (lk && currentRoom && amHost()) startHeartbeat();
+  else if (!currentRoom && currentTab === "rooms" && $("#live-list")) loadRooms();
+});
 
 window.addEventListener("pagehide", (e) => {
   if (e.persisted) return;   // only put aside (can come back): not a real close
@@ -3534,7 +3555,7 @@ async function startLives() {
     .neq("host_id", me.id).order("created_at", { ascending: false }).limit(40);
   const now = Date.now();
   liveQueue = (data || []).filter((r) => !blocked.has(r.host_id)
-    && (!("last_seen" in r) || now - new Date(r.last_seen).getTime() < 90e3)
+    && (!("last_seen" in r) || now - new Date(r.last_seen).getTime() < 240e3)
     && (!r.starts_at || new Date(r.starts_at).getTime() <= now));
   if (!liveQueue.length) {
     if ($("#feed-list")) {
