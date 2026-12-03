@@ -108,6 +108,23 @@ html.nl #screen-room{background:radial-gradient(90% 60% at 50% 18%,color-mix(in 
 html.nl .seat .talk-eq{background:var(--grad);box-shadow:0 3px 10px color-mix(in srgb,var(--gold) 55%,transparent)}
 html.nl .seat .talk-eq i{background:#2a1a00}
 
+/* ---------- ⚙️ Settings, 💬 private chat, sign-up: the SAME velvet background as every other page ---------- */
+html.nl #screen-settings.st-night,html.nl #screen-dm,html.nl #screen-name,html.nl body > .screen:not(#screen-room){background:transparent}
+html.nl #screen-settings.st-night{--ink2:var(--ink);--mut2:var(--muted);--g:var(--gold);--g2:var(--goldl)}
+html.nl #screen-dm{--dink:var(--ink);--dmut:var(--muted);--dcard:var(--card);--g:var(--gold);--g2:var(--goldl)}
+html.nl .st-night .stc{background:var(--card);border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+html.nl .st-night .stc::after{background:linear-gradient(135deg,var(--goldl),var(--gold));box-shadow:0 0 8px var(--gold)}
+html.nl .st-night .stc .menu > button,html.nl .st-night .stc .menu > a,html.nl .st-night .stc .menu > label,html.nl .st-night .stc .menu > .sp-row{border-top-color:var(--line)}
+html.nl #screen-settings.st-night .appbar .title{color:var(--ink)}
+html.nl #screen-settings.st-night .appbar .icon-btn,html.nl #screen-dm > .appbar .icon-btn,html.nl #screen-dm .dm-mute{background:var(--card);border:1px solid var(--line);color:var(--gold)}
+html.nl .st-night .sp-theme,html.nl .st-night .st-lang select{background:color-mix(in srgb,var(--bg) 60%,transparent)}
+html.nl #screen-dm > .appbar,html.nl #screen-dm .dm-bottom{background:color-mix(in srgb,var(--bg) 78%,transparent);border-color:var(--line)}
+html.nl #screen-dm .dm-form input{background:color-mix(in srgb,var(--bg) 60%,transparent);border-color:var(--line)}
+html.nl #screen-dm .dmsg .b{background:var(--card);border-color:var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+html.nl #screen-dm .dmsg.mine .b,html.nl #screen-dm .dm-rec:not(.rec),html.nl #screen-dm .dm-send{background:var(--grad);color:#2a1a00}
+html.nl .appbar{background:color-mix(in srgb,var(--bg) 78%,transparent);border-color:var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+
 /* ---------- skeletons shine in gold ---------- */
 html.nl .sk,html.nl #boot .bk{background:linear-gradient(90deg,rgba(255,255,255,.04) 25%,color-mix(in srgb,var(--gold) 16%,transparent) 50%,rgba(255,255,255,.04) 75%);background-size:200% 100%}
 
