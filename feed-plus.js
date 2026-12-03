@@ -61,7 +61,18 @@
   .cm2-b{flex:1;min-width:0}
   .cm2-n{font-size:.8rem;font-weight:800;color:var(--g2);cursor:pointer}
   .cm2-n .ow{background:rgba(226,182,90,.18);border-radius:6px;padding:0 6px;margin-inline-start:6px;font-size:.7rem}
-  .cm2-t{margin:2px 0 4px;line-height:1.55;font-size:.94rem;word-break:break-word;white-space:pre-wrap}
+  .cm2-t{margin:2px 0 4px;line-height:1.55;font-size:.94rem;overflow-wrap:anywhere;word-break:break-word;white-space:pre-wrap;
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;cursor:pointer}
+  .cm2-t.open{display:block;-webkit-line-clamp:unset;overflow:visible}
+  .cm2-n{overflow-wrap:anywhere}
+  /* 🔒 a long comment never pushes the screen sideways */
+  #sheet.cm-mode,#sheet.cm-mode #sheet-body,.cm2-list{overflow-x:hidden;max-width:100%}
+  .cm2-list{touch-action:pan-y}
+  .cm2-form textarea{flex:1;min-width:0;resize:none;height:44px;max-height:104px;line-height:1.4;border:1.5px solid rgba(226,182,90,.45);background:rgba(0,0,0,.35);color:var(--cink);
+    border-radius:22px;padding:11px 15px;font:inherit;font-size:16px;overflow-y:auto;overflow-wrap:anywhere}
+  .cm2-form textarea::placeholder{color:var(--cmut)}
+  .cm2-form textarea:focus{outline:none;border-color:var(--g2)}
+  .cm2-form{align-items:flex-end}
   .cm2-a{display:flex;gap:14px;color:var(--cmut);font-size:.75rem;font-weight:700}
   .cm2-a button{border:0;background:none;padding:0;color:inherit;font:inherit;font-weight:800;cursor:pointer}
   .cm2-lk{flex:none;display:grid;justify-items:center;border:0;background:none;color:var(--cmut);font:inherit;font-size:.72rem;font-weight:800;cursor:pointer;padding:2px 0 0}
@@ -173,12 +184,17 @@
       <div class="cm2-foot">
         <div class="cm2-emo" id="cm-emo">${["❤️", "😂", "😮", "👏", "🔥", "🙏"].map((e) => `<button type="button">${e}</button>`).join("")}</div>
         <div id="cm-rbar"></div>
-        <form class="cm2-form" id="cm-form">${avHtml(profile?.name, profile?.avatar_url, "xs")}<input id="cm-input" maxlength="300" autocomplete="off" dir="auto" placeholder="${esc(t("commentPh"))}">
+        <form class="cm2-form" id="cm-form">${avHtml(profile?.name, profile?.avatar_url, "xs")}<textarea id="cm-input" rows="1" maxlength="300" autocomplete="off" dir="auto" placeholder="${esc(t("commentPh"))}"></textarea>
           <button class="cm2-send" type="submit" aria-label="${esc(t("send"))}"><svg class="flip" viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.1 6.5L15 12 3.5 13.9z"/></svg></button></form>
       </div>`);
     document.getElementById("sheet").classList.add("cm-mode");
     document.getElementById("cm-close").addEventListener("click", closeSheet);
-    document.getElementById("cm-emo").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; const i = document.getElementById("cm-input"); i.value += b.textContent; i.focus(); });
+    // ✍️ the box grows downwards line by line (up to 4 lines) instead of the text sliding sideways
+    const cmIn = document.getElementById("cm-input");
+    const grow = () => { cmIn.style.height = "auto"; cmIn.style.height = Math.min(cmIn.scrollHeight, 104) + "px"; };
+    cmIn.addEventListener("input", grow);
+    cmIn.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); document.getElementById("cm-form").requestSubmit(); } });
+    document.getElementById("cm-emo").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; cmIn.value += b.textContent; grow(); cmIn.focus(); });
     const draw = () => {
       const l = document.getElementById("cm-list"); if (!l) return;
       l.innerHTML = rows.length ? listHtml(rows, post, open) : `<div class="empty"><span class="big">💬</span>${esc(t("noComments"))}</div>`;
@@ -192,7 +208,7 @@
       e.preventDefault();
       const inp = document.getElementById("cm-input");
       const body = inp.value.trim().slice(0, 300); if (!body) return;
-      inp.value = "";
+      inp.value = ""; grow();
       const row = { post_id: postId, body }; if (replyTo) row.parent_id = replyTo.id;
       const { data, error } = await sb.from("post_comments").insert(row).select().single();
       if (error) { inp.value = body; return toast(t("error") + error.message); }
@@ -202,6 +218,9 @@
       document.querySelector(`#cm-list [data-cid="${data.id}"]`)?.scrollIntoView({ block: "nearest" });
     });
     document.getElementById("cm-list").addEventListener("click", async (e) => {
+      // 📖 a long comment shows 5 lines; a tap opens / closes the rest
+      const txt = e.target.closest(".cm2-t");
+      if (txt && (txt.scrollHeight > txt.clientHeight + 2 || txt.classList.contains("open"))) { txt.classList.toggle("open"); return; }
       const del = e.target.closest("[data-cmdel]");
       if (del) {
         if (!confirm(t("deleteComment") + "?")) return;
