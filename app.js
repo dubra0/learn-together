@@ -1788,6 +1788,7 @@ async function joinRoom(row, code) {
   if ($("#bg-btn")) $("#bg-btn").hidden = true;
   prePaintRoom(row);   // ⚡ the host's photo + name are there at once (not an empty screen while connecting)
   show("screen-room");
+  keepAwake(true);     // 🔆 the screen never goes dark while in a live
 
   // ⚡ the entry ticket, the host's microphone and the line to the voice server all start at the same moment
   const tokP = roomToken(row.id, currentCode); // often already asked for when the finger touched the live
@@ -1994,6 +1995,22 @@ document.addEventListener("pointerdown", (e) => {
   if (card && card.innerHTML.includes("🔒")) return;   // a password room: the ticket needs the password first
   prefetchToken(b.dataset.join, null);
 }, { passive: true, capture: true });
+
+/* 🔆 while in a live the screen stays on (the phone never dims or locks it).
+   The phone lets go of this when the app goes to the background, so it is asked for again on coming back. */
+let wakeWanted = false, wakeLock = null;
+async function keepAwake(on) {
+  wakeWanted = on;
+  if (!on) { const w = wakeLock; wakeLock = null; try { await w?.release(); } catch {} return; }
+  if (wakeLock || document.hidden || !("wakeLock" in navigator)) return;
+  try {
+    const w = await navigator.wakeLock.request("screen");
+    if (!wakeWanted) { w.release().catch(() => {}); return; }
+    wakeLock = w;
+    w.addEventListener("release", () => { if (wakeLock === w) wakeLock = null; });
+  } catch {}
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && wakeWanted && lk) keepAwake(true); });
 
 /* ⚡ the live screen is drawn at once with the host's photo and name, a soft gold pulse while it connects */
 function prePaintRoom(row) {
@@ -2870,6 +2887,7 @@ async function leaveRoom(stay) {
   $("#audio-sink").innerHTML = ""; $("#chat-list").innerHTML = ""; $("#audio-unlock").hidden = true; $("#reply-bar").hidden = true;
   closeSheet();
   if (stay) return; // switching to the next live: don't go back to the lists
+  keepAwake(false);  // 🔆 out of the live: the phone may sleep normally again
   const fromLive = liveMode;
   liveMode = false;
   if (me && profile) goMain(fromLive ? "feed" : "rooms");

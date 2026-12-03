@@ -14,6 +14,10 @@ html.nl{
   --stage:#120a1c; --stage-2:#1a1226; --speak:#f5c95a;
   --shadow:0 8px 26px rgba(0,0,0,.45); --shadow-lg:0 16px 44px rgba(0,0,0,.6);
 }
+/* 🪟 sheets that slide up (🎁 gift list, people, menus…) are SOLID, never see-through:
+   the live's comments and seats behind them don't show through */
+html.nl .sheet{background:linear-gradient(180deg,#1b1330 0%,#100b1d 100%);border-top:1.5px solid rgba(245,201,90,.45);box-shadow:0 -14px 40px rgba(0,0,0,.6)}
+html.nl .sheet .card{background:rgba(255,255,255,.06)}
 /* ☀️ light: cream and gold (same idea by day) */
 html.nl[data-theme="light"]{
   color-scheme:light;
