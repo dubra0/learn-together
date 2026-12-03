@@ -3208,7 +3208,19 @@ function videoPoster(file, at) {
     v.src = u; v.play?.().catch(() => {});
   });
 }
-let feedMuted = true;
+// 🔊 feed videos always play with sound (no sound button). Phones allow sound only after the person has touched the app once,
+// so until then a video may start silent, and the first touch anywhere turns its sound on.
+let feedMuted = false, soundAllowed = false;
+function allowSound() {
+  if (soundAllowed) return; soundAllowed = true;
+  document.querySelectorAll("video.reel-video").forEach((v) => { if (!v.paused && v.muted && !v.dataset.nosound) { v.muted = false; v.play().catch(() => { v.muted = true; }); } });
+}
+["pointerdown", "touchend", "keydown"].forEach((ev) => document.addEventListener(ev, allowSound, { capture: true, passive: true }));
+// play with sound if the phone lets us, otherwise silent (sound comes at the first touch)
+function playReel(v) {
+  v.muted = !!v.dataset.nosound;
+  return v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+}
 const viewedSet = new Set();
 const fmtNum = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : String(n || 0));
 function reelHtml(post, i) {
@@ -3228,7 +3240,6 @@ function reelHtml(post, i) {
         ${canFollow ? `<button type="button" class="plus" data-rfollow="${esc(post.user_id)}" aria-label="follow">+</button>` : ""}</div>
       <button type="button" class="rail-btn ${likedSet.has(post.id) ? "on" : ""}" data-like="${post.id}">${likeBtnInner(post)}</button>
       <button type="button" class="rail-btn" data-cm="${post.id}"><span>💬</span><span>${post.comment_count || 0}</span></button>
-      ${vid ? `<button type="button" class="rail-btn" data-mute="1"><span>${feedMuted ? "🔇" : "🔊"}</span><span></span></button>` : ""}
       ${post.body && !vid && !window.FeedPlus ? `<button type="button" class="rail-btn" data-ptr="${post.id}"><span>🌐</span><span>${esc(t("translate"))}</span></button>` : ""}
       <button type="button" class="rail-btn" data-pshare="${post.id}"><span>↪️</span><span>${esc(t("share"))}</span></button>
       <button type="button" class="rail-btn" data-pmore="${post.id}"><span>⋯</span><span></span></button>
@@ -3253,12 +3264,7 @@ function wireReels(root) {
     document.querySelectorAll(`[data-rfollow="${CSS.escape(id)}"]`).forEach((x) => x.remove());
   }));
   root.querySelectorAll(".reel [data-person]").forEach((el) => el.addEventListener("click", (e) => { if (!e.target.closest("[data-rfollow]")) openProfile(el.dataset.person); }));
-  root.querySelectorAll("[data-mute]").forEach((b) => b.addEventListener("click", () => {
-    feedMuted = !feedMuted;
-    document.querySelectorAll("#tab-feed video.reel-video").forEach((v) => (v.muted = feedMuted));
-    document.querySelectorAll("#tab-feed [data-mute] span:first-child").forEach((s) => (s.textContent = feedMuted ? "🔇" : "🔊"));
-  }));
-  // double-tap anywhere to like; a single tap on a video pauses / plays it
+  // double-tap anywhere to like; a single tap on a video pauses / plays it (with sound)
   root.querySelectorAll(".reel[data-post]").forEach((el) => {
     let last = 0, timer = null;
     el.addEventListener("click", (e) => {
@@ -3268,7 +3274,7 @@ function wireReels(root) {
       last = now;
       const v = el.querySelector("video.reel-video");
       if (v) timer = setTimeout(() => {
-        if (v.paused) { v.play().catch(() => {}); el.querySelector(".reel-paused").hidden = true; }
+        if (v.paused) { playReel(v); el.querySelector(".reel-paused").hidden = true; }
         else { v.pause(); el.querySelector(".reel-paused").hidden = false; }
       }, 340);
     });
@@ -3299,8 +3305,7 @@ function reelObserver() {
   _reelObs = new IntersectionObserver((entries) => entries.forEach((en) => {
     const v = en.target;
     if (en.isIntersecting && en.intersectionRatio >= 0.6) {
-      v.muted = feedMuted;
-      v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+      playReel(v);
       clearTimeout(v._vt);
       v._vt = setTimeout(() => { if (!v.paused) registerView(Number(v.dataset.rv)); }, 1500);
     } else { v.pause(); clearTimeout(v._vt); }

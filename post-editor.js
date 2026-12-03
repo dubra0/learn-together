@@ -79,6 +79,7 @@
       v.addEventListener("timeupdate", () => { if (b && v.currentTime >= b) { try { v.currentTime = a; } catch {} if (!v.loop && !v.classList.contains("reel-video")) v.pause(); } else if (v.currentTime < a - 0.3) { try { v.currentTime = a; } catch {} } });
       if (v.readyState >= 1) into();
     }
+    if (e.mute) v.dataset.nosound = "1";   // the person who posted it took the sound away
     if (e.mute || e.vol != null) {
       const fix = () => {
         if (e.mute && !v.muted) v.muted = true;
