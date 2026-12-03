@@ -447,7 +447,7 @@ function prewarmTabs() {
   setTimeout(async () => {
     await syncClock();
     if (currentRoom || !me) return;
-    const old = new Date(srvNow() - 240e3).toISOString(), nowIso = new Date(srvNow()).toISOString();
+    const old = new Date(srvNow() - LIVE_GONE).toISOString(), nowIso = new Date(srvNow()).toISOString();
     sb.from("rooms").update({ is_live: false }).eq("host_id", me.id).eq("is_live", true).lt("last_seen", old)
       .or(`starts_at.is.null,starts_at.lt."${nowIso}"`).then(() => {}, () => {});
   }, 4000);
@@ -555,9 +555,12 @@ async function syncClock() {
     if (!error && Number.isFinite(s)) clockSkew = Math.abs(s - (t0 + t1) / 2) > 15e3 ? s - (t0 + t1) / 2 : 0;
   } catch {}
 }
-// 💓 a live stays on (in the list, on the profile, openable) until its host ends it — never hidden because
-// the host's phone went quiet for a while (minimised app, weak internet, phone call)
-const liveAlive = (r) => !r || r.is_live !== false;
+// 💓 a live stays on (in the list, on the profile, openable) until its host ends it.
+// Only a live whose host's app has been GONE for 10 minutes (closed the app without ending, phone switched off)
+// is treated as closed. While the host is in the live the app says "I'm here" every 20 s, measured by the
+// SERVER's clock (update-57), so an open live never vanishes.
+const LIVE_GONE = 10 * 60e3;
+const liveAlive = (r) => !r || (r.is_live !== false && (!r.last_seen || srvNow() - new Date(r.last_seen).getTime() < LIVE_GONE));
 function roomsCacheGet() {
   try { const o = JSON.parse(localStorage.getItem(ROOMS_CACHE) || "null"); return o && Date.now() - o.at < 10 * 60e3 && Array.isArray(o.rows) ? o.rows : null; } catch { return null; }
 }
@@ -590,7 +593,7 @@ function paintRooms(data, cached) {
   // (the saved list from last time is checked the same way, so an ended live never shows again)
   // 4 minutes, not less: a phone that puts the app in the background stops the host's heartbeat for a while
   // (a minimised app, a phone call) — before, the live vanished from the list then. A live that was really closed is is_live = false.
-  // 🔴 every live that has started shows until its host ends it (no time limit, no "host quiet" check)
+  // 🔴 every live that has started shows until its host ends it (or the host's app is gone 10 min)
   const live = rows.filter((r) => startOf(r) <= now && liveAlive(r));
   const upcoming = rows.filter((r) => startOf(r) > now && startOf(r) - now < D7).sort((a, b) => startOf(a) - startOf(b));
   $("#live-list").innerHTML = live.length ? live.map(roomCard).join("")
@@ -643,7 +646,7 @@ function roomCard(r) {
   return `<article class="room-card">
     <div class="rc-tags">${tags}</div>
     <h3 dir="auto">${esc(r.title)}</h3>${spk}
-    <div class="rc-bottom"><span class="host">${avHtml(hostName(r), hostPhoto(r), "xs")}<span dir="auto">${esc(hostName(r))}</span><span class="small">· ${esc(t("seats", { n: r.max_people || 20 }))}</span></span>${actions}</div>
+    <div class="rc-bottom"><span class="host">${avHtml(hostName(r), hostPhoto(r), "xs")}<span dir="auto">${esc(hostName(r))}</span>${vfId(r.host_id)}<span class="small">· ${esc(t("seats", { n: r.max_people || 20 }))}</span></span>${actions}</div>
   </article>`;
 }
 async function startScheduled(r) {
@@ -890,6 +893,8 @@ const lvKind = (L) => (L >= 100 ? 8 : L >= 80 ? 7 : L >= 60 ? 6 : L >= 40 ? 5 : 
 // ✔️ the blue verified badge (only people the admin verified — list comes from polish.js)
 const VF_SVG = `<svg class="vf" viewBox="0 0 24 24" role="img" aria-label="verified"><path d="M12 1.6l2.5 1.9 3.1-.4 1.2 2.9 2.7 1.6-.5 3.1L22.4 12l-1.4 2.8.5 3.1-2.7 1.6-1.2 2.9-3.1-.4L12 22.4l-2.5-1.9-3.1.4-1.2-2.9-2.7-1.6.5-3.1L1.6 12 3 9.2l-.5-3.1 2.7-1.6 1.2-2.9 3.1.4z" fill="#1D9BF0"/><path d="M7.6 12.3l3 3 5.9-6.1" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const vfHtml = (x) => (x && x.id && window.VF_IDS && window.VF_IDS.has(x.id) ? VF_SVG : "");
+// ✔️ by person id — used next to every name: live seats / camera / listeners / live chat, comments, chats, room cards
+const vfId = (id) => (id ? vfHtml({ id }) : "");
 const lvHtml = (x, noVf) => {
   const L = coinLevel(x), vf = noVf ? "" : vfHtml(x);   // on a profile page the ✔️ sits next to the name instead
   if (L >= 20 && window.LevelFX) return vf + LevelFX.badge(L);   // 👑 Lv 20–100: a new look every 2 levels (levels.js)
@@ -2090,7 +2095,7 @@ function seatHtml(p, i) {
     const name = hp.name || currentRoom.host_name || t("guest");
     return `<button type="button" class="seat host-away" data-hostaway="1" style="opacity:.7">
       <span class="ring2">${avHtml(name, hp.avatar_url || currentRoom.host_avatar, "md")}<span class="host-b">👑</span><span class="muted-ic">💤</span></span>
-      <span class="nm" dir="auto">${esc(name)}</span></button>`;
+      <span class="nm" dir="auto">${esc(name)}${vfId(currentRoom.host_id)}</span></button>`;
   }
   if (!p) return `<button type="button" class="seat empty" data-seat="${i}"><span class="ring2">${i === 0 ? "👑" : SEAT_SVG}</span><span class="nm">${i + 1}</span></button>`;
   const meta = partMeta(p), known = profileCache.get(p.identity);
@@ -2103,7 +2108,7 @@ function seatHtml(p, i) {
   return `<button type="button" class="seat ${speaking ? "speaking" : ""} ${hasVideo ? "has-video" : ""}" data-pid="${esc(p.identity)}" ${blocked.has(p.identity) ? 'style="opacity:.4"' : ""}>
     <span class="ring2">${hasVideo ? `<span class="vslot" data-vid="${esc(p.identity)}"></span>` : avHtml(name, photo, "md")}${!p.isMicrophoneEnabled ? '<span class="muted-ic">🔇</span>' : ""}
       ${meta.country ? `<span class="flag-b">${flag(meta.country)}</span>` : ""}${isHost ? '<span class="host-b">👑</span>' : ""}${!isHost && window.Extras?.isMod(p.identity) ? '<span class="mod-b">🛡️</span>' : ""}<span class="talk-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>
-    <span class="nm" dir="auto">${esc(name)}${isMe ? " " + esc(t("you")) : ""}</span></button>`;
+    <span class="nm" dir="auto">${esc(name)}${vfId(p.identity)}${isMe ? " " + esc(t("you")) : ""}</span></button>`;
 }
 function vtileHtml(p) {
   const name = p.name || t("guest"), meta = partMeta(p);
@@ -2114,13 +2119,13 @@ function vtileHtml(p) {
   const fighter = bt && !bt.done ? (p.identity === bt.a ? "fighter-a" : p.identity === bt.b ? "fighter-b" : "") : "";
   return `<div class="vtile ${speaking ? "speaking" : ""} ${hasVideo ? "has-video" : ""} ${fighter}" data-pid="${esc(p.identity)}">
     ${hasVideo ? `<span class="vslot2" data-vid="${esc(p.identity)}"></span>` : avHtml(name, meta.avatar, "lg")}
-    <span class="vlabel" dir="auto">${isHost ? "👑" : ""}${esc(name)} ${flag(meta.country)}${isMe ? " " + esc(t("you")) : ""}${!p.isMicrophoneEnabled ? " 🔇" : ""}</span></div>`;
+    <span class="vlabel" dir="auto">${isHost ? "👑" : ""}${esc(name)}${vfId(p.identity)} ${flag(meta.country)}${isMe ? " " + esc(t("you")) : ""}${!p.isMicrophoneEnabled ? " 🔇" : ""}</span></div>`;
 }
 function audHtml(p) {
   const name = p.name || t("guest"), meta = partMeta(p);
   return `<button type="button" class="aud" data-pid="${esc(p.identity)}" ${blocked.has(p.identity) ? 'style="opacity:.4"' : ""}>
     ${avHtml(name, meta.avatar, "sm")}${handUp(p) ? '<span class="hand">✋</span>' : ""}${meta.country ? `<span class="fl">${flag(meta.country)}</span>` : ""}
-    <span class="nm" dir="auto">${esc(name)}</span></button>`;
+    <span class="nm" dir="auto">${esc(name)}${vfId(p.identity)}</span></button>`;
 }
 const AUD_SHOW = 12;
 function listenersSorted() { return allParticipants().filter((p) => !isSpeaker(p)).sort((a, b) => handUp(b) - handUp(a)); }
@@ -2786,7 +2791,7 @@ function addChat(p, text, reply) {
   div.className = `smsg ${mine ? "mine" : ""} ${isHost ? "host" : ""}`;
   div.innerHTML = `${avHtml(name, partMeta(p).avatar, "xs")}<div class="bub">
     ${reply ? `<div class="quote" dir="auto">↩ ${esc(reply.name)}: ${esc(reply.text)}</div>` : ""}
-    <span class="who" dir="auto">${isHost ? "👑 " : ""}${esc(name)}</span><span dir="auto">${esc(text)}</span></div>`;
+    <span class="who" dir="auto">${isHost ? "👑 " : ""}${esc(name)}${vfId(p.identity)}</span><span dir="auto">${esc(text)}</span></div>`;
   div.querySelector(".bub").addEventListener("click", () => msgActions(name, text));
   window.LiveLook?.decorateMsg(div, p); // Lv · 💎 VIP / nice ID
   chatPush(div, !!mine);
@@ -2915,8 +2920,9 @@ async function liveStillOpen(room, hostGone) {
   const { data, error } = await sb.from("rooms").select("is_live,last_seen").eq("id", id).maybeSingle();
   if (lk !== room || !currentRoom || currentRoom.id !== id) return;
   if (error && !hostGone) return;   // no answer (weak internet): try again later
-  // 🔴 the live ends for me only when its host really ended it (not when the host's phone went quiet for a while)
-  if (data && data.is_live === false) {
+  // 🔴 the live ends for me when its host ended it — or the host's app has been gone 10 minutes and they aren't back
+  const back = !!findParticipant(currentRoom.host_id);
+  if ((data && data.is_live === false) || (data && !back && !liveAlive(data))) {
     toast(t("roomEnded"));
     leaveRoom();
   }
@@ -3066,7 +3072,7 @@ function paintInbox(box, list) {
     const p = profileCache.get(c.id) || c.p || { name: t("guest") };
     const snip = c.last.body ? (dmPhotoPath(c.last.body) ? "📷" : sharedPostId(c.last.body) ? `📌 ${t("sharedPost")}` : window.Stories?.snippet(c.last.body) || c.last.body) : `🎤 ${t("voiceMsg")}`;
     return `<div class="row-item" data-dm="${esc(c.id)}">${avHtml(p.name, p.avatar_url, "sm")}
-      <div class="info"><div class="name" dir="auto">${esc(p.name)} ${flag(p.country)}</div>
+      <div class="info"><div class="name" dir="auto">${esc(p.name)}${vfId(c.id)} ${flag(p.country)}</div>
         <div class="meta" dir="auto">${c.last.sender === me.id ? "↪ " : ""}${esc(snip)}</div></div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="small muted">${esc(shortTime(c.last.created_at))}</span>
         ${c.unread ? `<span class="unread">${c.unread}</span>` : ""}</div></div>`;
@@ -3106,7 +3112,7 @@ async function fillInbox(box, quiet) {
 async function openDm(otherId) {
   if (lk) return toast(t("leave"));
   dmWith = (await getProfile(otherId)) || { id: otherId, name: t("guest") };
-  $("#dm-who").innerHTML = `${avHtml(dmWith.name, dmWith.avatar_url, "sm")}<span dir="auto">${esc(dmWith.name)} ${flag(dmWith.country)}</span>`;
+  $("#dm-who").innerHTML = `${avHtml(dmWith.name, dmWith.avatar_url, "sm")}<span dir="auto">${esc(dmWith.name)}${vfId(dmWith.id)} ${flag(dmWith.country)}</span>`;
   $("#dm-list").innerHTML = `<div class="empty">…</div>`;
   $("#dm-input").value = "";
   show("screen-dm");
@@ -3652,7 +3658,7 @@ async function startLives() {
   await syncClock();
   const now = srvNow();
   liveQueue = (data || []).filter((r) => !blocked.has(r.host_id)
-    && (!r.starts_at || new Date(r.starts_at).getTime() <= now));
+    && liveAlive(r) && (!r.starts_at || new Date(r.starts_at).getTime() <= now));
   if (!liveQueue.length) {
     if ($("#feed-list")) {
       $("#feed-list").innerHTML = `<section class="reel reel-empty"><div><div style="font-size:3rem">📹</div>${esc(t("noLives"))}<br><br>
@@ -3803,7 +3809,7 @@ function cmRow(c, post) {
   const u = c.user_id === me.id ? profile : profileCache.get(c.user_id) || { name: t("guest") };
   const canDel = c.user_id === me.id || isAdmin;   // only the person who wrote it (or an admin)
   return `<div class="cm"><span data-person="${esc(c.user_id)}" style="cursor:pointer">${avHtml(u.name, u.avatar_url, "xs")}</span>
-    <div class="cm-b"><b dir="auto" data-person="${esc(c.user_id)}">${esc(u.name)}</b> <span dir="auto">${esc(c.body)}</span>
+    <div class="cm-b"><b dir="auto" data-person="${esc(c.user_id)}">${esc(u.name)}${vfId(c.user_id)}</b> <span dir="auto">${esc(c.body)}</span>
       <div class="tm"><span>${esc(shortTime(c.created_at))}</span>${canDel ? `<button type="button" data-cmdel="${c.id}">${esc(t("deleteComment"))}</button>` : ""}</div></div></div>`;
 }
 function setCommentCount(post, n) {

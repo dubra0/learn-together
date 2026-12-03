@@ -157,7 +157,7 @@
     const canDel = c.user_id === me.id || isAdmin;   // only the person who wrote it (or an admin)
     const on = cLiked.has(c.id);
     return `<div class="cm2${c.parent_id ? " rep" : ""}" data-cid="${c.id}"><span class="cm2-av" data-person="${esc(c.user_id)}">${avHtml(u.name, u.avatar_url, c.parent_id ? "xs" : "sm")}</span>
-      <div class="cm2-b"><div class="cm2-n" dir="auto" data-person="${esc(c.user_id)}">${esc(u.name)}${c.user_id === post.user_id ? `<span class="ow">${esc(t("fp_owner"))}</span>` : ""}</div>
+      <div class="cm2-b"><div class="cm2-n" dir="auto" data-person="${esc(c.user_id)}">${esc(u.name)}${typeof vfId === "function" ? vfId(c.user_id) : ""}${c.user_id === post.user_id ? `<span class="ow">${esc(t("fp_owner"))}</span>` : ""}</div>
         <div class="cm2-t" dir="auto">${esc(c.body)}</div>
         <div class="cm2-a"><span>${esc(shortTime(c.created_at))}</span><button type="button" data-cmr="${c.parent_id || c.id}" data-cmn="${esc(u.name)}">${esc(t("fp_reply"))}</button>
           ${canDel ? `<button type="button" data-cmdel="${c.id}">${esc(t("deleteComment"))}</button>` : ""}</div></div>

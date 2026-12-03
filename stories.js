@@ -84,8 +84,8 @@
     box.classList.add("st-row");
     box.innerHTML = `<button type="button" class="st-c" data-st-mine="1">
         ${av(profile, mineHas ? ringCls(me.id) : "st-add")}${!mineHas ? '<span class="st-plus">＋</span>' : ""}<span class="fn">${esc(t("st_mine"))}</span></button>` +
-      withStory.map((id) => { const p = profileCache.get(id) || {}; return `<button type="button" class="st-c" data-st-user="${esc(id)}">${av(p, ringCls(id))}<span class="fn" dir="auto">${esc(p.name || t("guest"))}</span></button>`; }).join("") +
-      without.map((id) => { const p = profileCache.get(id) || {}; return `<button type="button" class="st-c" data-dm="${esc(id)}">${av(p, "")}<span class="fn" dir="auto">${esc(p.name || t("guest"))}</span></button>`; }).join("");
+      withStory.map((id) => { const p = profileCache.get(id) || {}; return `<button type="button" class="st-c" data-st-user="${esc(id)}">${av(p, ringCls(id))}<span class="fn" dir="auto">${esc(p.name || t("guest"))}${typeof vfId === "function" ? vfId(id) : ""}</span></button>`; }).join("") +
+      without.map((id) => { const p = profileCache.get(id) || {}; return `<button type="button" class="st-c" data-dm="${esc(id)}">${av(p, "")}<span class="fn" dir="auto">${esc(p.name || t("guest"))}${typeof vfId === "function" ? vfId(id) : ""}</span></button>`; }).join("");
     box.querySelector("[data-st-mine]").addEventListener("click", () => (has(me.id) ? openViewer([me.id], 0) : openMaker()));
     box.querySelector("[data-st-mine]").addEventListener("contextmenu", (e) => { e.preventDefault(); openMaker(); });
     box.querySelectorAll("[data-st-user]").forEach((b) => b.addEventListener("click", () => openViewer(withStory, withStory.indexOf(b.dataset.stUser))));
