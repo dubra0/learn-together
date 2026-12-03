@@ -1,0 +1,122 @@
+/* =====================================================================
+   👑 New look: black velvet + gold, glass cards, a gem colour of your choice.
+   Everything here works only while <html> has the class "nl" (set in index.html).
+   To go back to the old look: ⚙️ Settings → Look → "Old look"
+   (or remove the new-look.css + new-look.js lines from index.html).
+   ===================================================================== */
+html.nl{
+  color-scheme:dark;
+  --nlgem:#f5c95a; --nlgemd:#8a5b12; --gold:#f5c95a; --gold2:#b47a1e; --goldl:#fff3c4;
+  --bg:#0b0814; --card:rgba(255,255,255,.055); --ink:#f6efe0; --muted:#b9ad98; --line:rgba(245,201,90,.18);
+  --brand:#f5c95a; --brand-2:#e9c46a; --brand-ink:#2a1a00; --soft:rgba(245,201,90,.14); --soft-2:rgba(245,201,90,.1);
+  --grad:linear-gradient(135deg,#fff7d1 0%,#f5c95a 40%,#b47a1e 100%);
+  --amber:#f5c95a; --amber-soft:rgba(245,201,90,.16);
+  --stage:#120a1c; --stage-2:#1a1226; --speak:#f5c95a;
+  --shadow:0 8px 26px rgba(0,0,0,.45); --shadow-lg:0 16px 44px rgba(0,0,0,.6);
+}
+/* ☀️ light: cream and gold (same idea by day) */
+html.nl[data-theme="light"]{
+  color-scheme:light;
+  --bg:#f7f1e4; --card:rgba(255,255,255,.75); --ink:#24180a; --muted:#7a6a52; --line:rgba(180,122,30,.22);
+  --brand:#a86f12; --brand-2:#8c5b12; --brand-ink:#fffaf0; --soft:rgba(180,122,30,.12); --soft-2:rgba(180,122,30,.08);
+  --grad:linear-gradient(135deg,#f5c95a 0%,#c48a2a 55%,#8c5b12 100%);
+  --amber:#b47a1e; --amber-soft:rgba(180,122,30,.14);
+  --shadow:0 8px 26px rgba(90,60,10,.1); --shadow-lg:0 16px 44px rgba(90,60,10,.16);
+}
+@media (prefers-color-scheme: light){
+  html.nl:not([data-theme]){
+    color-scheme:light;
+    --bg:#f7f1e4; --card:rgba(255,255,255,.75); --ink:#24180a; --muted:#7a6a52; --line:rgba(180,122,30,.22);
+    --brand:#a86f12; --brand-2:#8c5b12; --brand-ink:#fffaf0; --soft:rgba(180,122,30,.12); --soft-2:rgba(180,122,30,.08);
+    --grad:linear-gradient(135deg,#f5c95a 0%,#c48a2a 55%,#8c5b12 100%);
+    --amber:#b47a1e; --amber-soft:rgba(180,122,30,.14);
+    --shadow:0 8px 26px rgba(90,60,10,.1); --shadow-lg:0 16px 44px rgba(90,60,10,.16);
+  }
+}
+
+/* ---------- the velvet ground with a soft gem glow ---------- */
+html.nl body{background:transparent;font-family:"Vazirmatn","Manrope","Noto Sans Arabic",system-ui,sans-serif}
+html.nl{
+  background:
+    radial-gradient(80% 45% at 85% 0%,color-mix(in srgb,var(--nlgem) 20%,transparent),transparent 70%),
+    radial-gradient(70% 45% at 0% 100%,color-mix(in srgb,var(--nlgem) 12%,transparent),transparent 70%),
+    var(--bg);
+  background-attachment:fixed;
+}
+/* (behind everything: under the page's own content, above the ground) */
+html.nl #nl-dust{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+html.nl.nl-nodust #nl-dust{display:none}
+
+/* ---------- glass cards with a fine gold edge ---------- */
+html.nl .card,html.nl .room-card,html.nl .row-item,html.nl .menu,html.nl .skc,html.nl .stats3 > div,html.nl .empty:not(.seat){
+  background:var(--card);border:1px solid var(--line);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+html.nl.lowend .card,html.nl.lowend .room-card,html.nl.lowend .row-item,html.nl.lowend .menu{background:color-mix(in srgb,var(--bg) 82%,#fff 6%)}
+html.nl .room-card:active,html.nl .row-item:active{transform:scale(.985)}
+html.nl .row-item.me{border-color:var(--gold);background:var(--soft)}
+
+/* ---------- names, titles, numbers ---------- */
+html.nl h1,html.nl h2.section{color:var(--ink)}
+html.nl h2.section::before{content:"";display:inline-block;width:7px;height:7px;margin-inline-end:8px;vertical-align:middle;transform:rotate(45deg);
+  background:linear-gradient(135deg,var(--goldl),var(--gold));box-shadow:0 0 8px var(--gold)}
+html.nl .rank,html.nl .stats3 b,html.nl .pf2-stats b,html.nl .pf2-stats [data-n]{color:var(--gold)}
+html.nl[data-theme="light"] .rank,html.nl[data-theme="light"] .stats3 b{color:#8c5b12}
+
+/* ---------- buttons, chips, inputs ---------- */
+html.nl .btn{background:var(--grad);color:#2a1a00;box-shadow:0 8px 20px color-mix(in srgb,var(--gold) 28%,transparent);border:0}
+html.nl .btn.ghost,html.nl .btn.line{background:var(--soft);color:var(--brand);box-shadow:none;border:1px solid var(--line)}
+html.nl .icon-btn{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+html.nl .chip{background:var(--card);border:1px solid var(--line);color:var(--ink)}
+html.nl .chip.on,html.nl .seg .chip.on{background:var(--grad);color:#2a1a00;border-color:transparent}
+html.nl input,html.nl select,html.nl textarea{background:color-mix(in srgb,var(--bg) 70%,transparent);border-color:var(--line);color:var(--ink)}
+html.nl input:focus,html.nl select:focus,html.nl textarea:focus{border-color:var(--gold);box-shadow:0 0 0 4px color-mix(in srgb,var(--gold) 16%,transparent)}
+html.nl .tag{background:var(--soft);color:var(--brand)}
+html.nl .tag.blue{background:var(--soft-2);color:var(--brand-2)}
+html.nl .pill#top-streak{background:var(--amber-soft);color:var(--gold)}
+
+/* ---------- the floating tab bar: dark glass, gold for the open section ---------- */
+html.nl .tabbar{background:rgba(20,14,28,.74);border:1px solid var(--line);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+html.nl[data-theme="light"] .tabbar{background:rgba(255,250,240,.82)}
+html.nl .tabbar button{color:var(--muted);position:relative}
+html.nl .tabbar button svg{transition:transform .25s}
+html.nl .tabbar button.on,html.nl .feed-mode .tabbar button.on{color:var(--gold);background:none}
+html.nl[data-theme="light"] .tabbar button.on{color:#8c5b12}
+html.nl .tabbar button.on svg{transform:translateY(-2px) scale(1.1)}
+html.nl .tabbar button.on:not(.callbtn)::after{content:"";position:absolute;top:2px;left:50%;width:24px;height:3px;margin-left:-12px;border-radius:3px;background:var(--gold);box-shadow:0 0 10px var(--gold)}
+html.nl .tabbar .callbtn .bub{background:radial-gradient(circle at 35% 30%,var(--goldl),var(--gold) 45%,var(--gold2));color:#2a1a00;
+  box-shadow:0 8px 22px color-mix(in srgb,var(--gold) 45%,transparent),0 0 0 4px var(--bg)}
+html.nl .feed-mode .tabbar .callbtn .bub{box-shadow:0 8px 22px color-mix(in srgb,var(--gold) 45%,transparent),0 0 0 4px #000}
+html.nl .fab{background:var(--grad);color:#2a1a00}
+
+/* ---------- rooms: the big card, live cards ---------- */
+html.nl .hero{background:linear-gradient(160deg,color-mix(in srgb,var(--nlgem) 45%,#1a0f02),#120a1c 72%);border:1px solid var(--line);color:#f6efe0;
+  background-image:none;position:relative;overflow:hidden}
+html.nl .hero::before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent,rgba(255,231,166,.14),transparent 30%);animation:nlspin 12s linear infinite;pointer-events:none}
+html.nl .hero > *{position:relative}
+html.nl .hero .stat{background:rgba(255,255,255,.1)}
+html.nl .hero .stat:first-child{background:var(--grad);color:#2a1a00}
+html.nl .tag.live{background:#e0313f;color:#fff}
+
+/* ---------- photos: gold rings (stories, friends, profile) ---------- */
+html.nl .ring{background:conic-gradient(from 0deg,var(--goldl),var(--gold),var(--gold2),var(--gold),var(--goldl))}
+html.nl .friends-strip .av{box-shadow:0 0 0 2.5px var(--bg),0 0 0 4.5px var(--gold)}
+html.nl .pf-cover{background:linear-gradient(135deg,#1a1206,#3a2a0c 40%,#120d05);background-image:linear-gradient(135deg,#1a1206,#3a2a0c 40%,#120d05)}
+html.nl .unread,html.nl .badge-dot{background:var(--gold);color:#2a1a00}
+
+/* ---------- a live room: velvet stage, gold speaking ring ---------- */
+html.nl #screen-room{background:radial-gradient(90% 60% at 50% 18%,color-mix(in srgb,var(--nlgem) 26%,#160d02),#0b0814 75%)}
+html.nl .seat .talk-eq{background:var(--grad);box-shadow:0 3px 10px color-mix(in srgb,var(--gold) 55%,transparent)}
+html.nl .seat .talk-eq i{background:#2a1a00}
+
+/* ---------- skeletons shine in gold ---------- */
+html.nl .sk,html.nl #boot .bk{background:linear-gradient(90deg,rgba(255,255,255,.04) 25%,color-mix(in srgb,var(--gold) 16%,transparent) 50%,rgba(255,255,255,.04) 75%);background-size:200% 100%}
+
+/* ---------- the look picker in ⚙️ Settings ---------- */
+.nl-pick{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:4px 0}
+.nl-pick button{width:40px;height:40px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0;box-shadow:inset 0 -5px 10px rgba(0,0,0,.35),0 4px 12px rgba(0,0,0,.35)}
+.nl-pick button.on{border-color:#fff;box-shadow:0 0 0 2px #f5c95a,0 0 14px rgba(245,201,90,.6)}
+.nl-pick .old{width:auto;height:40px;padding:0 14px;border-radius:999px;font:inherit;font-weight:800;font-size:.85rem;color:inherit;background:rgba(0,0,0,.3);border:1.5px solid rgba(226,182,90,.6);box-shadow:none}
+.nl-pick .old.on{background:linear-gradient(180deg,#f7d98b,#d9a441);color:#2a1a00}
+
+@keyframes nlspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){html.nl .hero::before{animation:none}html.nl #nl-dust{display:none}}

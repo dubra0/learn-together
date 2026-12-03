@@ -8,6 +8,8 @@
 <meta name="theme-color" content="#0c1a17">
 <!-- 🌙 / ☀️ the look chosen in ⚙️ Settings (before anything is drawn, so nothing flashes) -->
 <script>try { var tm = localStorage.getItem("themeMode"); if (tm === "dark" || tm === "light") document.documentElement.setAttribute("data-theme", tm); } catch (e) {}
+// 👑 the new look (new-look.css), unless "Old look" was chosen in ⚙️ Settings
+try { if (localStorage.getItem("lt_look") !== "old") document.documentElement.classList.add("nl"); } catch (e) { document.documentElement.classList.add("nl"); }
 // 🐢 weaker phones get the light version of the look (no see-through blur, which is very heavy for them)
 try { if ((navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)) document.documentElement.classList.add("lowend"); } catch (e) {}
 // 🔄 while the app starts: a dark feed look if the feed will open, otherwise a list look (never a blank white screen)
@@ -17,7 +19,7 @@ try { var lp = JSON.parse(sessionStorage.getItem("lt_page") || "null"); if (!lp 
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800;900&family=Manrope:wght@600;800&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#f6f5fb; --card:#ffffff; --ink:#17142b; --muted:#6e6888; --line:#ebe8f5;
@@ -622,6 +624,7 @@ body:has(> .screen:not([hidden])) #boot{display:none}
 @media (prefers-reduced-motion:reduce){#boot .bk{animation:none}}
 </style>
 <link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="new-look.css">
 </head>
 <body>
 <div id="boot" aria-hidden="true"><div class="bk b1"></div><div class="bk b2"></div><div class="bk b2"></div><div class="bk b2"></div><div class="bk b3"></div><div class="bk bar"></div></div>
@@ -975,6 +978,7 @@ body:has(> .screen:not([hidden])) #boot{display:none}
 <script src="feed-plus.js"></script>
 <script src="rooms-plus.js"></script>
 <script src="me-plus.js"></script>
+<script src="new-look.js"></script>
 <script src="settings-plus.js"></script>
 <script src="wallet-plus.js"></script>
 <script src="live-look.js"></script>
