@@ -887,6 +887,8 @@ body:has(> .screen:not([hidden])) #boot{display:none}
     <div class="notice small" id="dm-locked" hidden></div>
     <form class="dm-form" id="dm-form">
       <input id="dm-input" maxlength="1000" autocomplete="off" dir="auto" data-i18n-ph="chatPh">
+      <button class="dm-rec" id="dm-photo" type="button" aria-label="photo">📷</button>
+      <input type="file" id="dm-photo-file" accept="image/*" hidden>
       <button class="dm-rec" id="dm-rec" type="button" aria-label="voice">🎤</button>
       <button class="dm-send" type="submit" aria-label="send"><svg class="flip" viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.1 6.5L15 12 3.5 13.9z"/></svg></button>
     </form>

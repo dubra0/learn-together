@@ -143,7 +143,7 @@
   /* ---- 💬 comments with replies and likes ---- */
   function cmHtml(c, post) {
     const u = c.user_id === me.id ? profile : profileCache.get(c.user_id) || { name: t("guest") };
-    const canDel = c.user_id === me.id || post.user_id === me.id || isAdmin;
+    const canDel = c.user_id === me.id || isAdmin;   // only the person who wrote it (or an admin)
     const on = cLiked.has(c.id);
     return `<div class="cm2${c.parent_id ? " rep" : ""}" data-cid="${c.id}"><span class="cm2-av" data-person="${esc(c.user_id)}">${avHtml(u.name, u.avatar_url, c.parent_id ? "xs" : "sm")}</span>
       <div class="cm2-b"><div class="cm2-n" dir="auto" data-person="${esc(c.user_id)}">${esc(u.name)}${c.user_id === post.user_id ? `<span class="ow">${esc(t("fp_owner"))}</span>` : ""}</div>

@@ -562,7 +562,8 @@ function paintRooms(data, cached) {
   const rows = (data || []).filter((r) => !blocked.has(r.host_id));
   const startOf = (r) => (r.starts_at ? new Date(r.starts_at).getTime() : new Date(r.created_at).getTime());
   // a live room must have heard from its host recently (rooms from before update 3 have no last_seen)
-  const alive = (r) => cached || !("last_seen" in r) || now - new Date(r.last_seen).getTime() < 90e3;
+  // (the saved list from last time is checked the same way, so an ended live never shows again)
+  const alive = (r) => !("last_seen" in r) || now - new Date(r.last_seen).getTime() < 90e3;
   const live = rows.filter((r) => startOf(r) <= now && now - startOf(r) < H12 && alive(r));
   const upcoming = rows.filter((r) => startOf(r) > now && startOf(r) - now < D7).sort((a, b) => startOf(a) - startOf(b));
   $("#live-list").innerHTML = live.length ? live.map(roomCard).join("")
@@ -1794,7 +1795,11 @@ async function joinRoom(row, code) {
           setSpeaker(p.identity, true).then(() => setTimeout(() => startBattle(p.identity), 2500));
         }
       })
-      .on(E.ParticipantDisconnected, (p) => { pendingInvites.delete(p.identity); renderPeople(); })
+      .on(E.ParticipantDisconnected, (p) => {
+        pendingInvites.delete(p.identity); handSeen.delete(p.identity); renderPeople();
+        // the host is gone: check soon whether the live was ended (in case the "end" message didn't arrive)
+        if (lk === room && currentRoom && p.identity === currentRoom.host_id && !amHost()) { setTimeout(() => liveStillOpen(room), 3000); setTimeout(() => liveStillOpen(room, true), 45000); }
+      })
       .on(E.ActiveSpeakersChanged, renderPeople)
       .on(E.TrackMuted, renderPeople)
       .on(E.TrackUnmuted, renderPeople)
@@ -1850,6 +1855,9 @@ async function joinRoom(row, code) {
         if (msg.type === "end" && fromHost) { toast(t("roomEnded")); leaveRoom(); }
         if (msg.type === "move" && fromHost && typeof msg.roomId === "string") followHostToBattle(msg.roomId);
         if (msg.type === "invite" && fromHost) showInvite(p);
+        if (msg.type === "hand_down" && fromHost && handUp(room.localParticipant)) {
+          room.localParticipant.setAttributes({ hand: "0" }).catch(() => {}); toast(hw("down2")); setTimeout(renderPeople, 300);
+        }
         if (msg.type === "invite_accept" && amHost() && pendingInvites.has(p.identity)) {
           pendingInvites.delete(p.identity);
           if (stageCount() >= MAX_STAGE) toast(t("stageFull")); else setSpeaker(p.identity, true);
@@ -1935,8 +1943,11 @@ function startHeartbeat() {
       });
     } catch { return []; }
   };
+  let viewerBeats = 0;
   const beat = () => {
-    if (!currentRoom || !amHost()) return;
+    if (!currentRoom) return;
+    // 👀 people watching: every 40 s a tiny check that the live is still open (if the host ended it, everyone leaves)
+    if (!amHost()) { if (++viewerBeats % 2 === 0) liveStillOpen(lk); return; }
     const row = { last_seen: new Date().toISOString() };
     if (!window.__noSpeakersCol) row.speakers = micPeople();
     sb.from("rooms").update(row).eq("id", currentRoom.id).then(({ error }) => {
@@ -2062,6 +2073,7 @@ function renderPeopleNow() {
   $("#room-status").textContent = t("people", { n: all.length }) + (listeners.length ? ` · ${t("listeningCount", { n: listeners.length })}` : "");
   $("#room-eye").textContent = `👁 ${all.length >= 1000 ? (all.length / 1000).toFixed(1) + "K" : all.length}`;
   renderBattle();
+  renderHands(all);
 
   const local = lk.localParticipant, canSpeak = isSpeaker(local), micOn = local.isMicrophoneEnabled;
   $("#mic-btn").hidden = !canSpeak; $("#hand-btn").hidden = canSpeak; $("#topic-btn").hidden = !amHost();
@@ -2085,6 +2097,61 @@ function renderPeopleNow() {
   $("#hand-btn").classList.toggle("on", handUp(local));
   $("#hand-btn").title = handUp(local) ? t("lowerHand") : t("raiseHand");
 }
+
+/* ✋ raised hands: a small "✋ 10" button that shows ONLY while someone has a hand up.
+   Tapping it opens the list in the order the hands went up; the host can let each one speak, or put the hand down. */
+const handSeen = new Map();   // identity → when I first saw the hand up (keeps the order)
+const HW = {
+  ckb: { title: "✋ دەستی بەرزکراوە", none: "کەس دەستی بەرز نەکردووەتەوە", allow: "🎙️ بیهێنە سەر مایک", down: "✕", waiting: "چاوەڕێی خاوەنی لایڤە", down2: "خاوەنی لایڤ دەستەکەی داگرتیت" },
+  ar: { title: "✋ الأيدي المرفوعة", none: "لا أحد رفع يده", allow: "🎙️ إلى المايك", down: "✕", waiting: "بانتظار المضيف", down2: "أنزل المضيف يدك" },
+  en: { title: "✋ Raised hands", none: "No hands up", allow: "🎙️ To the mic", down: "✕", waiting: "Waiting for the host", down2: "The host lowered your hand" },
+};
+const hw = (k) => (HW[uiLang] || HW.en)[k];
+function handsList(all) {
+  const now = Date.now();
+  const up = (all || allParticipants()).filter((p) => handUp(p) && !isSpeaker(p));
+  const ids = new Set(up.map((p) => p.identity));
+  for (const id of [...handSeen.keys()]) if (!ids.has(id)) handSeen.delete(id);
+  up.forEach((p) => { if (!handSeen.has(p.identity)) handSeen.set(p.identity, now); });
+  return up.sort((a, b) => handSeen.get(a.identity) - handSeen.get(b.identity));
+}
+function renderHands(all) {
+  let btn = document.getElementById("hands-btn");
+  if (!btn) {
+    const head = document.getElementById("screen-room"); if (!head) return;
+    btn = document.createElement("button"); btn.type = "button"; btn.id = "hands-btn"; btn.hidden = true;
+    head.appendChild(btn);
+    btn.addEventListener("click", openHandsSheet);
+  }
+  const list = handsList(all);
+  btn.hidden = !list.length;
+  if (list.length) btn.innerHTML = `✋ <b>${list.length}</b>`;
+  // the list is open: keep it right as hands go up and down
+  if (document.getElementById("hands-sheet") && !$("#sheet").hidden) drawHandsSheet(list);
+}
+function openHandsSheet() {
+  openSheet(`<div id="hands-sheet"></div>`);
+  drawHandsSheet(handsList());
+}
+function drawHandsSheet(list) {
+  const box = document.getElementById("hands-sheet"); if (!box) return;
+  const host = amHost();
+  box.innerHTML = `<h1>${esc(hw("title"))} (${list.length})</h1>` + (list.length ? list.map((p, i) => {
+    const name = p.name || t("guest"), meta = partMeta(p);
+    return `<div class="row-item hand-row" data-hpid="${esc(p.identity)}"><span class="hand-n">${i + 1}</span>${avHtml(name, meta.avatar, "sm")}
+      <div class="info"><div class="name" dir="auto">${esc(name)} ${flag(meta.country)}</div></div>
+      ${host ? `<button type="button" class="btn sm" data-hallow="${esc(p.identity)}">${esc(hw("allow"))}</button><button type="button" class="btn ghost sm" data-hdown="${esc(p.identity)}" aria-label="lower">${esc(hw("down"))}</button>` : ""}</div>`;
+  }).join("") + (host ? "" : `<p class="muted small" style="text-align:center">${esc(hw("waiting"))}</p>`) : `<div class="empty">${esc(hw("none"))}</div>`);
+}
+document.addEventListener("click", async (e) => {
+  const a = e.target.closest("[data-hallow]"), d = e.target.closest("[data-hdown]");
+  if (!(a || d) || !lk || !amHost()) return;
+  const id = (a || d).dataset.hallow || (a || d).dataset.hdown;
+  (a || d).disabled = true;
+  if (a) { await setSpeaker(id, true); }   // the server puts their hand down too
+  else await sendControl({ type: "hand_down" }, [id]);
+  setTimeout(renderPeople, 400);
+});
 
 /* taps inside the room */
 document.addEventListener("click", (e) => {
@@ -2718,10 +2785,31 @@ async function leaveRoom(stay) {
 async function endRoom(ask) {
   if (!currentRoom) return;
   if (ask && !confirm(t("endConfirm"))) return;
-  try { await lk?.localParticipant.publishData(enc({ type: "end" }), { reliable: true, topic: "control" }); } catch {}
-  const { error } = await sb.from("rooms").update({ is_live: false }).eq("id", currentRoom.id);
+  const id = currentRoom.id;
+  // 1) the live is closed in the database first → it leaves everyone's list, and nobody can join it again
+  const { error } = await sb.from("rooms").update({ is_live: false }).eq("id", id);
   if (error) toast(t("error") + error.message);
+  try { const o = JSON.parse(localStorage.getItem(ROOMS_CACHE) || "null"); if (o?.rows) { o.rows = o.rows.filter((r) => r.id !== id); localStorage.setItem(ROOMS_CACHE, JSON.stringify(o)); } } catch {}
+  // 2) everyone inside is told to leave (sent twice, in case one gets lost on a weak line)
+  const bye = async () => { try { await lk?.localParticipant.publishData(enc({ type: "end" }), { reliable: true, topic: "control" }); } catch {} };
+  await bye(); await new Promise((r) => setTimeout(r, 300)); await bye();
   leaveRoom();
+}
+/* 🚪 is the live I'm watching still open? If the host ended it (or left long ago), I leave too and it is gone.
+   hostGone = the host left 45 s ago and hasn't come back */
+async function liveStillOpen(room, hostGone) {
+  if (!room || lk !== room || !currentRoom || amHost()) return;
+  const id = currentRoom.id;
+  const { data, error } = await sb.from("rooms").select("is_live,last_seen").eq("id", id).maybeSingle();
+  if (lk !== room || !currentRoom || currentRoom.id !== id) return;
+  if (error && !hostGone) return;   // no answer (weak internet): try again later
+  const back = !!findParticipant(currentRoom.host_id);
+  const stale = data?.last_seen && Date.now() - new Date(data.last_seen).getTime() > 90e3;
+  // (a private live may not be readable here: then only "the host is gone" counts)
+  if ((data && data.is_live === false) || (hostGone && !back) || (stale && !back)) {
+    toast(t("roomEnded"));
+    leaveRoom();
+  }
 }
 function tryLeave() {
   if (amHost()) { if (confirm(t("leaveEndConfirm"))) endRoom(false); }
@@ -2859,7 +2947,7 @@ function inboxCacheGet() { try { const o = JSON.parse(localStorage.getItem(inbox
 function paintInbox(box, list) {
   box.innerHTML = list.length ? list.map((c) => {
     const p = profileCache.get(c.id) || c.p || { name: t("guest") };
-    const snip = c.last.body ? (sharedPostId(c.last.body) ? `📌 ${t("sharedPost")}` : window.Stories?.snippet(c.last.body) || c.last.body) : `🎤 ${t("voiceMsg")}`;
+    const snip = c.last.body ? (dmPhotoPath(c.last.body) ? "📷" : sharedPostId(c.last.body) ? `📌 ${t("sharedPost")}` : window.Stories?.snippet(c.last.body) || c.last.body) : `🎤 ${t("voiceMsg")}`;
     return `<div class="row-item" data-dm="${esc(c.id)}">${avHtml(p.name, p.avatar_url, "sm")}
       <div class="info"><div class="name" dir="auto">${esc(p.name)} ${flag(p.country)}</div>
         <div class="meta" dir="auto">${c.last.sender === me.id ? "↪ " : ""}${esc(snip)}</div></div>
@@ -2947,6 +3035,16 @@ function appendDm(m) {
   if (m.audio_path) {
     div.innerHTML = `<div class="b">🎤 ${esc(t("voiceMsg"))}${m.audio_secs ? ` · ${m.audio_secs}s` : ""}<audio controls preload="none"></audio>${tm}</div>`;
     sb.storage.from("voice-notes").createSignedUrl(m.audio_path, 3600).then(({ data }) => { if (data?.signedUrl) div.querySelector("audio").src = data.signedUrl; });
+  } else if (dmPhotoPath(m.body)) {
+    // 📷 a photo (private: only the two people in the chat can open it)
+    div.innerHTML = `<div class="b dm-pic"><button type="button" class="dm-pic-in" aria-label="photo"><span class="sk">📷</span></button>${tm}</div>`;
+    dmPhotoUrl(dmPhotoPath(m.body)).then((u) => {
+      const b = div.querySelector(".dm-pic-in"); if (!b || !u) { if (b) b.innerHTML = "📷 ✕"; return; }
+      b.innerHTML = `<img src="${esc(u)}" alt="" decoding="async">`;
+      b.querySelector("img").addEventListener("load", () => { if (div === $("#dm-list").lastElementChild) scrollDm(); }, { once: true });
+      b.addEventListener("click", (e) => { e.stopPropagation(); openDmPhoto(u); });
+    });
+    div.querySelector(".b").addEventListener("click", () => window.ChatPlus?.menu(m));
   } else if (window.Stories && Stories.chatCard(div, m, mine, tm)) {
     // 📸 a reply to a story: the story picture + the reply
   } else if (window.Extras && Extras.chatCard(div, m, mine, tm)) {
@@ -2985,6 +3083,47 @@ $("#dm-form").addEventListener("submit", async (e) => {
   if (error) { $("#dm-input").value = text; return toast(/row-level|policy/i.test(error.message) ? t("mutualOnly") : t("error") + error.message); }
   appendDm(data);
   window.Push?.notify("dm", { target: dmWith.id }); // 🔔
+});
+
+/* ---- 📷 photos in the chat: made smaller on the phone (fast to send and to open), kept private ---- */
+function dmPhotoPath(body) { const m = typeof body === "string" ? body.match(/^\[img:([0-9a-f-]{36}\/dm-[A-Za-z0-9-]{6,64}\.jpg)\]$/i) : null; return m ? m[1] : null; }
+const dmPhotoUrls = new Map();   // path → link (valid 1 hour), so a photo isn't asked for twice
+async function dmPhotoUrl(path) {
+  const c = dmPhotoUrls.get(path); if (c && Date.now() - c.at < 50 * 60e3) return c.u;
+  const { data } = await sb.storage.from("dm-photos").createSignedUrl(path, 3600);
+  if (data?.signedUrl) dmPhotoUrls.set(path, { u: data.signedUrl, at: Date.now() });
+  return data?.signedUrl || null;
+}
+function openDmPhoto(u) {
+  const v = document.createElement("div"); v.className = "dm-photo-view";
+  v.innerHTML = `<img src="${esc(u)}" alt=""><button type="button" aria-label="close">✕</button>`;
+  v.addEventListener("click", () => v.remove());
+  document.body.appendChild(v);
+}
+$("#dm-photo").addEventListener("click", () => {
+  if (!dmWith || !dmCanSend) return toast(t("mutualOnly"));
+  $("#dm-photo-file").click();
+});
+$("#dm-photo-file").addEventListener("change", async (e) => {
+  const file = e.target.files?.[0]; e.target.value = "";
+  if (!file || !dmWith || !dmCanSend) return;
+  if (!/^image\//.test(file.type || "image/")) return toast(t("error"));
+  const btn = $("#dm-photo"); btn.disabled = true; btn.textContent = "⏳";
+  let path = null;
+  try {
+    const blob = await shrinkPhoto(file, 1280, false);
+    const id = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random().toString(16).slice(2, 10);
+    path = `${me.id}/dm-${id}.jpg`;
+    const up = await sb.storage.from("dm-photos").upload(path, blob, { contentType: "image/jpeg", cacheControl: "86400" });
+    if (up.error) throw up.error;
+    const { data, error } = await sb.from("messages").insert({ receiver: dmWith.id, body: `[img:${path}]`, ...(window.ChatPlus?.sendExtra() || {}), ...(window.Extras?.sendExtra() || {}) }).select().single();
+    if (error) throw error;
+    appendDm(data);
+    window.Push?.notify("dm", { target: dmWith.id }); // 🔔
+  } catch (err) {
+    if (path) sb.storage.from("dm-photos").remove([path]).catch(() => {});
+    toast(/bucket|not found/i.test(err?.message || "") ? t("error") + "update-55" : t("error") + (err?.message || err));
+  } finally { btn.disabled = false; btn.textContent = "📷"; }
 });
 
 /* ---- voice messages: tap 🎤 to record, tap again to send (max 60 s) ---- */
@@ -3545,7 +3684,7 @@ async function openComments(postId) {
 }
 function cmRow(c, post) {
   const u = c.user_id === me.id ? profile : profileCache.get(c.user_id) || { name: t("guest") };
-  const canDel = c.user_id === me.id || post.user_id === me.id || isAdmin;
+  const canDel = c.user_id === me.id || isAdmin;   // only the person who wrote it (or an admin)
   return `<div class="cm"><span data-person="${esc(c.user_id)}" style="cursor:pointer">${avHtml(u.name, u.avatar_url, "xs")}</span>
     <div class="cm-b"><b dir="auto" data-person="${esc(c.user_id)}">${esc(u.name)}</b> <span dir="auto">${esc(c.body)}</span>
       <div class="tm"><span>${esc(shortTime(c.created_at))}</span>${canDel ? `<button type="button" data-cmdel="${c.id}">${esc(t("deleteComment"))}</button>` : ""}</div></div></div>`;

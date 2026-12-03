@@ -109,7 +109,7 @@
     if (s < 86400) return t("cp_hr", { n: Math.floor(s / 3600) });
     return shortTime(iso);
   };
-  const snip = (m) => (m?.body ? String(m.body).slice(0, 80) : t("cp_voice"));
+  const snip = (m) => (m?.body ? (/^\[img:[^\]]+\]$/.test(m.body) ? "📷" : String(m.body).slice(0, 80)) : t("cp_voice"));
   const nameOf = (uid) => (uid === me.id ? t("cp_you") : S.other?.name || t("guest"));
 
   // 😍 S.reacts: message id → { person: [emoji, emoji…] } — a person can now put several (update-53)
@@ -183,6 +183,8 @@
     const { error } = await sb.from("messages").delete().eq("id", m.id).eq("sender", me.id);
     if (error) return toast(t("error") + error.message);
     if (m.audio_path) sb.storage.from("voice-notes").remove([m.audio_path]).catch(() => {});
+    const ph = typeof dmPhotoPath === "function" ? dmPhotoPath(m.body) : null;
+    if (ph && ph.startsWith(me.id + "/")) sb.storage.from("dm-photos").remove([ph]).catch(() => {});
     removeMsg(m.id);
     S.chan?.send({ type: "broadcast", event: "del", payload: { mid: m.id } });
     toast(t("cp_deleted"));
