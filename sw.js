@@ -1,7 +1,7 @@
 // Service worker: makes the app open fast even on weak internet. Never caches Supabase / LiveKit traffic.
 //  - app files: try the internet for the newest version, but if it takes more than 2.5 s use the saved copy
 //  - libraries with a fixed version (jsdelivr) and fonts: never change, so always from the saved copy
-const CACHE = "talk-together-v95";
+const CACHE = "talk-together-v96";
 // 🎁 gift videos + sounds come WITH the app: downloaded once when the app is installed/opened, then kept on the phone.
 // They have their own box (not emptied on app updates). A new or changed gift video → add/rename it here and bump GIFTS.
 const GIFTS = "learn-together-gifts-v1";
@@ -9,6 +9,15 @@ const GIFT_FILES = ["gifts/volcano.mov.MOV", "gifts/eagle.mp4", "gifts/horse.mp4
   "gifts/water.mp4", "gifts/plain.mp4", "gifts/fire%20dragon.MP4", "sounds/lion-roar.mp3"];
 const SHELL = ["./", "index.html", "theme.css", "ui-plus.js", "safety.js", "push.js", "random-call.js", "visitors.js", "people-search.js", "chat-plus.js", "feed-plus.js", "rooms-plus.js", "me-plus.js", "settings-plus.js", "wallet-plus.js", "live-look.js", "native-config.js", "apple-iap.js", "apple-login.js", "auth-plus.js", "support.js", "swipe-back.js", "post-editor.js", "stories.js", "room-looks.js", "levels.js", "vip-frames.js","fire-id.js", "polish.js", "extras.js", "vip-frames-3d.js", "app.js", "i18n.js", "topics.js", "gift-fx.js", "wallet.js", "video-stats.js", "face-lenses.js", "top-gifters.js",
   "privacy.html", "manifest.json", "icons/icon-192.png", "icons/icon-512.png"];
+// 🖼️ photos box (kept on app updates); only the newest ~600 photos are kept so the phone's storage stays small
+const MEDIA = "lt-media-v1", MEDIA_MAX = 600;
+let trimT = 0;
+function trimMedia() {
+  clearTimeout(trimT);
+  trimT = setTimeout(async () => {
+    try { const box = await caches.open(MEDIA); const keys = await box.keys(); for (const k of keys.slice(0, Math.max(0, keys.length - MEDIA_MAX))) await box.delete(k); } catch {}
+  }, 5000);
+}
 const FOREVER = ["cdn.jsdelivr.net", "fonts.gstatic.com", "fonts.googleapis.com"];
 
 self.addEventListener("install", (e) => {
@@ -19,18 +28,25 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== GIFTS && k !== "lt-prefs").map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== GIFTS && k !== MEDIA && k !== "lt-prefs" && !k.startsWith("vip-frames") && k !== "gift-media-v1").map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
   // ⚡ the big gift videos download a little later, so they don't slow down the app's first opening
   e.waitUntil(new Promise((r) => setTimeout(r, 8000)).then(() => saveGifts()));
 });
-// fetch the gift files that are not saved yet, one by one (a missing file never stops the others)
+// 📶 weak internet: the phone says so (Android), or the app measured it (polish.js tells us)
+let slowNet = false;
+const isSlow = () => { const c = self.navigator && navigator.connection; return slowNet || !!(c && (c.saveData || /(^|-)(2g|3g)$/.test(c.effectiveType || ""))); };
+// fetch the gift files that are not saved yet, one by one (a missing file never stops the others).
+// On weak internet they wait (a gift not saved yet still plays: it then loads when it is sent).
 async function saveGifts() {
+  try { const r = await (await caches.open("lt-prefs")).match("net.json"); if (r) slowNet = !!(await r.json()).slow; } catch {}
   const box = await caches.open(GIFTS);
   for (const f of GIFT_FILES) {
     try {
+      if (isSlow()) return;
       if (await box.match(f)) continue;
+      await new Promise((r) => setTimeout(r, 1500));   // a breath between big files, so the app's own requests go first
       const res = await fetch(f, { cache: "no-store" });
       if (res.ok) await box.put(f, res);
     } catch {}
@@ -70,6 +86,7 @@ self.addEventListener("push", (e) => {
 const appWindows = new Set();
 self.addEventListener("message", (e) => {
   if (e.data?.type === "standalone" && e.source?.id) appWindows.add(e.source.id);
+  if (e.data?.type === "net") { const was = slowNet; slowNet = !!e.data.slow; if (was && !slowNet) e.waitUntil(saveGifts()); }
 });
 
 // tapping it opens the INSTALLED app at the right place (a chat, a live, a profile) — never a browser tab with the link on top
@@ -108,6 +125,20 @@ self.addEventListener("fetch", (e) => {
       if (hit) return hit;
       const res = await fetch(req);
       if (res.ok && res.status === 200) box.put(url.href, res.clone()).catch(() => {});
+      return res;
+    }));
+    return;
+  }
+  // 🖼️ profile photos, post photos, video pictures, story photos and gift pictures: kept on the phone, so each one is
+  // downloaded only once (a new profile photo gets a new address ?v=…, so a change still shows at once)
+  if (/\/storage\/v1\/object\/public\/(avatars|gift-images)\//.test(url.pathname) && !req.headers.has("range")) {
+    e.respondWith(caches.open(MEDIA).then(async (box) => {
+      const hit = await box.match(url.href);
+      if (hit) return hit;
+      // asked as "cors" so the saved copy is small (a "no-cors" copy counts as ~7 MB of the phone's storage)
+      let res;
+      try { res = await fetch(url.href, { mode: "cors", credentials: "omit" }); } catch { return fetch(req); }
+      if (res.ok && res.status === 200) { box.put(url.href, res.clone()).then(trimMedia).catch(() => {}); }
       return res;
     }));
     return;

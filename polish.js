@@ -114,4 +114,29 @@
   }
   loadVerified();
   setInterval(loadVerified, 10 * 60e3);
+
+  // 📶 measure the internet (iPhones don't tell us): the time our database answers took.
+  // Slow → next time videos wait until they are on screen and nothing big is downloaded early (app.js slowNet).
+  function measureNet() {
+    try {
+      const host = typeof CONFIG !== "undefined" ? new URL(CONFIG.SUPABASE_URL).host : "";
+      const list = performance.getEntriesByType("resource").filter((r) => host && r.name.includes(host) && r.name.includes("/rest/v1/") && r.duration > 0).slice(-12);
+      if (list.length < 3) return;
+      const ms = list.map((r) => r.duration).sort((a, b) => a - b)[Math.floor(list.length / 2)];   // the middle one, not one unlucky request
+      localStorage.setItem("lt_slow", ms > 1800 ? "1" : "0");
+      document.documentElement.classList.toggle("slow-net", ms > 1800);
+      tellSw();
+    } catch {}
+  }
+  setTimeout(measureNet, 15000);
+  setInterval(measureNet, 3 * 60e3);
+  try { if (localStorage.getItem("lt_slow") === "1") document.documentElement.classList.add("slow-net"); } catch {}
+  // tell the service worker too, so it doesn't download the big gift videos on weak internet
+  const tellSw = () => {
+    try {
+      const slow = localStorage.getItem("lt_slow") === "1";
+      caches.open("lt-prefs").then((c) => c.put("net.json", new Response(JSON.stringify({ slow }), { headers: { "Content-Type": "application/json" } }))).catch(() => {});
+      navigator.serviceWorker?.controller?.postMessage({ type: "net", slow });
+    } catch {}
+  };
 })();

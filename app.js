@@ -112,7 +112,8 @@ function toast(msg, actionLabel, action) {
   };
 })();
 // weak internet (2G/3G or "data saver" on): load videos in the feed only when they are about to play
-const slowNet = (() => { const c = navigator.connection; return !!c && (c.saveData || /(^|-)(2g|3g)$/.test(c.effectiveType || "")); })();
+// weak internet: what the phone says (Android), or what polish.js measured last time (iPhone doesn't say)
+const slowNet = (() => { const c = navigator.connection; if (c && (c.saveData || /(^|-)(2g|3g)$/.test(c.effectiveType || ""))) return true; try { return localStorage.getItem("lt_slow") === "1"; } catch { return false; } })();
 
 function errText(code, fallback) { return code && I18N.en["e_" + code] ? t("e_" + code) : (code || fallback || ""); }
 
@@ -991,7 +992,7 @@ function profileCardHtml(p, o) {
 function tileHtml(post) {
   const vid = safeVideo(post.video_url);
   return `<button type="button" class="ptile" data-ptile="${post.id}">${post.pinned_at ? `<span class="pin">📌</span>` : ""}
-    ${vid ? `<video src="${esc(vid)}#t=${(Number(post.edit?.a) || 0) + 0.5}" muted playsinline preload="metadata"></video><span class="pl">▶ ${fmtNum(post.view_count)}</span>`
+    ${vid ? `${vidThumb(vid, (Number(post.edit?.a) || 0) + 0.5)}<span class="pl">▶ ${fmtNum(post.view_count)}</span>`
       : post.image_url && safeAvatar(post.image_url) ? `<img src="${esc(post.image_url)}" alt="" loading="lazy">`
       : `<div class="txt" dir="auto">${esc(post.body || "")}</div>`}
     <span class="lk">❤️ ${fmtNum(post.like_count)}</span></button>`;
@@ -3169,6 +3170,44 @@ async function loadMoreFeed(first) {
 }
 const VIDEO_PREFIX = CONFIG.SUPABASE_URL + "/storage/v1/object/public/videos/";
 const safeVideo = (u) => (typeof u === "string" && u.startsWith(VIDEO_PREFIX) && u.length < 500 && SAFE_URL_CHARS.test(u) && !u.includes("..") ? u : "");
+// ⚡ a small still picture of each video (made when it is posted), so lists show a ~30 KB picture instead of loading the video
+const posterOf = (vid) => {
+  const m = vid ? vid.slice(VIDEO_PREFIX.length).match(/^([0-9a-f-]{36})\/v-([A-Za-z0-9-]{6,64})\.(mp4|mov|webm)$/i) : null;
+  return m ? AVATAR_PREFIX + m[1] + "/vp-" + m[2] + ".jpg" : "";
+};
+// a video tile: the still picture; older videos without one fall back to the video itself
+function vidThumb(vid, at) {
+  const p = posterOf(vid), src = esc(vid) + "#t=" + at;
+  return p ? `<img src="${esc(p)}" alt="" loading="lazy" decoding="async" data-vfall="${src}">`
+    : `<video src="${src}" muted playsinline preload="metadata"></video>`;
+}
+document.addEventListener("error", (e) => {
+  const im = e.target;
+  if (!(im instanceof HTMLImageElement) || !im.dataset.vfall) return;
+  const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "metadata"; v.src = im.dataset.vfall;
+  im.replaceWith(v);
+}, true);
+// take one picture out of a video file (for posterOf). Gives null if the phone can't (then lists just use the video)
+function videoPoster(file, at) {
+  return new Promise((res) => {
+    const v = document.createElement("video"), u = URL.createObjectURL(file); let done = false;
+    const end = (b) => { if (done) return; done = true; try { v.pause(); v.removeAttribute("src"); v.load(); } catch {} URL.revokeObjectURL(u); res(b); };
+    setTimeout(() => end(null), 8000);
+    v.muted = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.preload = "auto";
+    v.onloadeddata = () => { try { v.pause(); v.currentTime = Math.min((Number(at) || 0) + 0.5, Math.max(0, (v.duration || 1) - 0.1)); } catch { end(null); } };
+    v.onseeked = () => {
+      try {
+        const k = Math.min(1, 540 / Math.max(v.videoWidth || 1, v.videoHeight || 1)), c = document.createElement("canvas");
+        c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+        if (!c.width || !c.height) return end(null);
+        c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+        c.toBlob((b) => end(b), "image/jpeg", 0.72);
+      } catch { end(null); }
+    };
+    v.onerror = () => end(null);
+    v.src = u; v.play?.().catch(() => {});
+  });
+}
 let feedMuted = true;
 const viewedSet = new Set();
 const fmtNum = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : String(n || 0));
@@ -3180,7 +3219,7 @@ function reelHtml(post, i) {
   // ⚡ only the first 3 posts load their picture/video at once; the rest load when they come close to the screen
   const lazy = Number.isInteger(i) && i >= 3;
   return `<section class="reel ${img || vid ? "" : "tg" + (post.id % 6)}" data-post="${post.id}">
-    ${vid ? `<video class="reel-video" src="${esc(vid)}" playsinline loop muted preload="${slowNet || lazy ? "none" : "metadata"}" data-rv="${post.id}"></video><div class="reel-paused" hidden>▶</div>`
+    ${vid ? `<video class="reel-video" src="${esc(vid)}"${posterOf(vid) ? ` poster="${esc(posterOf(vid))}"` : ""} playsinline loop muted preload="${slowNet || lazy ? "none" : "metadata"}" data-rv="${post.id}"></video><div class="reel-paused" hidden>▶</div>`
       : img ? `<div class="reel-bg" ${lazy ? `data-bg="${esc(img)}"` : `style="background-image:url('${esc(img)}')"`}></div><img class="reel-img" src="${esc(img)}" alt="" loading="lazy">`
       : `<div class="reel-text" dir="auto">${esc(post.body || "")}</div>`}
     <div class="reel-shade"></div>
@@ -3336,7 +3375,7 @@ async function fillSharedCard(el, id) {
   await loadProfiles([post.user_id]);
   const u = profileCache.get(post.user_id) || { name: t("guest") };
   const vid = safeVideo(post.video_url);
-  el.querySelector(".th").innerHTML = vid ? `<video src="${esc(vid)}#t=0.5" muted playsinline preload="metadata"></video>`
+  el.querySelector(".th").innerHTML = vid ? vidThumb(vid, 0.5)
     : post.image_url && safeAvatar(post.image_url) ? `<img src="${esc(post.image_url)}" alt="">` : "📝";
   el.querySelector(".tx").classList.remove("muted");
   el.querySelector(".tx").innerHTML = `<b dir="auto">@${esc(u.name)}</b><br><span dir="auto">${esc(post.body || (vid ? "🎥" : "📷"))}</span>`;
@@ -3420,7 +3459,7 @@ function postHtml(post) {
     <div class="post-h" data-person="${esc(post.user_id)}">${avHtml(u.name, u.avatar_url, "sm")}
       <div class="info"><div class="nm" dir="auto">${esc(u.name)} ${flag(u.country)} ${lvHtml(u)}</div><div class="tm">${esc(shortTime(post.created_at))}</div></div></div>
     ${post.body ? `<div class="post-body" dir="auto">${esc(post.body)}</div>` : ""}
-    ${safeVideo(post.video_url) ? `<video class="post-video" src="${esc(post.video_url)}" controls playsinline preload="metadata" data-pv="${post.id}"></video>
+    ${safeVideo(post.video_url) ? `<video class="post-video" src="${esc(post.video_url)}"${posterOf(post.video_url) ? ` poster="${esc(posterOf(post.video_url))}"` : ""} controls playsinline preload="metadata" data-pv="${post.id}"></video>
       <div class="muted small" style="padding:4px 14px 0" data-views="${post.id}">👁 ${fmtNum(post.view_count)}</div>`
       : post.image_url && safeAvatar(post.image_url) ? `<img class="post-img" src="${esc(post.image_url)}" alt="" loading="lazy">` : ""}
     <div class="post-f">
@@ -3553,6 +3592,7 @@ async function deletePost(id) {
   }
   if (post.user_id === me.id && safeVideo(post.video_url)) {
     sb.storage.from("videos").remove([post.video_url.slice(VIDEO_PREFIX.length).split("?")[0]]);
+    const p = posterOf(post.video_url); if (p) sb.storage.from("avatars").remove([p.slice(AVATAR_PREFIX.length)]);
   }
   feedCache.delete(id);
   closeSheet();
@@ -3670,6 +3710,11 @@ $("#compose-form").addEventListener("submit", async (e) => {
       const up = await sb.storage.from("videos").upload(vpath, composeVideo, { contentType: type, cacheControl: "86400" });
       if (up.error) throw up.error;
       video_url = sb.storage.from("videos").getPublicUrl(vpath).data.publicUrl;
+      // its still picture for lists (if the phone can't make one, lists simply use the video)
+      try {
+        const pic = await videoPoster(composeVideo, composeEdit?.a);
+        if (pic) await sb.storage.from("avatars").upload(`${me.id}/vp-${id}.jpg`, pic, { contentType: "image/jpeg", cacheControl: "604800" });
+      } catch {}
     }
     if (composePhoto) {
       const blob = await shrinkPhoto(composePhoto, 1080, false);
@@ -3696,7 +3741,7 @@ $("#compose-form").addEventListener("submit", async (e) => {
     goMain("feed", true);
   } catch (err) {
     if (path) sb.storage.from("avatars").remove([path]);
-    if (vpath) sb.storage.from("videos").remove([vpath]);
+    if (vpath) { sb.storage.from("videos").remove([vpath]); sb.storage.from("avatars").remove([vpath.replace(/\/v-([^/.]+)\.\w+$/, "/vp-$1.jpg")]); }
     console.error(err); toast(t("error") + (err?.message || err));
   } finally { btn.disabled = false; }
 });
