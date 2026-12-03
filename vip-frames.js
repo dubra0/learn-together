@@ -56,13 +56,26 @@
     if (!sheets.has(code)) sheets.set(code, (async () => {
       let url = await sheetFromBox(code);
       if (!url) {
-        const E = await engine(); const s = await E.sheet(code); url = s.url;
+        const E = await engine(); const s = await E.sheet(code, true); url = s.url;
         try { const box = await caches.open(SHEET_BOX); await box.put("/vf/" + code, new Response(s.blob, { headers: { "Content-Type": s.blob.type || "image/png" } })); } catch {}
       }
       return { url, n: NF, ...metaOf(code) };
     })().catch((e) => { sheets.delete(code); throw e; }));
     return sheets.get(code);
   }
+  // ⚡ the small shop cards show a still picture (one frame), not a moving strip: the shop opened 25 strips at once before,
+  // which was too heavy for iPhones (slow, and some never appeared)
+  const thumbs = new Map(), thumbUrl = new Map();
+  function thumb(code) {
+    if (!thumbs.has(code)) thumbs.set(code, (async () => {
+      try { const box = await caches.open(SHEET_BOX); const r = await box.match("/vft/" + code); if (r) return URL.createObjectURL(await r.blob()); } catch {}
+      const E = await engine(); const s = await E.thumb(code);
+      try { const box = await caches.open(SHEET_BOX); await box.put("/vft/" + code, new Response(s.blob, { headers: { "Content-Type": s.blob.type || "image/png" } })); } catch {}
+      return s.url;
+    })().then((u) => (thumbUrl.set(code, u), u)).catch((e) => { thumbs.delete(code); throw e; }));
+    return thumbs.get(code);
+  }
+  const still = (url) => `<b class="vf-still" style="background-image:url(${url})"></b>`;
 
   /* ---------- who wears what (batched, cached 2 min) ---------- */
   const worn = new Map(); // id -> {code, at}
@@ -104,6 +117,9 @@
     const put = (url) => { if (ov.isConnected && ov.dataset.code === code) ov.innerHTML = `<i style="background-image:url(${url});width:${NF * 100}%;animation-timing-function:steps(${NF})"></i>`; };
     const quick = readyUrl.get(code);
     if (quick) { put(quick); return; }
+    // while the moving frame is being made, show its still picture if we already have it (no empty moment)
+    const st = thumbUrl.get(code);
+    if (st) ov.innerHTML = still(st);
     sheet(code).then((s) => { readyUrl.set(code, s.url); put(s.url); }).catch(() => ov.remove());
   }
   function place(ov, av) {
@@ -212,7 +228,7 @@
     function fillGallery() {
       el.querySelectorAll(".vf-card").forEach((b) => {
         const d = byId(b.dataset.d);
-        sheet(d.id + ":" + d.def).then((s) => { b.querySelector(".vf-logo").innerHTML = `<i style="background-image:url(${s.url});width:${s.n * 100}%;animation-timing-function:steps(${s.n})"></i>`; b.classList.add("ready"); }).catch(() => {});
+        thumb(d.id + ":" + d.def).then((u) => { b.querySelector(".vf-logo").innerHTML = still(u); b.classList.add("ready"); }).catch(() => {});
         b.addEventListener("click", () => { pick = d.id + ":" + d.def; draw(true); el.querySelector(".vf-panel").scrollTo({ top: 0, behavior: "smooth" }); });
       });
     }
@@ -225,7 +241,7 @@
       cols.classList.toggle("pop", !!pop);
       cols.innerHTML = COLOURS.map((hex, i) => `<button type="button" class="vf-col ${String(i) === c ? "on" : ""}" data-c="${i}" style="--g:${hex};--i:${i}" aria-label="${i + 1}"><span class="vf-logo"></span></button>`).join("");
       cols.querySelectorAll(".vf-col").forEach((b) => {
-        sheet(d + ":" + b.dataset.c).then((s) => { const l = b.querySelector(".vf-logo"); if (l) { l.innerHTML = `<i style="background-image:url(${s.url});width:${s.n * 100}%;animation-timing-function:steps(${s.n})"></i>`; b.classList.add("ready"); } }).catch(() => {});
+        thumb(d + ":" + b.dataset.c).then((u) => { const l = b.querySelector(".vf-logo"); if (l) { l.innerHTML = still(u); b.classList.add("ready"); } }).catch(() => {});
         b.addEventListener("click", () => { pick = d + ":" + b.dataset.c; draw(false); });
       });
       const acts = el.querySelector(".vf-acts");
@@ -267,6 +283,7 @@
   const css = document.createElement("style");
   css.textContent = `
 .vfx{position:absolute;pointer-events:none;overflow:hidden;z-index:3}
+.vf-still{position:absolute;inset:0;background-size:100% 100%;background-repeat:no-repeat}
 .vfx canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .vfx i,.vf-logo i{position:absolute;inset:0 auto 0 0;height:100%;background-size:100% 100%;background-repeat:no-repeat;animation:vfxplay 2s infinite}
 @keyframes vfxplay{to{transform:translateX(-100%)}}

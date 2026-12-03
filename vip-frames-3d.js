@@ -703,31 +703,64 @@ function live(cv, code) {
 
 /* ---------- public: make an animated sprite sheet for "design:colour" ---------- */
 const cache = new Map();
-let queue = Promise.resolve();
-function sheet(code) {
+// ⚡ one job at a time; the frame the person is looking at (hi) jumps to the front of the line,
+// and the phone gets a breath between pictures so the page never freezes
+const jobs = []; let busy = false;
+const breath = () => new Promise((r) => setTimeout(r, 0));
+function enqueue(fn, hi) {
+  return new Promise((res, rej) => { const j = { fn, res, rej }; hi ? jobs.unshift(j) : jobs.push(j); pump(); });
+}
+async function pump() {
+  if (busy) return; const j = jobs.shift(); if (!j) return;
+  busy = true;
+  try { j.res(await j.fn()); } catch (e) { j.rej(e); }
+  busy = false; setTimeout(pump, 0);
+}
+function parse(code) {
+  const [d, ti] = String(code).split(":"); const tIdx = Math.max(0, Math.min(9, parseInt(ti, 10) || 0));
+  if (d !== "image" && !LEVEL[d] && d !== "wings" && d !== "moon") throw new Error("bad frame");
+  return [d, tIdx];
+}
+const toBlob = (cv) => new Promise((r) => cv.toBlob(r, "image/webp", .86));
+// the moving frame: a strip of 24 pictures
+function sheet(code, hi) {
   if (cache.has(code)) return cache.get(code);
-  const job = queue.then(async () => {
-    const [d, ti] = String(code).split(":"); const tIdx = Math.max(0, Math.min(9, parseInt(ti, 10) || 0));
-    if (d !== "image" && !LEVEL[d] && d !== "wings" && d !== "moon") throw new Error("bad frame");
+  const job = enqueue(async () => {
+    const [d, tIdx] = parse(code);
     const out = document.createElement("canvas"); out.width = SIZE * FRAMES; out.height = SIZE; const ox = out.getContext("2d");
     if (d === "image") {
       if (!(await IMG.ready())) throw new Error("no image");
-      for (let f = 0; f < FRAMES; f++) ox.drawImage(IMG.draw(tIdx, f / FRAMES * LOOP), f * SIZE, 0);
+      for (let f = 0; f < FRAMES; f++) { ox.drawImage(IMG.draw(tIdx, f / FRAMES * LOOP), f * SIZE, 0); if (f % 6 === 5) await breath(); }
     } else {
-      use(d, tIdx);
-      for (let f = 0; f < FRAMES; f++) { update(f / FRAMES * LOOP); renderer.render(scene, camera); ox.drawImage(canvas, f * SIZE, 0); }
+      for (let f = 0; f < FRAMES; f++) { use(d, tIdx); update(f / FRAMES * LOOP); renderer.render(scene, camera); ox.drawImage(canvas, f * SIZE, 0); if (f % 4 === 3) await breath(); }
     }
     // WebP keeps the see-through parts and is ~15× faster to make than PNG (browsers without WebP fall back to PNG)
-    const blob = await new Promise((r) => out.toBlob(r, "image/webp", .86));
+    const blob = await toBlob(out);
+    out.width = out.height = 0;   // give the big canvas memory back at once (iPhone)
     return { url: URL.createObjectURL(blob), blob, n: FRAMES };
-  });
-  queue = job.catch(() => {});
+  }, hi);
   cache.set(code, job);
   job.catch(() => cache.delete(code));
   return job;
 }
+// ⚡ a still picture (one frame) for the small shop cards: ~25× lighter than a moving strip
+const tcache = new Map();
+function thumb(code) {
+  if (tcache.has(code)) return tcache.get(code);
+  const job = enqueue(async () => {
+    const [d, tIdx] = parse(code);
+    const out = document.createElement("canvas"); out.width = out.height = SIZE; const ox = out.getContext("2d");
+    if (d === "image") { if (!(await IMG.ready())) throw new Error("no image"); ox.drawImage(IMG.draw(tIdx, LOOP * .25), 0, 0); }
+    else { use(d, tIdx); update(LOOP * .25); renderer.render(scene, camera); ox.drawImage(canvas, 0, 0); }
+    const blob = await toBlob(out);
+    return { url: URL.createObjectURL(blob), blob };
+  }, false);
+  tcache.set(code, job);
+  job.catch(() => tcache.delete(code));
+  return job;
+}
 // let the ribbon text use the nicer font once it has loaded
-try { document.fonts?.load('900 60px Cinzel').then(() => { cache.clear(); }).catch(() => {}); } catch {}
+try { document.fonts?.load('900 60px Cinzel').then(() => { cache.clear(); tcache.clear(); }).catch(() => {}); } catch {}
 
-window.VipFrames3D = { sheet, live, LEVEL };
+window.VipFrames3D = { sheet, thumb, live, LEVEL };
 window.dispatchEvent(new Event("vipframes3d-ready"));
