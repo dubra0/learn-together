@@ -92,7 +92,7 @@
       return `<div class="sp-row"><span>${esc(t("sp_theme"))}</span><span class="sp-theme" id="sp-theme">
           <button type="button" data-tm="auto" class="${m === "auto" ? "on" : ""}">${esc(t("sp_auto"))}</button>
           <button type="button" data-tm="light" class="${m === "light" ? "on" : ""}">${esc(t("sp_light"))}</button>
-          <button type="button" data-tm="dark" class="${m === "dark" ? "on" : ""}">${esc(t("sp_dark"))}</button></span></div>` + (window.NewLook ? NewLook.rowHtml() : "");
+          <button type="button" data-tm="dark" class="${m === "dark" ? "on" : ""}">${esc(t("sp_dark"))}</button></span></div>`;
     },
     friendsHtml: () => `<button type="button" id="sp-friends" class="tgl">${esc(t("sp_friends"))}<span class="end" id="sp-friends-st">…</span><span class="sw" aria-hidden="true"></span></button>`,
     blockedHtml: () => `<button type="button" id="sp-blocked">${esc(t("sp_blocked"))}<span class="end">${blocked.size || ""}</span><span class="chev">›</span></button>`,

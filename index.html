@@ -7,9 +7,9 @@
 <meta name="description" content="Live voice rooms for practicing any language">
 <meta name="theme-color" content="#0c1a17">
 <!-- 🌙 / ☀️ the look chosen in ⚙️ Settings (before anything is drawn, so nothing flashes) -->
-<script>try { var tm = localStorage.getItem("themeMode"); if (tm === "dark" || tm === "light") document.documentElement.setAttribute("data-theme", tm); } catch (e) {}
-// 👑 the new look (new-look.css), unless "Old look" was chosen in ⚙️ Settings
-try { if (localStorage.getItem("lt_look") !== "old") document.documentElement.classList.add("nl"); } catch (e) { document.documentElement.classList.add("nl"); }
+<script>// 👑 one look for everyone: the gold night look (new-look.css) — no light / old look to choose any more
+document.documentElement.setAttribute("data-theme", "dark"); document.documentElement.classList.add("nl");
+try { localStorage.removeItem("themeMode"); localStorage.removeItem("lt_look"); } catch (e) {}
 // 🐢 weaker phones get the light version of the look (no see-through blur, which is very heavy for them)
 try { if ((navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)) document.documentElement.classList.add("lowend"); } catch (e) {}
 // 🔄 while the app starts: a dark feed look if the feed will open, otherwise a list look (never a blank white screen)
@@ -993,6 +993,7 @@ body:has(> .screen:not([hidden])) #boot{display:none}
 <script src="room-looks.js"></script>
 <script src="levels.js"></script>
 <script src="vip-frames.js"></script>
+<script src="shop.js"></script>
 <script src="polish.js"></script>
 <script src="extras.js"></script>
 </body>

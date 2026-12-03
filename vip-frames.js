@@ -197,6 +197,7 @@
 
   /* ---------- the row in settings ---------- */
   function addSettingsRow() {
+    if (window.Shop) return;   // 🛒 the frames are in the shop now (shop.js), not in Settings
     if (document.getElementById("me-vipframes")) return;
     const anchor = document.getElementById("me-support") || document.getElementById("me-inbox") || document.getElementById("me-id"); if (!anchor) return;
     anchor.insertAdjacentHTML("afterend", `<button type="button" id="me-vipframes">👑 ${esc(t("vf_row"))}<span class="chev">›</span></button>`);

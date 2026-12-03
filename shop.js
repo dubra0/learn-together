@@ -1,0 +1,128 @@
+/* 🛒 Shop: one page with 4 tabs — 🪙 coins · 🪪 VIP ID · 👑 VIP frames · 💵 withdraw.
+   It reuses the parts the app already has (wallet.js, people-search.js, vip-frames.js): their content is
+   shown inside the shop instead of in a sheet, so buying, withdrawing and the server checks stay exactly the same. */
+(() => {
+  const W = {
+    en: { sh_title: "Shop", sh_coins: "Coins", sh_id: "VIP ID", sh_frames: "Frames", sh_cash: "Withdraw" },
+    ckb: { sh_title: "فرۆشگا", sh_coins: "کۆین", sh_id: "ID ی VIP", sh_frames: "چوارچێوە", sh_cash: "ڕاکێشان" },
+    ar: { sh_title: "المتجر", sh_coins: "العملات", sh_id: "ID مميز", sh_frames: "الإطارات", sh_cash: "السحب" },
+  };
+  try { for (const [l, o] of Object.entries(W)) if (I18N[l]) Object.assign(I18N[l], o); for (const l of Object.keys(I18N)) for (const [k, v] of Object.entries(W.en)) if (!(k in I18N[l])) I18N[l][k] = v; } catch {}
+
+  const IC = {
+    back: '<path d="M15 6l-6 6 6 6"/>',
+    coins: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',
+    id: '<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="12" r="2.4"/><path d="M14 10h4M14 14h3"/>',
+    frames: '<path d="M3 18 4.5 7l5 4.5L12 5l2.5 6.5 5-4.5L21 18z"/>',
+    cash: '<rect x="2" y="6" width="20" height="12" rx="3"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/>',
+  };
+  const ic = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
+  const TABS = [["coins", "sh_coins"], ["id", "sh_id"], ["frames", "sh_frames"], ["cash", "sh_cash"]];
+
+  const css = document.createElement("style");
+  css.textContent = `
+  #lt-shop{position:fixed;inset:0;z-index:58;display:flex;flex-direction:column;color:var(--ink);
+    background:radial-gradient(80% 45% at 85% 0%,rgba(245,201,90,.16),transparent 70%),radial-gradient(70% 45% at 0% 100%,rgba(245,201,90,.09),transparent 70%),#0b0814;
+    animation:shIn .28s cubic-bezier(.2,.8,.2,1)}
+  @keyframes shIn{from{opacity:0;transform:translateY(24px)}}
+  .sh-top{display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px 10px}
+  .sh-back{width:44px;height:44px;flex:none;border-radius:50%;border:1px solid rgba(245,201,90,.3);background:rgba(255,255,255,.06);color:#f5c95a;display:grid;place-items:center;cursor:pointer}
+  html[dir="rtl"] .sh-back svg{transform:scaleX(-1)}
+  .sh-back svg{width:22px;height:22px}
+  .sh-top h1{flex:1;margin:0;font-size:1.35rem;font-weight:900;color:#f6efe0}
+  .sh-bal{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(245,201,90,.3);font-weight:800;font-size:.9rem;color:#f6efe0}
+  .sh-bal i{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7d1,#f5c95a 45%,#b47a1e)}
+  .sh-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 14px 10px;padding:5px;border-radius:18px;background:rgba(0,0,0,.35);border:1px solid rgba(245,201,90,.2)}
+  .sh-tabs button{height:54px;border:0;border-radius:14px;background:none;color:#b9ad98;font:inherit;font-size:.74rem;font-weight:800;cursor:pointer;display:grid;place-items:center;padding:4px 0}
+  .sh-tabs svg{width:21px;height:21px}
+  .sh-tabs button.on{background:linear-gradient(135deg,#fff7d1 0%,#f5c95a 40%,#b47a1e 100%);color:#2a1a00}
+  .sh-body{flex:1;overflow-y:auto;padding:4px 14px calc(24px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+  .sh-body > h1:first-child{display:none}
+  .sh-load{display:grid;gap:12px}.sh-load i{height:90px;border-radius:20px;background:linear-gradient(90deg,rgba(255,255,255,.04) 25%,rgba(245,201,90,.14) 50%,rgba(255,255,255,.04) 75%);background-size:200% 100%;animation:shSk 1.1s linear infinite}
+  @keyframes shSk{to{background-position:-200% 0}}
+  /* the wallet parts: each tab shows only its own */
+  #lt-shop[data-tab="coins"] [data-ws="cash"],#lt-shop[data-tab="cash"] [data-ws="coins"],#lt-shop #w-nice{display:none!important}
+  #lt-shop .w-bal{grid-template-columns:1fr}
+  #lt-shop .card,#lt-shop .w-bal > div,#lt-shop .w-id{background:rgba(255,255,255,.055);border:1px solid rgba(245,201,90,.2);border-radius:22px;color:#f6efe0;box-shadow:none}
+  #lt-shop .muted,#lt-shop .w-sub,#lt-shop .lbl{color:#b9ad98}
+  #lt-shop .group-title{color:#f5c95a}
+  #lt-shop input,#lt-shop select{background:rgba(0,0,0,.35);border-color:rgba(245,201,90,.25);color:#f6efe0}
+  #lt-shop .btn{background:linear-gradient(135deg,#fff7d1 0%,#f5c95a 40%,#b47a1e 100%);color:#2a1a00;border:0}
+  /* 👑 the frames shop sits in the page instead of sliding up */
+  #lt-shop #vf-shop{position:static;z-index:auto}
+  #lt-shop #vf-shop .vf-back,#lt-shop #vf-shop .vf-grab{display:none}
+  #lt-shop #vf-shop .vf-panel{position:static;max-height:none;overflow:visible;background:none;border:0;padding:0;animation:none}
+  #lt-shop #vf-shop .vf-panel h2{display:none}
+  @media (prefers-reduced-motion:reduce){#lt-shop,.sh-load i{animation:none}}`;
+  document.head.appendChild(css);
+
+  let page = null, tab = "coins";
+  const body = () => page?.querySelector(".sh-body");
+  const loading = () => `<div class="sh-load"><i></i><i></i><i></i></div>`;
+
+  // a sheet that belongs to the shop (wallet / VIP IDs) → move what it shows into the shop page
+  const mine = (el) => el.querySelector(".w-bal, #ni-me");
+  function grabSheet() {
+    if (!page) return;
+    const sb2 = document.getElementById("sheet-body");
+    if (!sb2 || !mine(sb2)) return;
+    const b = body(); b.innerHTML = "";
+    while (sb2.firstChild) b.appendChild(sb2.firstChild);
+    closeSheet();
+  }
+  function grabFrames() {
+    const vf = document.getElementById("vf-shop");
+    if (page && vf && vf.parentElement !== body()) { const b = body(); b.innerHTML = ""; b.appendChild(vf); }
+  }
+  const watch = new MutationObserver(() => { if (!page) return; grabSheet(); if (tab === "frames") grabFrames(); });
+
+  async function balance() {
+    try { const w = typeof loadWallet === "function" ? await loadWallet() : null; const el = page?.querySelector(".sh-bal b"); if (el && w) el.textContent = Number(w.coins || 0).toLocaleString("en-US"); } catch {}
+  }
+  function show(k) {
+    tab = k; if (!page) return;
+    page.dataset.tab = k;
+    page.querySelectorAll(".sh-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === k));
+    document.getElementById("vf-shop")?.remove();
+    body().innerHTML = loading(); body().scrollTop = 0;
+    try { navigator.vibrate?.(8); } catch {}
+    if (k === "coins" || k === "cash") { if (typeof openWallet === "function") openWallet(); }
+    else if (k === "id") window.PeopleSearch?.openNiceIds();
+    else if (k === "frames") window.VipFrames?.openShop();
+    setTimeout(() => { grabSheet(); if (k === "frames") grabFrames(); }, 0);
+  }
+  function open(k) {
+    if (!page) {
+      page = document.createElement("div"); page.id = "lt-shop"; page.setAttribute("role", "dialog");
+      page.innerHTML = `<div class="sh-top"><button type="button" class="sh-back" aria-label="back">${ic("back")}</button><h1>🛒 ${esc(t("sh_title"))}</h1>
+          <span class="sh-bal"><i></i><b>…</b></span></div>
+        <nav class="sh-tabs">${TABS.map(([id, w]) => `<button type="button" data-t="${id}">${ic(id)}${esc(t(w))}</button>`).join("")}</nav>
+        <div class="sh-body"></div>`;
+      document.body.appendChild(page);
+      page.querySelector(".sh-back").addEventListener("click", close);
+      page.querySelector(".sh-tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (b && b.dataset.t !== tab) show(b.dataset.t); });
+      watch.observe(document.getElementById("sheet-body"), { childList: true });
+      watch.observe(document.body, { childList: true });
+      // a step in the phone's history (pv = "closes itself", so swipe-back.js and the Android ◀ button leave it to us)
+      try { history.pushState({ ltShop: 1, pv: 1 }, ""); } catch {}
+    }
+    show(k || "coins"); balance();
+  }
+  function close() {
+    if (!page) return;
+    watch.disconnect();
+    document.getElementById("vf-shop")?.remove();
+    page.remove(); page = null;
+    if (history.state?.ltShop) { try { history.back(); } catch {} }
+    window.VipFrames?.paintNow?.();
+  }
+  // 📱 the phone's back button / swipe closes the shop first
+  // (a sheet the shop took over also leaves and removes a step: landing back on the shop's own step keeps it open)
+  addEventListener("popstate", () => {
+    if (!page || history.state?.ltShop) return;
+    watch.disconnect(); document.getElementById("vf-shop")?.remove(); page.remove(); page = null;
+    window.VipFrames?.paintNow?.();
+  });
+
+  window.Shop = { open, close, isOpen: () => !!page };
+})();

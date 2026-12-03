@@ -81,5 +81,5 @@
     wire() { document.getElementById("nl-pick")?.addEventListener("click", (e) => { const b = e.target.closest("[data-look]"); if (b) set(b.dataset.look); }); },
     set,
   };
-  apply(get() || "0");
+  apply("0");   // 👑 one look for everyone: gold (the old look and the other gem colours are gone)
 })();

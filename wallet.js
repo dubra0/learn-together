@@ -420,21 +420,21 @@ async function openWallet() {
   const day = (s) => new Date(s).toLocaleDateString(uiLang, { day: "numeric", month: "short" });
   openSheet(`<h1>💰 ${esc(t("w_wallet"))}</h1>
     <div class="w-bal">
-      <div class="c"><span>🪙 ${esc(t("w_coins"))}</span><b>${fmtN(w.coins)}</b></div>
-      <div class="d"><span>💎 ${esc(t("w_diamonds"))}</span><b>${fmtN(w.diamonds)}</b>
+      <div class="c" data-ws="coins"><span>🪙 ${esc(t("w_coins"))}</span><b>${fmtN(w.coins)}</b></div>
+      <div class="d" data-ws="cash"><span>💎 ${esc(t("w_diamonds"))}</span><b>${fmtN(w.diamonds)}</b>
         <div class="w-sub">${esc(t("w_available"))}: ${fmtN(w.withdrawable)} · ${esc(t("w_onHold"))}: ${fmtN(w.held)}</div></div>
     </div>
-    ${window.AppleIAP?.available() ? `<div id="iap-box"></div>` : ""}
-    <div class="w-id"><span>🪪</span><code id="w-pid">…</code><button type="button" class="btn sm" id="w-copy">📋 ${esc(t("w_copyId"))}</button></div>
+    ${window.AppleIAP?.available() ? `<div id="iap-box" data-ws="coins"></div>` : ""}
+    <div class="w-id" data-ws="coins"><span>🪪</span><code id="w-pid">…</code><button type="button" class="btn sm" id="w-copy">📋 ${esc(t("w_copyId"))}</button></div>
     ${window.PeopleSearch ? `<button type="button" class="btn ghost block" id="w-nice" style="margin:-4px 0 12px">💎 ${esc(t("ps_niceTitle"))}</button>` : ""}
 
-    <div class="card">
+    <div class="card" data-ws="cash">
       <div class="group-title" style="margin:0 0 8px">🔄 ${esc(t("w_convert"))}</div>
       <div class="w-row"><input id="w-conv" type="number" min="1" max="${Number(w.diamonds)}" inputmode="numeric" placeholder="💎 ${fmtN(w.diamonds)}">
         <button type="button" class="btn sm" id="w-conv-go">${esc(t("w_convertBtn"))}</button></div>
     </div>
 
-    <div class="card">
+    <div class="card" data-ws="cash">
       <div class="group-title" style="margin:0 0 8px">💵 ${esc(t("w_withdraw"))}</div>
       <label class="lbl" for="w-amt">${esc(t("w_amount"))} · ${esc(t("w_min", { n: fmtN(w.min_withdraw) }))}</label>
       <input id="w-amt" type="number" min="${Number(w.min_withdraw)}" max="${Number(w.withdrawable)}" inputmode="numeric" placeholder="💎 ${fmtN(w.withdrawable)}">
@@ -447,12 +447,12 @@ async function openWallet() {
       <div class="muted small" style="margin-top:8px">⏳ ${esc(t("w_holdNote", { n: w.hold_days }))}</div>
     </div>
 
-    <div class="group-title">🧾 ${esc(t("w_myRequests"))}</div>
-    <div class="w-list">${(wd.data || []).map((r) => `<div class="w-item"><span>${day(r.created_at)} · ${esc(t("w_m_" + r.method))}${r.note ? " · " + esc(r.note) : ""}</span>
+    <div class="group-title" data-ws="cash">🧾 ${esc(t("w_myRequests"))}</div>
+    <div class="w-list" data-ws="cash">${(wd.data || []).map((r) => `<div class="w-item"><span>${day(r.created_at)} · ${esc(t("w_m_" + r.method))}${r.note ? " · " + esc(r.note) : ""}</span>
       <span class="amt">$${Number(r.usd_net).toFixed(2)} <span class="w-st ${esc(r.status)}">${esc(t("w_" + r.status))}</span></span></div>`).join("") || `<div class="muted small">${esc(t("w_empty"))}</div>`}</div>
 
-    <div class="group-title">📜 ${esc(t("w_history"))}</div>
-    <div class="w-list">${(tx.data || []).map((r) => {
+    <div class="group-title" data-ws="coins">📜 ${esc(t("w_history"))}</div>
+    <div class="w-list" data-ws="coins">${(tx.data || []).map((r) => {
       const parts = [];
       if (Number(r.coins)) parts.push(`<span class="${r.coins > 0 ? "plus" : "minus"}">${r.coins > 0 ? "+" : ""}${fmtN(r.coins)} 🪙</span>`);
       if (Number(r.diamonds)) parts.push(`<span class="${r.diamonds > 0 ? "plus" : "minus"}">${r.diamonds > 0 ? "+" : ""}${fmtN(r.diamonds)} 💎</span>`);

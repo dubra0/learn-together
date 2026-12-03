@@ -5,13 +5,16 @@
   const W = {
     en: { sp_row: "Support", sp_title: "💬 Support", sp_sub: "Write to the Learn Together team. We usually answer within a few hours.", sp_team: "Learn Together Support",
       sp_ph: "Write your message…", sp_send: "Send", sp_hello: "👋 Hi! How can we help you? Tell us about any problem, question or idea.", sp_tooMany: "Too many messages. Please wait a few minutes.",
-      sp_fail: "Couldn't send: ", sp_new: "💬 Support answered you", sp_open: "Open" },
+      sp_fail: "Couldn't send: ", sp_new: "💬 Support answered you", sp_open: "Open",
+      sp_onl: "We're here for you", sp_hi: "Hi, how can we help?", sp_q1: "My coins didn't arrive", sp_q2: "Withdrawing money", sp_q3: "A problem in a live", sp_q4: "Report someone", sp_q5: "I have an idea" },
     ckb: { sp_row: "پشتگیری", sp_title: "💬 پشتگیری", sp_sub: "نامە بۆ تیمی Learn Together بنووسە. زۆربەی جار لە ماوەی چەند کاتژمێرێکدا وەڵام دەدەینەوە.", sp_team: "پشتگیری Learn Together",
       sp_ph: "نامەکەت بنووسە…", sp_send: "ناردن", sp_hello: "👋 سڵاو! چۆن یارمەتیت بدەین؟ هەر کێشە، پرسیار یان بیرۆکەیەکت هەیە پێمان بڵێ.", sp_tooMany: "نامەی زۆرت نارد. تکایە چەند خولەکێک چاوەڕێ بکە.",
-      sp_fail: "نەنێردرا: ", sp_new: "💬 پشتگیری وەڵامی دایتەوە", sp_open: "کردنەوە" },
+      sp_fail: "نەنێردرا: ", sp_new: "💬 پشتگیری وەڵامی دایتەوە", sp_open: "کردنەوە",
+      sp_onl: "ئامادەین بۆ یارمەتیدانت", sp_hi: "سڵاو، چۆن یارمەتیت بدەین؟", sp_q1: "کۆینەکانم نەگەیشت", sp_q2: "ڕاکێشانی پارە", sp_q3: "کێشەیەک لە لایڤ", sp_q4: "ڕاپۆرتی کەسێک", sp_q5: "بیرۆکەیەکم هەیە" },
     ar: { sp_row: "الدعم", sp_title: "💬 الدعم", sp_sub: "اكتب لفريق Learn Together. نرد عادة خلال ساعات قليلة.", sp_team: "دعم Learn Together",
       sp_ph: "اكتب رسالتك…", sp_send: "إرسال", sp_hello: "👋 مرحباً! كيف نساعدك؟ أخبرنا بأي مشكلة أو سؤال أو فكرة.", sp_tooMany: "رسائل كثيرة. انتظر بضع دقائق.",
-      sp_fail: "تعذّر الإرسال: ", sp_new: "💬 ردّ عليك الدعم", sp_open: "فتح" },
+      sp_fail: "تعذّر الإرسال: ", sp_new: "💬 ردّ عليك الدعم", sp_open: "فتح",
+      sp_onl: "نحن هنا لمساعدتك", sp_hi: "مرحباً، كيف نساعدك؟", sp_q1: "لم تصل عملاتي", sp_q2: "سحب الأموال", sp_q3: "مشكلة في البث", sp_q4: "الإبلاغ عن شخص", sp_q5: "لدي فكرة" },
   };
   try { for (const [l, o] of Object.entries(W)) if (I18N[l]) Object.assign(I18N[l], o); for (const l of Object.keys(I18N)) for (const [k, v] of Object.entries(W.en)) if (!(k in I18N[l])) I18N[l][k] = v; } catch {}
 
@@ -27,6 +30,32 @@
   .sp-form{display:flex;gap:8px;align-items:flex-end;padding-top:8px;border-top:1px solid rgba(127,127,127,.2)}
   .sp-form textarea{flex:1;min-height:44px;max-height:120px;resize:none;border-radius:14px;padding:10px 12px;font:inherit;color:inherit;background:rgba(127,127,127,.1);border:1px solid rgba(127,127,127,.25)}
   .sp-form button{height:44px;padding:0 16px;border:0;border-radius:14px;font-weight:800;cursor:pointer;background:linear-gradient(180deg,#f7d98b,#e2b65a);color:#2a1a00}
+  /* 🎧 the support page */
+  #lt-sup{position:fixed;inset:0;z-index:58;display:flex;flex-direction:column;color:#f6efe0;
+    background:radial-gradient(80% 45% at 85% 0%,rgba(245,201,90,.16),transparent 70%),radial-gradient(70% 45% at 0% 100%,rgba(245,201,90,.09),transparent 70%),#0b0814;animation:supIn .28s cubic-bezier(.2,.8,.2,1)}
+  @keyframes supIn{from{opacity:0;transform:translateY(24px)}}
+  .sup-top{display:flex;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;border-bottom:1px solid rgba(245,201,90,.2);background:rgba(11,8,20,.75);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+  .sup-back{width:44px;height:44px;flex:none;border-radius:50%;border:1px solid rgba(245,201,90,.3);background:rgba(255,255,255,.06);color:#f5c95a;display:grid;place-items:center;cursor:pointer}
+  .sup-back svg{width:22px;height:22px}html[dir="rtl"] .sup-back svg{transform:scaleX(-1)}
+  .sup-team{position:relative;flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#2a1a00;background:radial-gradient(circle at 35% 30%,#ffe9b0,#f5c95a 55%,#8a5b12);box-shadow:0 0 0 3px rgba(245,201,90,.22)}
+  .sup-team svg{width:25px;height:25px}
+  .sup-top .sup-team::after{content:"";position:absolute;bottom:1px;inset-inline-end:1px;width:12px;height:12px;border-radius:50%;background:#14c47a;border:2px solid #0b0814}
+  .sup-team.big{width:64px;height:64px;margin:0 auto}.sup-team.big svg{width:32px;height:32px}
+  .sup-who{flex:1;min-width:0;display:flex;flex-direction:column}.sup-who b{font-weight:900}.sup-who small{color:#5ee6a8;font-weight:700;font-size:.78rem}
+  #lt-sup .sp-list{flex:1;padding:14px}
+  .sup-hello{text-align:center;padding:18px 14px;margin-bottom:6px;border-radius:22px;background:rgba(255,255,255,.055);border:1px solid rgba(245,201,90,.2)}
+  .sup-hello h2{margin:10px 0 4px;font-size:1.15rem;font-weight:900}
+  .sup-hello p{margin:0;color:#b9ad98;font-size:.85rem}
+  .sup-quick{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
+  .sup-quick button{padding:8px 13px;border-radius:999px;border:1px solid rgba(245,201,90,.3);background:rgba(0,0,0,.3);color:#f6efe0;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer}
+  #lt-sup .sp-me{background:linear-gradient(135deg,#fff7d1 0%,#f5c95a 40%,#b47a1e 100%)}
+  #lt-sup .sp-team{background:rgba(255,255,255,.06);border:1px solid rgba(245,201,90,.2);color:#f6efe0}
+  #lt-sup .sp-team b{color:#f5c95a}
+  #lt-sup .sp-form{padding:10px 12px calc(12px + env(safe-area-inset-bottom));border-top:1px solid rgba(245,201,90,.2);background:rgba(11,8,20,.85)}
+  #lt-sup .sp-form textarea{border-radius:22px;background:rgba(0,0,0,.35);border-color:rgba(245,201,90,.25);color:#f6efe0;font-size:16px}
+  #lt-sup .sp-form button{width:46px;height:46px;padding:0;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#fff7d1 0%,#f5c95a 40%,#b47a1e 100%)}
+  #lt-sup .sp-form button svg{width:21px;height:21px}
+  @media (prefers-reduced-motion:reduce){#lt-sup{animation:none}}
   .sp-dot{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#e11d48;color:#fff;font-size:.72rem;font-weight:800;margin-inline-start:6px}`;
   document.head.appendChild(css);
 
@@ -40,7 +69,7 @@
   // the red number in settings
   async function refreshDot() {
     try { const { data } = await sb.rpc("support_unread"); unread = Number(data || 0); } catch { unread = 0; }
-    const d = document.getElementById("me-support-dot"); if (d) { d.textContent = unread || ""; d.hidden = !unread; }
+    document.querySelectorAll("#me-support-dot, .pf-sup-dot").forEach((d) => { d.textContent = unread || ""; d.hidden = !unread; });
   }
 
   // always listening (while signed in) so an answer pops up even when the chat is closed
@@ -56,10 +85,29 @@
       .subscribe();
   }
 
+  // 🎧 the support page: its own full screen (not in Settings any more), opened from the 🎧 button on my profile
+  const HEAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="2"/><rect x="17" y="14" width="4" height="6" rx="2"/><path d="M19 20a4 4 0 0 1-4 2h-2"/></svg>';
+  let pageEl = null;
+  function closePage() {
+    if (!pageEl) return;
+    pageEl.remove(); pageEl = null;
+    if (history.state?.ltSup) { try { history.back(); } catch {} }
+  }
+  addEventListener("popstate", () => { if (pageEl && !history.state?.ltSup) { pageEl.remove(); pageEl = null; } });
   async function open() {
-    openSheet(`<h1>${esc(t("sp_title"))}</h1><div class="muted small">${esc(t("sp_sub"))}</div>
-      <div class="sp-wrap"><div class="sp-list" id="sp-list"><div class="sp-msg sp-team"><b>🛡️ ${esc(t("sp_team"))}</b>${esc(t("sp_hello"))}</div></div>
-      <form class="sp-form" id="sp-form"><textarea id="sp-in" rows="1" maxlength="2000" placeholder="${esc(t("sp_ph"))}" aria-label="${esc(t("sp_ph"))}"></textarea><button type="submit">${esc(t("sp_send"))}</button></form></div>`);
+    closeSheet();
+    pageEl?.remove();
+    pageEl = document.createElement("div"); pageEl.id = "lt-sup"; pageEl.setAttribute("role", "dialog");
+    pageEl.innerHTML = `<div class="sup-top"><button type="button" class="sup-back" aria-label="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <span class="sup-team">${HEAD}</span><div class="sup-who"><b>${esc(t("sp_team"))}</b><small>${esc(t("sp_onl"))}</small></div></div>
+      <div class="sp-list" id="sp-list"><div class="sup-hello"><span class="sup-team big">${HEAD}</span><h2>${esc(t("sp_hi"))}</h2><p>${esc(t("sp_sub"))}</p>
+        <div class="sup-quick">${["sp_q1", "sp_q2", "sp_q3", "sp_q4", "sp_q5"].map((k) => `<button type="button" data-q="${esc(t(k))}">${esc(t(k))}</button>`).join("")}</div></div></div>
+      <form class="sp-form" id="sp-form"><textarea id="sp-in" rows="1" maxlength="2000" placeholder="${esc(t("sp_ph"))}" aria-label="${esc(t("sp_ph"))}"></textarea>
+        <button type="submit" aria-label="${esc(t("sp_send"))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 20 4l-6 16-3-7z"/></svg></button></form>`;
+    document.body.appendChild(pageEl);
+    try { history.pushState({ ltSup: 1, pv: 1 }, ""); } catch {}
+    pageEl.querySelector(".sup-back").addEventListener("click", closePage);
+    pageEl.querySelector(".sup-quick").addEventListener("click", (e) => { const b = e.target.closest("[data-q]"); if (!b) return; const i = document.getElementById("sp-in"); i.value = b.dataset.q + ": "; i.focus(); });
     listen();
     const list = document.getElementById("sp-list");
     const { data } = await sb.from("support_messages").select("id,from_admin,body,created_at").eq("user_id", me.id).order("created_at", { ascending: true }).limit(300);
@@ -83,14 +131,10 @@
     setTimeout(() => inp.focus(), 100);
   }
 
-  // the row in settings (after "Messages")
-  function settings() {
-    const anchor = document.getElementById("me-inbox") || document.getElementById("me-id"); if (!anchor) return;
-    document.getElementById("me-support")?.remove();
-    anchor.insertAdjacentHTML("afterend", `<button type="button" id="me-support">💬 ${esc(t("sp_row"))}<span class="sp-dot" id="me-support-dot" hidden></span><span class="chev">›</span></button>`);
-    document.getElementById("me-support").addEventListener("click", open);
-    listen(); refreshDot();
-  }
+  // (no row in Settings any more: the 🎧 button on my profile opens it; this only keeps the red number fresh)
+  function settings() { listen(); refreshDot(); }
 
-  window.Support = { settings, open, listen };
+  window.Support = { settings, open, listen, refreshDot };
+  // start listening once signed in (the red number on the 🎧 button works without opening Settings)
+  (function wait(n) { if (typeof me !== "undefined" && me?.id && typeof sb !== "undefined" && sb) { listen(); refreshDot(); } else if (n < 120) setTimeout(() => wait(n + 1), 1000); })(0);
 })();

@@ -952,7 +952,9 @@ function profileCardHtml(p, o) {
   const top = isMe
     ? `<span class="pf2-tl"><button class="glass" type="button" data-act="settings" aria-label="settings">⚙️</button>
        ${window.Visitors ? `<button class="glass pf2-eye" type="button" data-act="visitors" aria-label="visitors">👁️<span class="n" hidden></span></button>` : ""}</span>
-       ${typeof openWallet === "function" ? `<button class="glass" type="button" data-act="wallet" aria-label="wallet">💰 <span class="c pf2-coins">…</span></button>` : "<span></span>"}`
+       <span class="pf2-tl">${window.Support ? `<button class="glass pf2-eye" type="button" data-act="support" aria-label="support">🎧<span class="n pf-sup-dot" hidden></span></button>` : ""}
+       ${window.Shop ? `<button class="glass pf2-eye" type="button" data-act="shop" aria-label="shop">🛒</button>` : ""}
+       ${typeof openWallet === "function" ? `<button class="glass" type="button" data-act="wallet" aria-label="wallet">💰 <span class="c pf2-coins">…</span></button>` : ""}</span>`
     : `<button class="glass" type="button" data-act="back" aria-label="back">${document.documentElement.dir === "rtl" ? "→" : "←"}</button>
        <button class="glass" type="button" data-act="more" aria-label="more">⋯</button>`;
   let acts;
@@ -1105,7 +1107,11 @@ function wireProfileCard(root, p, isMe, rerender) {
   if (isMe) root.querySelector(".pf2-cover")?.addEventListener("click", (e) => { if (!e.target.closest("button")) pickPhoto("cover"); });
   root.querySelector('[data-act="back"]')?.addEventListener("click", () => $("#pf-back").click());
   root.querySelector('[data-act="more"]')?.addEventListener("click", () => $("#pf-more").click());
-  root.querySelector('[data-act="wallet"]')?.addEventListener("click", () => openWallet());
+  // 💰 / 🛒 → the shop (coins tab) · 🎧 → the support page
+  root.querySelector('[data-act="wallet"]')?.addEventListener("click", () => window.Shop ? Shop.open("coins") : openWallet());
+  root.querySelector('[data-act="shop"]')?.addEventListener("click", () => Shop.open("coins"));
+  root.querySelector('[data-act="support"]')?.addEventListener("click", () => Support.open());
+  if (isMe) try { window.Support?.refreshDot?.(); } catch {}
   root.querySelectorAll('[data-act="level"]').forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); openLevelSheet(p, isMe); }));
   root.querySelectorAll(".pf2-stats [data-fl]").forEach((b) => b.addEventListener("click", () => {
     if (b.dataset.fl !== "likes") openFollowsPage(p.id, b.dataset.fl);
@@ -1212,14 +1218,14 @@ function openSettings() {
   $("#settings-body").innerHTML =
     sec(`👤 ${esc(t("st_account"))}`, `
       <button type="button" id="me-edit">✏️ ${esc(t("editProfile"))}<span class="chev">›</span></button>
-      ${typeof openWallet === "function" ? `<button type="button" id="me-wallet">💰 ${esc(t("w_wallet"))}<span class="chev">›</span></button>` : ""}
+      ${typeof openWallet === "function" && !window.Shop ? `<button type="button" id="me-wallet">💰 ${esc(t("w_wallet"))}<span class="chev">›</span></button>` : ""}
       <button type="button" id="me-photos">📷 ${esc(t("photos"))}<span class="end">${(p.photos || []).length}/6</span></button>
       <button type="button" id="me-id">🪪 ${esc(t("yourId"))}<span class="end" id="me-id-v">…</span></button>
-      ${window.PeopleSearch ? `<button type="button" id="me-nice">💎 ${esc(t("ps_niceTitle"))}<span class="chev">›</span></button>` : ""}
+      ${window.PeopleSearch && !window.Shop ? `<button type="button" id="me-nice">💎 ${esc(t("ps_niceTitle"))}<span class="chev">›</span></button>` : ""}
       ${window.MePlus ? `<button type="button" id="me-bday">${esc(t("mp_bday"))}<span class="end" id="me-bday-st">…</span></button>` : ""}`) +
     sec(`⚙️ ${esc(t("st_prefs"))}`, `
       ${window.Push ? tgl("me-push", esc(t("pn_menu")), "me-push-st") : ""}
-      ${SP ? SP.themeHtml() : ""}
+      ${SP && !window.NewLook ? SP.themeHtml() : ""}
       ${window.ChatPlus ? tgl("me-hide", esc(t("cp_hide")), "me-hide-st") : ""}`) +
     sec(`🔒 ${esc(t("st_privacy"))}`, `
       ${window.Visitors ? tgl("me-dm", esc(t("dm_menu")), "me-dm-st") : ""}
