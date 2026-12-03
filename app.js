@@ -442,6 +442,14 @@ let prewarmed = false;
 function prewarmTabs() {
   if (prewarmed || !sb || !me) return;
   prewarmed = true;
+  // 🧹 my own live that stayed "on" after the app was closed (phone killed it, battery…): close it now,
+  // so it no longer shows "Live now" on my profile or in the list (only when I'm not in a live, and not a planned one)
+  setTimeout(() => {
+    if (currentRoom || !me) return;
+    const old = new Date(Date.now() - 240e3).toISOString(), nowIso = new Date().toISOString();
+    sb.from("rooms").update({ is_live: false }).eq("host_id", me.id).eq("is_live", true).lt("last_seen", old)
+      .or(`starts_at.is.null,starts_at.lt."${nowIso}"`).then(() => {}, () => {});
+  }, 4000);
   setTimeout(() => {
     try {
       if (!tabShownAt.rooms && !roomFilter && !roomLevel) fetchRoomRows().catch(() => {});
@@ -533,6 +541,8 @@ async function renderRoomsTab() {
   await loadRooms();
 }
 const ROOMS_CACHE = "rooms_cache_v1";
+// 💓 a live is really on only if the host's app was heard from in the last 4 minutes (rows without last_seen: old rooms)
+const liveAlive = (r) => !r || !r.last_seen || Date.now() - new Date(r.last_seen).getTime() < 240e3;
 function roomsCacheGet() {
   try { const o = JSON.parse(localStorage.getItem(ROOMS_CACHE) || "null"); return o && Date.now() - o.at < 10 * 60e3 && Array.isArray(o.rows) ? o.rows : null; } catch { return null; }
 }
@@ -733,6 +743,8 @@ async function openRoomLink(id, code) {
     if (lr?.locked && lr.is_live) { const c = await RoomsPlus.askCode(lr); if (c) return openRoomLink(id, c); return; }
   }
   if (error || !row || !row.is_live) return toast(t("e_room_closed"));
+  // a live whose host is gone (closed the app without ending it): don't open an empty live
+  if (row.host_id !== me.id && (!row.starts_at || new Date(row.starts_at).getTime() <= Date.now()) && !liveAlive(row)) return toast(t("e_room_closed"));
   if (row.starts_at && new Date(row.starts_at).getTime() > Date.now() && row.host_id !== me.id) {
     return toast(`${t("e_not_started")} ${t("startsAt", { time: fmtTime(row.starts_at) })}`);
   }
@@ -1048,7 +1060,7 @@ async function loadPfExtras(root) {
     followCounts(p.id),
     sb.from("posts").select("*").eq("user_id", p.id).order("created_at", { ascending: false }).limit(60),
     root._isMe ? Promise.resolve({ data: [] })
-      : sb.from("rooms").select("id,title,language,starts_at").eq("host_id", p.id).eq("is_live", true).order("created_at", { ascending: false }).limit(3),
+      : sb.from("rooms").select("id,title,language,starts_at,last_seen").eq("host_id", p.id).eq("is_live", true).order("created_at", { ascending: false }).limit(3),
   ]);
   if (root._p !== p) return;
   const fresh = posts.data || [];
@@ -1074,7 +1086,8 @@ function paintPfExtras(root, p, c, postsData, liveData, onlyLive) {
 function paintPfLive(root, liveData) {
   if (!liveData) return;   // (from memory: the live box waits for the fresh answer)
   // 🔴 hosting a live right now? (scheduled rooms that haven't started don't count)
-  const room = liveData.find((r) => !r.starts_at || new Date(r.starts_at).getTime() <= Date.now());
+  // (and only if the host's app was heard from lately: a live whose host closed the app is not "live now")
+  const room = liveData.find((r) => (!r.starts_at || new Date(r.starts_at).getTime() <= Date.now()) && liveAlive(r));
   const lb = root.querySelector(".pf2-livebox");
   if (lb) {
     lb.innerHTML = room ? `<button type="button" class="pf2-live"><span class="eq"><i></i><i></i><i></i></span>
