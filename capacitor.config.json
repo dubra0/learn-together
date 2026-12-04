@@ -1,0 +1,15 @@
+{
+  "appId": "com.learntogether.live",
+  "appName": "Learn Together",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#0a0f2c",
+    "adjustMarginsForEdgeToEdge": "force",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#0a0f2c", "showSpinner": false },
+    "StatusBar": { "style": "DARK", "backgroundColor": "#0a0f2c", "overlaysWebView": false },
+    "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] }
+  }
+}

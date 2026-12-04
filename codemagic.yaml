@@ -171,6 +171,12 @@ workflows:
             grep -q "android.permission.$P\"" "$M" || perl -0pi -e "s|(<uses-permission android:name=\"android.permission.INTERNET\" />)|\$1\n    <uses-permission android:name=\"android.permission.$P\" />|" "$M"
           done
           grep -n "uses-permission" "$M"
+      - name: Notification logo (Learn Together, gold)
+        script: |
+          cp -R native-android/res/. native-android/android/app/src/main/res/
+          M=native-android/android/app/src/main/AndroidManifest.xml
+          grep -q "default_notification_icon" "$M" || perl -0pi -e 's|(\s*)</application>|$1    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="\@drawable/ic_stat_lt" />$1    <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="\@color/lt_gold" />$1    <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="lt_default" />$1</application>|' "$M"
+          grep -n "default_notification" "$M"
       - name: Google Play rules (target Android 16) + version + signing
         script: |
           V=native-android/android/variables.gradle
