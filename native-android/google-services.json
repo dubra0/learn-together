@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "542738387183",
+    "project_id": "learn-together-f36c5",
+    "storage_bucket": "learn-together-f36c5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:542738387183:android:9d77f6240535d8ad408b1a",
+        "android_client_info": {
+          "package_name": "com.learntogether.live"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD9ml4uN15cZufMXPRVuwKd7tdENbTwbQY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
