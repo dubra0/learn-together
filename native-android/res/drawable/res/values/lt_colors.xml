@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- gold circle behind the notification logo -->
+  <color name="lt_gold">#E2B65A</color>
+</resources>
