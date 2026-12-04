@@ -44,7 +44,8 @@
 
   const isIOSApp = (() => { try { return !!window.Capacitor?.isNativePlatform?.() && window.Capacitor.getPlatform() === "ios"; } catch { return false; } })();
   const showApple = () => !!window.AppleLogin?.available;
-  const showGoogle = () => GOOGLE_ON && !isIOSApp;   // Google can't open inside the iPhone app yet
+  const isNativeApp = (() => { try { return !!window.Capacitor?.isNativePlatform?.(); } catch { return false; } })();
+  const showGoogle = () => GOOGLE_ON && !isIOSApp && !isNativeApp;   // Google sign-in would leave the app for a browser page (iPhone + Android apps: email / Apple instead)
 
   const css = document.createElement("style");
   css.textContent = `

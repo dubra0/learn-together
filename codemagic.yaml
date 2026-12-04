@@ -33,7 +33,7 @@ workflows:
         script: |
           mkdir -p native/www
           rsync -a --delete \
-            --exclude native --exclude codemagic.yaml --exclude '.git*' --exclude '*.md' \
+            --exclude native --exclude native-android --exclude codemagic.yaml --exclude '.git*' --exclude '*.md' \
             --exclude admin.html --exclude admin-wallet.html --exclude demo.html \
             ./ native/www/
           # the public RevenueCat key the app uses for Apple purchases (not a secret)
@@ -97,3 +97,93 @@ workflows:
       app_store_connect:
         auth: integration
         submit_to_testflight: false      # upload only; testers in "Internal Testing" get it at once (external testers need Apple review)
+
+  # 🔑 Android, run ONCE: makes the app's upload key (upload-key.jks) as a download.
+  # Needs environment group "android_key" with KEY_PASSWORD (a long password you choose and keep safe).
+  # Then: download upload-key.jks from the build's Artifacts → Codemagic Team settings → Code signing identities
+  #       → Android keystores → upload it with reference name "lt_upload_key", alias "upload" and the same password.
+  android-key:
+    name: Android → make upload key (run once)
+    max_build_duration: 10
+    instance_type: mac_mini_m2
+    environment:
+      groups:
+        - android_key
+      java: 21
+    triggering:
+      events: []
+    scripts:
+      - name: Make the upload key
+        script: |
+          [ -n "$KEY_PASSWORD" ] || { echo "❌ add KEY_PASSWORD in the environment group android_key"; exit 1; }
+          keytool -genkeypair -v -keystore upload-key.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$KEY_PASSWORD" -keypass "$KEY_PASSWORD" -dname "CN=Learn Together, O=Learn Together, C=IQ"
+    artifacts:
+      - upload-key.jks
+
+  # 🤖 Android app → a signed .aab file for Google Play (no address bar, no website link: the files are inside the app)
+  # Needs: native-android/google-services.json in the repo (from Firebase) and the keystore "lt_upload_key" (see above).
+  android-release:
+    name: Android app → Google Play file (.aab)
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    environment:
+      android_signing:
+        - lt_upload_key
+      node: 20
+      java: 21
+    triggering:
+      events: []
+    scripts:
+      - name: Copy the web app into the Android project
+        script: |
+          mkdir -p native-android/www
+          rsync -a --delete \
+            --exclude native --exclude native-android --exclude codemagic.yaml --exclude '.git*' --exclude '*.md' \
+            --exclude admin.html --exclude admin-wallet.html --exclude demo.html --exclude admin-support.html \
+            ./ native-android/www/
+          # no Apple purchases on Android: coins can't be bought here (Google's rule: only Google Play Billing)
+          echo "window.LT_NATIVE = {};" > native-android/www/native-config.js
+      - name: Install Capacitor (Android)
+        script: |
+          cd native-android
+          npm install
+          npx cap add android || true
+          npx cap sync android
+      - name: Firebase (notifications)
+        script: |
+          [ -f native-android/google-services.json ] || { echo "❌ native-android/google-services.json is missing (download it from Firebase)"; exit 1; }
+          cp native-android/google-services.json native-android/android/app/google-services.json
+      - name: App icon and splash
+        script: |
+          cd native-android
+          mkdir -p assets
+          SRC=www/icons/icon-1024.png; [ -f "$SRC" ] || SRC=www/icons/icon-512.png
+          sips -z 1024 1024 "$SRC" --out assets/icon-only.png
+          cp assets/icon-only.png assets/icon-foreground.png
+          cp assets/icon-only.png assets/splash.png
+          cp assets/icon-only.png assets/splash-dark.png
+          npx @capacitor/assets generate --android --iconBackgroundColor '#0a0f2c' --splashBackgroundColor '#0a0f2c' || true
+      - name: Permissions (microphone, camera, notifications)
+        script: |
+          M=native-android/android/app/src/main/AndroidManifest.xml
+          for P in RECORD_AUDIO MODIFY_AUDIO_SETTINGS CAMERA POST_NOTIFICATIONS WAKE_LOCK; do
+            grep -q "android.permission.$P\"" "$M" || perl -0pi -e "s|(<uses-permission android:name=\"android.permission.INTERNET\" />)|\$1\n    <uses-permission android:name=\"android.permission.$P\" />|" "$M"
+          done
+          grep -n "uses-permission" "$M"
+      - name: Google Play rules (target Android 16) + version + signing
+        script: |
+          V=native-android/android/variables.gradle
+          perl -pi -e 's/compileSdkVersion = \d+/compileSdkVersion = 36/; s/targetSdkVersion = \d+/targetSdkVersion = 36/' "$V"
+          G=native-android/android/app/build.gradle
+          perl -pi -e "s/versionCode \d+/versionCode $BUILD_NUMBER/; s/versionName \"[^\"]*\"/versionName \"1.0\"/" "$G"
+          grep -q "signingConfigs" "$G" || perl -0pi -e 's|(\n[ \t]*)buildTypes \{(\s*)release \{|${1}signingConfigs {${1}    release {${1}        storeFile file(System.getenv("CM_KEYSTORE_PATH"))${1}        storePassword System.getenv("CM_KEYSTORE_PASSWORD")${1}        keyAlias System.getenv("CM_KEY_ALIAS")${1}        keyPassword System.getenv("CM_KEY_PASSWORD")${1}    }${1}}${1}buildTypes {${2}release {${2}    signingConfig signingConfigs.release|' "$G"
+          grep -n -A12 "signingConfigs" "$G"
+          cat "$V"
+      - name: Build the .aab
+        script: |
+          cd native-android/android
+          chmod +x gradlew
+          ./gradlew bundleRelease
+    artifacts:
+      - native-android/android/app/build/outputs/bundle/release/*.aab
