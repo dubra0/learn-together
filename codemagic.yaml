@@ -195,7 +195,9 @@ workflows:
       - name: Google Play rules (target Android 16) + version + signing
         script: |
           V=native-android/android/variables.gradle
-          perl -pi -e 's/compileSdkVersion = \d+/compileSdkVersion = 36/; s/targetSdkVersion = \d+/targetSdkVersion = 36/' "$V"
+          # minSdk 24 (Android 7+): Google Play's automatic protection refuses anything lower
+          perl -pi -e 's/minSdkVersion = \d+/minSdkVersion = 24/; s/compileSdkVersion = \d+/compileSdkVersion = 36/; s/targetSdkVersion = \d+/targetSdkVersion = 36/' "$V"
+          grep -n "SdkVersion" "$V"
           G=native-android/android/app/build.gradle
           perl -pi -e "s/versionCode \d+/versionCode $BUILD_NUMBER/; s/versionName \"[^\"]*\"/versionName \"1.0\"/" "$G"
           grep -q "signingConfigs" "$G" || perl -0pi -e 's|(\n[ \t]*)buildTypes \{(\s*)release \{|${1}signingConfigs {${1}    release {${1}        storeFile file(System.getenv("CM_KEYSTORE_PATH"))${1}        storePassword System.getenv("CM_KEYSTORE_PASSWORD")${1}        keyAlias System.getenv("CM_KEY_ALIAS")${1}        keyPassword System.getenv("CM_KEY_PASSWORD")${1}    }${1}}${1}buildTypes {${2}release {${2}    signingConfig signingConfigs.release|' "$G"
