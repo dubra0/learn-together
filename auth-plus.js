@@ -167,6 +167,10 @@
         <div class="ap-row"><span class="ap-pre">@</span><input id="ap-em" type="email" inputmode="email" autocomplete="email" placeholder="you@gmail.com"></div>
         <div class="ap-chips" id="ap-doms"><button type="button">@gmail.com</button><button type="button">@icloud.com</button><button type="button">@yahoo.com</button><button type="button">@hotmail.com</button></div>
       </div>
+      <div class="ap-glass" id="ap-pw-box" hidden>
+        <label class="ap-lab" for="ap-pw">Password</label>
+        <div class="ap-row"><span class="ap-pre">🔑</span><input id="ap-pw" type="password" autocomplete="current-password"></div>
+      </div>
       <p class="ap-err" id="ap-em-err"></p>
       <button type="button" class="ap-btn ap-gold" id="ap-send">${esc(t("ap_send"))} ←</button>
       <div class="ap-trust"><span>${esc(t("ap_noPass"))}</span><span>${esc(t("ap_private"))}</span></div>
@@ -281,8 +285,25 @@
     let n = 60; const r = $("ap-resend"); r.disabled = true; r.textContent = t("ap_resendIn", { n });
     clearInterval(timer); timer = setInterval(() => { n--; if (n <= 0) { clearInterval(timer); r.disabled = false; r.textContent = "↻ " + t("ap_resend"); } else r.textContent = t("ap_resendIn", { n }); }, 1000);
   }
+  // 🧪 store review account only (Google Play / App Store reviewers can't receive email codes):
+  // this one email signs in with a password made by the owner in Supabase. Everyone else uses the code.
+  const REVIEW_EMAILS = ["review@learntogether.live"];
+  $("ap-pw").addEventListener("keydown", (e) => { if (e.key === "Enter") $("ap-send").click(); });
+  async function reviewLogin(v) {
+    if ($("ap-pw-box").hidden) { $("ap-pw-box").hidden = false; setTimeout(() => $("ap-pw").focus(), 60); return; }
+    const pw = $("ap-pw").value;
+    if (!pw) { $("ap-pw").focus(); return; }
+    $("ap-send").disabled = true; $("ap-em-err").textContent = "";
+    const { error } = await sb.auth.signInWithPassword({ email: v, password: pw });
+    $("ap-send").disabled = false;
+    if (error) { $("ap-em-err").textContent = errMsg(error); return; }
+    await signedIn("");
+  }
   const boxes = [1, 2, 3, 4, 5, 6].map((i) => $("ap-c" + i));
   $("ap-send").addEventListener("click", async () => {
+    const v = $("ap-em").value.trim().toLowerCase();
+    if (REVIEW_EMAILS.includes(v)) return reviewLogin(v);
+    $("ap-pw-box").hidden = true;
     if (!(await sendCode())) return;
     $("ap-em-show").textContent = email; boxes.forEach((b) => (b.value = "")); $("ap-c-err").textContent = "";
     go("ap-code"); countdown(); setTimeout(() => boxes[0].focus(), 60);
