@@ -24,7 +24,7 @@ workflows:
         BUNDLE_ID: com.learntogether.live
         APP_STORE_APPLE_ID: 0            # put the app's Apple ID number here after making the app in App Store Connect
       node: 20
-      xcode: latest
+      xcode: 26.6                        # fixed version: "latest" jumped to Xcode 27.2 and the old Capacitor 6 project no longer archives there
       cocoapods: default
     triggering:
       events: []                         # build only when started by hand (Start new build)
