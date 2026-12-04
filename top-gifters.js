@@ -53,7 +53,7 @@ function rowsHtml(rows, off = 0) {
   if (!rows?.length) return `<div class="empty">${esc(t("tg_none"))}</div>`;
   return rows.map((r, i) => `<div class="tg-row ${r.user_id === me?.id ? "me" : ""}" data-tgp="${esc(r.user_id)}">
       <span class="n">${medal(i + off)}</span>${avHtml(r.name, r.avatar_url, "sm")}
-      <span class="nm" dir="auto">${esc(r.name || t("guest"))}</span><span class="c">🪙 ${fmt(Number(r.coins))}</span></div>`).join("");
+      <span class="nm" dir="auto">${esc(r.name || t("guest"))}${typeof vfId === "function" ? vfId(r.user_id) : ""}</span><span class="c">🪙 ${fmt(Number(r.coins))}</span></div>`).join("");
 }
 function wireRows(root) {
   root.querySelectorAll("[data-tgp]").forEach((el) => el.addEventListener("click", () => { closeSheet(); openProfile(el.dataset.tgp); }));
