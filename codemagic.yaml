@@ -173,7 +173,12 @@ workflows:
           grep -n "uses-permission" "$M"
       - name: Notification logo (Learn Together, gold)
         script: |
-          cp -R native-android/res/. native-android/android/app/src/main/res/
+          R=native-android/android/app/src/main/res
+          mkdir -p "$R/drawable" "$R/values"
+          # found wherever they were uploaded inside native-android/res
+          find native-android/res -name 'ic_stat_lt.xml' -exec cp {} "$R/drawable/" \;
+          find native-android/res -name 'lt_colors.xml' -exec cp {} "$R/values/" \;
+          ls "$R/drawable/ic_stat_lt.xml" "$R/values/lt_colors.xml"
           M=native-android/android/app/src/main/AndroidManifest.xml
           grep -q "default_notification_icon" "$M" || perl -0pi -e 's|(\s*)</application>|$1    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="\@drawable/ic_stat_lt" />$1    <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="\@color/lt_gold" />$1    <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="lt_default" />$1</application>|' "$M"
           grep -n "default_notification" "$M"
