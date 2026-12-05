@@ -158,22 +158,34 @@ workflows:
         script: |
           cd native-android
           mkdir -p assets
+          # The SAME picture as the iPhone app (icons/icon-512.png). Made directly with sips —
+          # @capacitor/assets failed silently before and left Capacitor's blue "X" icon and splash.
           SRC=www/icons/icon-1024.png; [ -f "$SRC" ] || SRC=www/icons/icon-512.png
-          sips -z 1024 1024 "$SRC" --out assets/icon-only.png
-          rm -f assets/icon-foreground.png assets/icon-background.png   # "icon-only" mode: one picture + a background colour
-          cp assets/icon-only.png assets/splash.png
-          cp assets/icon-only.png assets/splash-dark.png
-          npx @capacitor/assets generate --android --iconBackgroundColor '#0a0f2c' --splashBackgroundColor '#0a0f2c' || true
-          # safety: if an adaptive icon points to a background picture that wasn't made, use a plain navy colour instead
           RES=android/app/src/main/res
-          if ! ls $RES/mipmap-*/ic_launcher_background.png >/dev/null 2>&1; then
-            for F in $RES/mipmap-anydpi-v26/ic_launcher.xml $RES/mipmap-anydpi-v26/ic_launcher_round.xml; do
-              [ -f "$F" ] && perl -pi -e 's|\@mipmap/ic_launcher_background|\@color/ic_launcher_background|g' "$F"
-            done
-            mkdir -p $RES/values
-            printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0a0f2c</color>\n</resources>\n' > $RES/values/ic_launcher_background.xml
-          fi
-          cat $RES/mipmap-anydpi-v26/ic_launcher.xml || true
+          # launcher icons: legacy (square) + adaptive background (108dp; the launcher shows the middle 72dp)
+          for P in mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432; do
+            D=${P%%:*}; R=${P#*:}; L=${R%%:*}; A=${R#*:}
+            mkdir -p $RES/mipmap-$D
+            sips -z $L $L "$SRC" --out $RES/mipmap-$D/ic_launcher.png >/dev/null
+            cp $RES/mipmap-$D/ic_launcher.png $RES/mipmap-$D/ic_launcher_round.png
+            sips -z $A $A "$SRC" --out $RES/mipmap-$D/ic_launcher_background.png >/dev/null
+            rm -f $RES/mipmap-$D/ic_launcher_foreground.png
+          done
+          mkdir -p $RES/mipmap-anydpi-v26
+          for N in ic_launcher ic_launcher_round; do
+            printf '<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n    <background android:drawable="@mipmap/ic_launcher_background"/>\n    <foreground android:drawable="@android:color/transparent"/>\n</adaptive-icon>\n' > $RES/mipmap-anydpi-v26/$N.xml
+          done
+          # opening screen (older Android): the icon in the middle of navy, every splash.png size
+          for F in $(find $RES -name splash.png); do
+            W=$(sips -g pixelWidth "$F" | awk '/pixelWidth/{print $2}'); H=$(sips -g pixelHeight "$F" | awk '/pixelHeight/{print $2}')
+            S=$(( (W<H?W:H) * 40 / 100 ))
+            sips -z $S $S "$SRC" --out /tmp/lt-splash.png >/dev/null
+            sips -p $H $W --padColor 0A0F2C /tmp/lt-splash.png --out "$F" >/dev/null
+          done
+          # opening screen (Android 12+): the system shows the app icon on this colour
+          ST=$RES/values/styles.xml
+          grep -q windowSplashScreenBackground "$ST" || perl -0pi -e 's|(<style name="AppTheme.NoActionBarLaunch"[^>]*>)|$1\n        <item name="windowSplashScreenBackground">#0A0F2C</item>|' "$ST"
+          ls -la $RES/mipmap-xxxhdpi; cat $RES/mipmap-anydpi-v26/ic_launcher.xml; grep -n -A3 NoActionBarLaunch "$ST"
       - name: Permissions (microphone, camera, notifications)
         script: |
           M=native-android/android/app/src/main/AndroidManifest.xml

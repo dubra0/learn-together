@@ -1760,6 +1760,8 @@ $("#room-follow").addEventListener("click", async () => { if (!currentRoom) retu
 
 /* ---------- help when voice can't start on a phone ---------- */
 function inAppBrowser() {
+  // our own Android/iPhone app is a WebView too, but voice works there: never warn inside it
+  try { if (window.Capacitor?.isNativePlatform?.()) return false; } catch {}
   const ua = navigator.userAgent || "";
   return /FBAN|FBAV|FB_IAB|Instagram|Snapchat|musical_ly|TikTok|Line\/|; wv\)/i.test(ua);
 }
