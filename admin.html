@@ -75,6 +75,7 @@ details.tbl td,details.tbl th{border-bottom:1px solid var(--line);padding:4px 6p
     <button data-t="rooms">🎙️ ژوورە کراوەکان</button>
     <button data-t="verified">✔️ پشتڕاستکراوەکان</button>
     <button data-t="plans" id="tabPlans">💡 پلانە بەخۆڕاییەکان</button>
+    <button data-t="announce">📣 ئاگاداری بۆ هەمووان</button>
   </div>
   <div id="planAlert"></div>
   <div id="box"><div class="empty">…</div></div>
@@ -266,6 +267,7 @@ async function load() {
   box.innerHTML = `<div class="empty">…</div>`;
   if (tab === "stats") return loadStats(box);
   if (tab === "plans") return loadPlans(box);
+  if (tab === "announce") return loadAnnounce(box);
   if (tab === "open" || tab === "resolved") {
     const { data, error } = await sb.from("reports").select("*").eq("status", tab).order("created_at", { ascending: false }).limit(100);
     if (error) { box.innerHTML = `<div class="card">${esc(error.message)}</div>`; return; }
@@ -332,6 +334,37 @@ async function load() {
       <div class="row"><button class="btn" data-close="${esc(r.id)}">داخستنی ژوور</button><button class="btn danger" data-ban="${esc(r.host_id)}">⛔ بلۆکی خاوەن</button></div></div>`).join("")
       || `<div class="empty">هیچ ژوورێکی کراوە نییە</div>`;
   }
+}
+
+/* 📣 one notification to everyone who turned notifications on (website + Android app).
+   "Test to my phone" sends it only to your own phones first. Needs the new clever-task function. */
+function loadAnnounce(box) {
+  const field = "width:100%;padding:10px;border-radius:12px;border:1px solid var(--line);font:inherit;box-sizing:border-box";
+  box.innerHTML = `<div class="card"><b>📣 ناردنی ئاگاداری بۆ هەموو بەکارهێنەران</b>
+    <div class="muted" style="margin:4px 0 10px">دەچێت بۆ هەموو ئەوانەی ئاگادارییان چالاک کردووە (ئەپی Android و ماڵپەڕ). سەرەتا تاقی بکەرەوە بۆ مۆبایلی خۆت.</div>
+    <input id="an-title" maxlength="60" placeholder="ناونیشان (Learn Together)" dir="auto" style="${field};margin-bottom:8px">
+    <textarea id="an-text" maxlength="180" rows="3" placeholder="نامەکە، بۆ نموونە: ژووری نوێی ئینگلیزی ئێستا کراوەیە 🎙️" dir="auto" style="${field};resize:vertical"></textarea>
+    <div class="muted" id="an-count" style="text-align:end;font-size:.75rem">0/180</div>
+    <div class="row"><button class="btn" id="an-test">🧪 تاقیکردنەوە بۆ مۆبایلی خۆم</button>
+      <button class="btn danger" id="an-all">📣 ناردن بۆ هەمووان</button></div>
+    <div id="an-res" style="margin-top:8px"></div></div>`;
+  $("#an-text").oninput = () => { $("#an-count").textContent = `${$("#an-text").value.length}/180`; };
+  const send = async (test) => {
+    const title = $("#an-title").value.trim(), text = $("#an-text").value.trim(), out = $("#an-res");
+    if (!text) { out.innerHTML = `<div class="alert warn">سەرەتا نامەکە بنووسە.</div>`; return; }
+    if (!test && !confirm(`ئەم ئاگادارییە بۆ هەموو بەکارهێنەران دەنێردرێت:\n\n${title || "Learn Together"}\n${text}\n\nدڵنیایت؟`)) return;
+    out.innerHTML = `<div class="muted">… دەنێردرێت</div>`;
+    const { data, error } = await sb.functions.invoke("clever-task", { body: { action: "notify", kind: "announce", title, text, test } });
+    let msg = error?.message || data?.error;
+    if (error?.context?.json) { try { msg = (await error.context.json())?.error || msg; } catch {} }
+    if (msg) {
+      const nice = { not_admin: "تۆ بەڕێوەبەر نیت.", wait_5_min: "تکایە ٥ خولەک چاوەڕێ بکە پێش ناردنی دانەیەکی تر.", bad_kind: "فەنکشنی clever-task ـی نوێ هێشتا Deploy نەکراوە." }[msg] || msg;
+      out.innerHTML = `<div class="alert">⚠️ ${esc(nice)}</div>`; return;
+    }
+    out.innerHTML = `<div class="alert warn" style="background:#dcfce7;color:#166534;border-color:#bbf7d0">✅ نێردرا بۆ ${nf(data?.sent)} ئامێر${test ? " (تەنها هی خۆت)" : ""}.</div>`;
+  };
+  $("#an-test").onclick = () => send(true);
+  $("#an-all").onclick = () => send(false);
 }
 
 document.addEventListener("click", async (e) => {
