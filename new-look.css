@@ -18,6 +18,14 @@ html.nl{
    the live's comments and seats behind them don't show through */
 html.nl .sheet{background:linear-gradient(180deg,#1b1330 0%,#100b1d 100%);border-top:1.5px solid rgba(245,201,90,.45);box-shadow:0 -14px 40px rgba(0,0,0,.6)}
 html.nl .sheet .card{background:rgba(255,255,255,.06)}
+/* the sheet is ALWAYS dark (above), so its text must ALWAYS be light — even when the phone is in light mode.
+   (Apple rejection 4.0, Dec 2026: dark-brown labels on the dark ⋯ post menu were unreadable on iPad.) */
+html.nl .sheet{
+  color-scheme:dark; color:#f6efe0;
+  --ink:#f6efe0; --muted:#c9bea8; --line:rgba(245,201,90,.22);
+  --card:rgba(255,255,255,.06); --soft:rgba(245,201,90,.14); --soft-2:rgba(245,201,90,.1);
+  --brand:#f5c95a; --brand-2:#e9c46a; --brand-ink:#2a1a00; --amber:#f5c95a; --amber-soft:rgba(245,201,90,.16);
+}
 /* ☀️ light: cream and gold (same idea by day) */
 html.nl[data-theme="light"]{
   color-scheme:light;
