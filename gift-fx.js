@@ -1064,8 +1064,12 @@ const SMALL_MAX = 100, BIG_WAIT_MAX = 3;
 let lastSmall = 0, lastSound = 0;
 // 📵 gifts play only while you are looking at the live: not when you left / minimised it, opened another page,
 // or turned the screen off (nothing runs in the background, and nothing piles up for later)
+// 👁️ the admin page's preview has no live room: while it previews, count it as "on screen"
+// (before, the check below stopped the preview after ~1 s, and ▶️ didn't play at all)
+let previewing = false;
 function liveOnScreen() {
   if (document.hidden) return false;
+  if (previewing) return true;
   const r = document.getElementById("screen-room");
   if (!r || r.hidden) return false;
   if (window.LiveLook?.isMinimized?.()) return false;
@@ -1081,7 +1085,7 @@ function stopAllGifts() {
 document.addEventListener("visibilitychange", () => { if (document.hidden) stopAllGifts(); });
 setInterval(() => {
   if (!liveOnScreen() && (pending || fx.children.length > 2)) stopAllGifts();
-  if (liveOnScreen() && !warmedAll) setTimeout(() => warmAllClips().catch(() => {}), 4000);   // 📱 iPhone: save the gift videos once
+  if (liveOnScreen() && !previewing && !warmedAll) setTimeout(() => warmAllClips().catch(() => {}), 4000);   // 📱 iPhone: save the gift videos once
 }, 1000);
 function playGift(id, fromName, toName, fromId, opts) {
   const meta = BY_ID[id]; if (!meta) return;
@@ -1136,6 +1140,7 @@ window.GiftFX = {
   play: playGift,
   warm: warmGift,   // get a video gift ready before it is needed (e.g. when the sender picks it)
   stopAll: stopAllGifts,   // leaving / minimising a live: no gift picture or sound stays, not even for a second
+  preview: (on) => { previewing = !!on; if (!on) stopAllGifts(); },   // admin page only: play the whole clip outside a live
   has: (id) => !!BY_ID[id],
   tierOf: (id) => BY_ID[id]?.tier || null,
   emoji: (id) => BY_ID[id]?.e || "🎁",
