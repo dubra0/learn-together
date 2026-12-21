@@ -34,6 +34,7 @@ th{color:var(--muted);font-weight:700;font-size:.78rem}
 .scroll{overflow-x:auto}
 .tag{border-radius:999px;padding:1px 9px;font-size:.75rem;font-weight:700;white-space:nowrap}
 .tag.new,.tag.pending{background:#fef3c7;color:#92400e} .tag.redeemed,.tag.paid{background:#dcfce7;color:#166534} .tag.void,.tag.rejected{background:#ffe4e6;color:#9f1239}
+.tag.id_needed{background:#ffedd5;color:#9a3412} .tag.id_review{background:#dbeafe;color:#1e40af}
 code{direction:ltr;display:inline-block}
 .empty{text-align:center;padding:30px;color:var(--muted)}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -70,7 +71,8 @@ const n = (x) => Number(x || 0).toLocaleString("en");
 const usd = (x) => "$" + Number(x || 0).toFixed(2);
 const day = (s) => s ? new Date(s).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
 const METHODS = { fib: "FIB", zaincash: "Zain Cash", fastpay: "FastPay" };
-const ST = { new: "نوێ", redeemed: "بەکارهاتوو", void: "هەڵوەشاوە", pending: "چاوەڕوان", paid: "دراوە", rejected: "ڕەتکراوە" };
+const ST = { new: "نوێ", redeemed: "بەکارهاتوو", void: "هەڵوەشاوە", pending: "چاوەڕوان", paid: "دراوە", rejected: "ڕەتکراوە",
+  id_needed: "🪪 ناسنامە داواکراوە", id_review: "🔍 ناسنامە نێردرا" };
 let tab = "stats", settings = null;
 
 $("#tabs").addEventListener("click", (e) => {
@@ -135,7 +137,12 @@ async function stats(box) {
 async function apple(box) {
   const [st, rec] = await Promise.all([sb.rpc("admin_iap_stats"), sb.rpc("admin_iap_recent", { p_limit: 100 })]);
   const err = st.error || rec.error;
-  if (err) { box.innerHTML = `<div class="card">${/admin_iap|function/i.test(err.message) ? "سەرەتا SQL ـی update-43-admin-apple Run بکە." : esc(err.message)}</div>`; return; }
+  if (err) {
+    const m = String(err.message || "");
+    box.innerHTML = `<div class="card">${/could not find|does not exist/i.test(m) ? "سەرەتا SQL ـی update-43-admin-apple Run بکە."
+      : /permission denied/i.test(m) ? "🔑 چوونەژوورەوەکەت بەسەرچووە. ئەپەکە لەم وێبگەڕەدا بکەرەوە، بچۆ ژوورەوە، پاشان ئەم پەڕەیە نوێ بکەرەوە." : esc(m)}</div>`;
+    return;
+  }
   const get = (per, env) => (st.data || []).find((r) => r.o_period === per && r.o_env === env) || {};
   const block = (env) => [["today", "ئەمڕۆ"], ["month", "ئەم مانگە"], ["all", "هەمووی"]].map(([k, label]) => {
     const r = get(k, env);
@@ -430,23 +437,58 @@ async function codes(box) {
   }));
 }
 
-/* 💵 withdrawals */
+/* 💵 withdrawals (+ 🪪 ID check, update-60) */
+const OPEN = ["pending", "id_needed", "id_review"];
+// 🧹 ID photos are kept only 30 days after the decision: the old ones are deleted each time this page opens
+async function cleanOldIds() {
+  const since = new Date(Date.now() - 30 * 864e5).toISOString();
+  const { data } = await sb.from("withdrawals").select("id,id_docs").in("status", ["paid", "rejected"]).not("id_docs", "is", null).lt("processed_at", since).limit(50);
+  for (const r of data || []) {
+    const rm = await sb.storage.from("id-docs").remove(r.id_docs || []);
+    if (!rm.error) await sb.rpc("admin_clear_id_docs", { p_id: r.id });
+  }
+}
 async function payouts(box) {
+  await cleanOldIds().catch(() => {});
   const [pend, done] = await Promise.all([
-    sb.from("withdrawals").select("*").eq("status", "pending").order("created_at"),
-    sb.from("withdrawals").select("*").neq("status", "pending").order("processed_at", { ascending: false }).limit(50),
+    sb.from("withdrawals").select("*").in("status", OPEN).order("created_at"),
+    sb.from("withdrawals").select("*").in("status", ["paid", "rejected"]).order("processed_at", { ascending: false }).limit(50),
   ]);
   if (pend.error) throw pend.error;
-  const who = await names([...(pend.data || []), ...(done.data || [])].map((r) => r.user_id));
-  const row = (r, act) => `<tr><td>${esc(who[r.user_id] || "—")}</td><td class="num">${n(r.diamonds)} 💎</td><td class="num"><b>${usd(r.usd_net)}</b><div class="muted" style="font-size:.75rem">ڕسوم ${usd(r.fee_usd)}</div></td>
+  const all = [...(pend.data || []), ...(done.data || [])];
+  const who = await names(all.map((r) => r.user_id));
+  // ⚠️ warnings, so you know when to ask for an ID: brand-new account · first withdrawal
+  const ages = {};
+  { const { data } = await sb.rpc("admin_account_ages", { p_ids: [...new Set((pend.data || []).map((r) => r.user_id).filter(Boolean))] });
+    (data || []).forEach((a) => { ages[a.id] = a.created_at; }); }
+  const paidBefore = new Set((done.data || []).filter((r) => r.status === "paid").map((r) => r.user_id));
+  const flags = (r) => {
+    const f = [];
+    if (ages[r.user_id]) { const d = Math.floor((Date.now() - new Date(ages[r.user_id])) / 864e5); if (d < 30) f.push(`هەژماری نوێ (${n(d)} ڕۆژ)`); }
+    if (!paidBefore.has(r.user_id)) f.push("یەکەم ڕاکێشان");
+    return f.length ? `<div style="color:#b45309;font-size:.75rem">⚠️ ${f.join(" · ")}</div>` : "";
+  };
+  const acts = (r) => r.status === "pending"
+      ? `<button class="btn ok" data-paid="${r.id}">✅ دراوە</button> <button class="btn" data-askid="${r.id}">🪪 داوای ناسنامە</button> <button class="btn danger" data-rej="${r.id}">❌</button>`
+    : r.status === "id_review"
+      ? `<button class="btn main" data-seeid="${r.id}">👀 بینینی ناسنامە</button>`
+    : `<span class="tag id_needed">چاوەڕێی بەکارهێنەر…</span> <button class="btn danger" data-rej="${r.id}">❌</button>`;
+  const row = (r, open) => `<tr><td>${esc(who[r.user_id] || "—")}${open ? flags(r) : ""}</td><td class="num"><b>${usd(r.usd_net)}</b><div class="muted" style="font-size:.75rem">ڕسوم ${usd(r.fee_usd)}</div></td>
     <td>${esc(METHODS[r.method] || r.method)}</td><td><code>${esc(r.account)}</code> <button class="btn" data-copy="${esc(r.account)}">📋</button></td><td class="num">${day(r.created_at)}</td>
-    <td>${act ? `<button class="btn ok" data-paid="${r.id}">✅ دراوە</button> <button class="btn danger" data-rej="${r.id}">❌</button>` : `<span class="tag ${r.status}">${ST[r.status]}</span>${r.note ? `<div class="muted" style="font-size:.75rem">${esc(r.note)}</div>` : ""}`}</td></tr>`;
+    <td>${open ? `<span class="tag ${r.status}">${ST[r.status]}</span><div style="margin-top:6px">${acts(r)}</div>` : `<span class="tag ${r.status}">${ST[r.status]}</span>${r.note ? `<div class="muted" style="font-size:.75rem">${esc(r.note)}</div>` : ""}`}</td></tr>`;
   box.innerHTML = `<div class="card"><h2>⏳ چاوەڕوان (${n((pend.data || []).length)})</h2>
-    <div class="muted">١) پارەکە بە FIB / زەین کاش / FastPay بنێرە بۆ ژمارەکە ← ٢) «✅ دراوە» دابگرە. ئەگەر ڕەتی بکەیتەوە، ئەڵماسەکان دەگەڕێنەوە بۆ کەسەکە.</div>
-    <div class="scroll"><table><tr><th>کەس</th><th>ئەڵماس</th><th>بینێرە</th><th>ڕێگا</th><th>ژمارە</th><th>کات</th><th></th></tr>${(pend.data || []).map((r) => row(r, true)).join("")}</table></div>
+    <div class="muted">١) پارەکە بە FIB / زەین کاش / FastPay بنێرە بۆ ژمارەکە ← ٢) «✅ دراوە» دابگرە. ئەگەر گومانت هەبوو، «🪪 داوای ناسنامە» دابگرە. ئەگەر ڕەتی بکەیتەوە، پارەکە دەگەڕێتەوە بۆ کەسەکە.</div>
+    <div class="scroll"><table><tr><th>کەس</th><th>بینێرە</th><th>ڕێگا</th><th>ژمارە</th><th>کات</th><th></th></tr>${(pend.data || []).map((r) => row(r, true)).join("")}</table></div>
     ${(pend.data || []).length ? "" : `<div class="empty">هیچ داواکارییەک نییە 🎉</div>`}</div>
-    <div class="card"><h2>📜 پێشوو</h2><div class="scroll"><table><tr><th>کەس</th><th>ئەڵماس</th><th>بڕ</th><th>ڕێگا</th><th>ژمارە</th><th>کات</th><th>دۆخ</th></tr>${(done.data || []).map((r) => row(r, false)).join("")}</table></div></div>`;
+    <div class="card"><h2>📜 پێشوو</h2><div class="scroll"><table><tr><th>کەس</th><th>بڕ</th><th>ڕێگا</th><th>ژمارە</th><th>کات</th><th>دۆخ</th></tr>${(done.data || []).map((r) => row(r, false)).join("")}</table></div>
+    <div class="muted" style="margin-top:8px">🔒 وێنەکانی ناسنامە تایبەتن (تەنها ئەدمین)، و ٣٠ ڕۆژ دوای بڕیار، کاتێک ئەم پەڕەیە دەکەیتەوە، خۆکار دەسڕێنەوە.</div></div>`;
   box.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", async () => { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "✅"; } catch {} }));
+  box.querySelectorAll("[data-askid]").forEach((b) => b.addEventListener("click", async () => {
+    const note = prompt("پەیامێک بۆ بەکارهێنەر (ئارەزوومەندانە):", "تکایە ناسنامەکەت بنێرە بۆ پشکنین");
+    if (note === null) return;
+    const { error } = await sb.rpc("admin_ask_id", { p_id: Number(b.dataset.askid), p_note: note || null }); if (error) alert(error.message); load();
+  }));
+  box.querySelectorAll("[data-seeid]").forEach((b) => b.addEventListener("click", () => showIdDocs(all.find((r) => r.id === Number(b.dataset.seeid)), who)));
   box.querySelectorAll("[data-paid]").forEach((b) => b.addEventListener("click", async () => {
     if (!confirm("دڵنیایت کە پارەکەت ناردووە؟")) return;
     const { error } = await sb.rpc("admin_set_withdrawal", { p_id: Number(b.dataset.paid), p_status: "paid", p_note: null }); if (error) alert(error.message); load();
@@ -456,6 +498,53 @@ async function payouts(box) {
     if (note === null) return;
     const { error } = await sb.rpc("admin_set_withdrawal", { p_id: Number(b.dataset.rej), p_status: "rejected", p_note: note }); if (error) alert(error.message); load();
   }));
+}
+
+/* 👀 the 3 ID photos (private links that work for 10 minutes) */
+async function showIdDocs(r, who) {
+  if (!r) return;
+  const paths = r.id_docs || [];
+  const { data, error } = await sb.storage.from("id-docs").createSignedUrls(paths, 600);
+  if (error) return alert(error.message);
+  const label = ["🪪 پێشەوە", "🔁 پشتەوە", "🤳 سێلفی"];
+  const ov = document.createElement("div");
+  ov.style.cssText = "position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.8);display:grid;place-items:center;padding:12px;overflow:auto";
+  ov.innerHTML = `<div class="card" style="max-width:820px;width:100%;margin:0">
+    <h2>🪪 ناسنامەی ${esc(who[r.user_id] || "—")} · ${usd(r.usd_net)} → ${esc(METHODS[r.method] || r.method)} <code>${esc(r.account)}</code></h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:10px 0">
+      ${(data || []).map((d, i) => `<a href="${esc(d.signedUrl || "")}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;color:inherit">
+        <img src="${esc(d.signedUrl || "")}" alt="" style="width:100%;max-height:300px;object-fit:contain;border-radius:10px;background:#111"><div class="muted">${label[i] || ""}</div></a>`).join("")}
+    </div>
+    <div class="muted">بپشکنە: ناوی ناسنامە لەگەڵ خاوەنی ژمارەی پارەکە یەکدەگرێتەوە · ڕووخسار لە سێلفییەکەدا هەمان کەسە · تەمەنی ١٨+ ـە.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn ok" data-a="paid">✅ پەسەند و دراوە</button>
+      <button class="btn" data-a="again">🔁 دووبارە داوا بکە</button>
+      <button class="btn danger" data-a="rej">❌ ڕەتکردنەوە</button>
+      <button class="btn" data-a="close">داخستن</button>
+    </div></div>`;
+  document.body.appendChild(ov);
+  const close = () => ov.remove();
+  ov.addEventListener("click", async (e) => {
+    if (e.target === ov) return close();
+    const a = e.target.closest("[data-a]")?.dataset.a; if (!a) return;
+    let err = null;
+    if (a === "close") return close();
+    if (a === "paid") {
+      if (!confirm("دڵنیایت کە پارەکەت ناردووە؟")) return;
+      ({ error: err } = await sb.rpc("admin_set_withdrawal", { p_id: r.id, p_status: "paid", p_note: null }));
+    }
+    if (a === "rej") {
+      const note = prompt("هۆکاری ڕەتکردنەوە (بەکارهێنەرەکە دەیبینێت):", "ناسنامەکە یەکناگرێتەوە"); if (note === null) return;
+      ({ error: err } = await sb.rpc("admin_set_withdrawal", { p_id: r.id, p_status: "rejected", p_note: note }));
+    }
+    if (a === "again") {
+      const note = prompt("بۆچی دووبارە؟ (بەکارهێنەرەکە دەیبینێت):", "وێنەکان ڕوون نین، تکایە دووبارە بینێرە"); if (note === null) return;
+      await sb.storage.from("id-docs").remove(paths);   // the unclear photos go away now
+      ({ error: err } = await sb.rpc("admin_ask_id", { p_id: r.id, p_note: note || null }));
+    }
+    if (err) return alert(err.message);
+    close(); load();
+  });
 }
 
 /* ⚙️ settings */
@@ -468,7 +557,7 @@ async function settingsTab(box) {
       <div><label for="s-fee">ڕسومی ڕاکێشان (٪)</label><input id="s-fee" type="number" step="0.5" min="0" max="50" value="${(s.withdraw_fee * 100).toFixed(1)}"></div>
     </div>
     <div class="row">
-      <div><label for="s-min">کەمترین ڕاکێشان (ئەڵماس)</label><input id="s-min" type="number" min="0" value="${s.min_withdraw}"></div>
+      <div><label for="s-min">کەمترین ڕاکێشان ($)</label><input id="s-min" type="number" min="0" step="1" value="${s.min_withdraw_usd ?? 100}"></div>
       <div><label for="s-hold">ڕۆژانی چاوەڕوانی</label><input id="s-hold" type="number" min="0" max="60" value="${s.hold_days}"></div>
     </div>
     <label>ڕێگاکانی پارەدان</label>
@@ -485,7 +574,7 @@ async function settingsTab(box) {
     const methods = [...box.querySelectorAll("[data-m]:checked")].map((c) => c.dataset.m);
     if (!methods.length) return alert("لانیکەم یەک ڕێگای پارەدان هەڵبژێرە.");
     const row = { usd_per_1000: Number($("#s-price").value), gift_share: Number($("#s-share").value) / 100, withdraw_fee: Number($("#s-fee").value) / 100,
-      min_withdraw: Math.floor(Number($("#s-min").value)), hold_days: Math.floor(Number($("#s-hold").value)), payout_methods: methods };
+      min_withdraw_usd: Math.max(0, Number($("#s-min").value) || 0), hold_days: Math.floor(Number($("#s-hold").value)), payout_methods: methods };
     const { data, error } = await sb.from("wallet_settings").update(row).eq("id", 1).select().single();
     if (error) return alert(error.message);
     settings = data; alert("پاشەکەوت کرا ✅");

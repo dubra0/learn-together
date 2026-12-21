@@ -107,6 +107,31 @@ const I18N_W = {
     w_m_fib: "FIB", w_m_zaincash: "Zain Cash", w_m_fastpay: "FastPay", w_tapAgain: "Toca otra vez para enviar" },
 };
 for (const [l, o] of Object.entries(I18N_W)) if (I18N[l]) Object.assign(I18N[l], o);
+/* 💵 money shown in dollars + 🪪 ID check (update-60). Other languages fall back to English. */
+const I18N_W2 = {
+  en: { w_earn: "My earnings", w_ready: "Ready to withdraw", w_toMin: "{usd} more to reach the {min} minimum", w_canNow: "✅ You can withdraw now",
+    w_amountUsd: "Amount ($)", w_minUsd: "Minimum {n}", w_all: "All", w_noWait: "⚡ No waiting days · paid after a quick check",
+    w_toCoins: "Money → coins", w_coinsOut: "= {n} 🪙", w_gotUsd: "{name} sent you {gift} · +{usd}",
+    w_id_needed: "ID needed", w_id_review: "ID under review",
+    w_idT: "🪪 Please verify your identity", w_idS: "Before we pay {usd}, we need to confirm it's really you. Your photos are private: only our team sees them, and they are deleted 30 days after the decision.",
+    w_idFront: "ID front", w_idBack: "ID back", w_idSelfie: "Selfie holding your ID", w_idSend: "📤 Send for review",
+    w_idAdd3: "Add all 3 photos.", w_idSent: "📤 Sent. We'll pay as soon as it's checked.", w_idUp: "Uploading…", w_e_not_needed: "This request doesn't need an ID any more." },
+  ckb: { w_earn: "داهاتەکەم", w_ready: "ئامادەیە بۆ ڕاکێشان", w_toMin: "{usd} ی ماوە بۆ گەیشتن بە کەمترین بڕ ({min})", w_canNow: "✅ ئێستا دەتوانیت ڕایبکێشیت",
+    w_amountUsd: "بڕ ($)", w_minUsd: "کەمترین {n}", w_all: "هەمووی", w_noWait: "⚡ بێ چاوەڕوانی ڕۆژ · دوای پشکنینێکی خێرا دەدرێت",
+    w_toCoins: "پارە ← سکە", w_coinsOut: "= {n} 🪙", w_gotUsd: "{name} {gift} ی بۆ ناردیت · +{usd}",
+    w_id_needed: "ناسنامە پێویستە", w_id_review: "ناسنامە لە پشکنیندایە",
+    w_idT: "🪪 تکایە ناسنامەکەت بسەلمێنە", w_idS: "پێش ئەوەی {usd} بدەین، دەبێت دڵنیا بین کە خۆتیت. وێنەکانت تایبەتن: تەنها تیمەکەمان دەیانبینێت، و ٣٠ ڕۆژ دوای بڕیار دەسڕێنەوە.",
+    w_idFront: "پێشەوەی ناسنامە", w_idBack: "پشتەوەی ناسنامە", w_idSelfie: "سێلفی لەگەڵ ناسنامەکەت", w_idSend: "📤 ناردن بۆ پشکنین",
+    w_idAdd3: "هەر ٣ وێنەکە دابنێ.", w_idSent: "📤 نێردرا. دوای پشکنین پارەکەت دەدرێت.", w_idUp: "بارکردن…", w_e_not_needed: "ئەم داواکارییە ئیتر ناسنامەی ناوێت." },
+  ar: { w_earn: "أرباحي", w_ready: "جاهز للسحب", w_toMin: "باقي {usd} للوصول إلى الحد الأدنى {min}", w_canNow: "✅ يمكنك السحب الآن",
+    w_amountUsd: "المبلغ ($)", w_minUsd: "الحد الأدنى {n}", w_all: "الكل", w_noWait: "⚡ بدون أيام انتظار · يُدفع بعد تحقق سريع",
+    w_toCoins: "مال ← عملات", w_coinsOut: "= {n} 🪙", w_gotUsd: "{name} أرسل لك {gift} · +{usd}",
+    w_id_needed: "الهوية مطلوبة", w_id_review: "الهوية قيد المراجعة",
+    w_idT: "🪪 يرجى تأكيد هويتك", w_idS: "قبل دفع {usd} نحتاج للتأكد أنك أنت. صورك خاصة: يراها فريقنا فقط، وتُحذف بعد 30 يوماً من القرار.",
+    w_idFront: "وجه الهوية", w_idBack: "ظهر الهوية", w_idSelfie: "سيلفي مع الهوية", w_idSend: "📤 إرسال للمراجعة",
+    w_idAdd3: "أضف الصور الثلاث.", w_idSent: "📤 تم الإرسال. سندفع فور التحقق.", w_idUp: "جارٍ الرفع…", w_e_not_needed: "هذا الطلب لم يعد يحتاج هوية." },
+};
+for (const [l, o] of Object.entries(I18N_W2)) if (I18N[l]) Object.assign(I18N[l], o);
 
 /* ---------- styles for the wallet + premium gift panel ---------- */
 (() => {
@@ -127,6 +152,14 @@ for (const [l, o] of Object.entries(I18N_W)) if (I18N[l]) Object.assign(I18N[l],
   .w-item .plus{color:#16a34a} .w-item .minus{color:#e11d48}
   .w-st{border-radius:999px;padding:1px 9px;font-size:.75rem;font-weight:700}
   .w-st.pending{background:#fef3c7;color:#92400e} .w-st.paid{background:#dcfce7;color:#166534} .w-st.rejected{background:#ffe4e6;color:#9f1239}
+  .w-st.id_needed{background:#ffe4e6;color:#9f1239} .w-st.id_review{background:#dbeafe;color:#1e40af}
+  .w-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden;margin-top:8px} .w-bar i{display:block;height:100%;background:#fff}
+  .w-idbox{border:1px solid rgba(225,29,72,.45);background:rgba(225,29,72,.07);border-radius:18px;padding:14px;margin:10px 0}
+  .w-idup{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+  .w-idup label{border:1.5px dashed rgba(245,201,90,.4);border-radius:14px;padding:10px 4px;text-align:center;font-size:.72rem;cursor:pointer;display:grid;gap:4px;place-items:center;min-height:86px;overflow:hidden}
+  .w-idup label.done{border-style:solid;border-color:#16a34a}
+  .w-idup label img{width:100%;height:52px;object-fit:cover;border-radius:8px}
+  .w-idup label b{font-size:1.5rem} .w-idup input{display:none}
   .pg-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
   .pg-coins{font-weight:800;color:#f59e0b;font-variant-numeric:tabular-nums}
   .pg-tabs{display:flex;gap:6px;margin:10px 0}
@@ -143,6 +176,11 @@ for (const [l, o] of Object.entries(I18N_W)) if (I18N[l]) Object.assign(I18N[l],
 /* ---------- state ---------- */
 const W = { wallet: null, catalog: [], tab: "small", chosen: null, sending: false };
 const fmtN = (n) => Number(n || 0).toLocaleString("en");
+// 💵 diamonds stay inside the server; people see dollars. Rounded DOWN, so the screen never promises more than the server pays.
+const dRate = () => Number(W.wallet?.usd_per_1000 || 0.99) / 1000;
+const toUsd = (d) => Math.floor(Number(d || 0) * dRate() * 100 + 1e-6) / 100;
+const fmtUsd = (x) => "$" + Number(x || 0).toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dUsd = (d) => fmtUsd(toUsd(d));
 const TIER_OF = (id) => (window.GiftFX?.tierOf(id)) || "small";
 
 async function loadWallet() {
@@ -378,7 +416,8 @@ function onGiftRow(payload) {
         // a gift for me from outside my current room (e.g. from my profile): I still see the animation
         const shownInRoom = row.room_id && currentRoom && row.room_id === currentRoom.id;
         if (!shownInRoom && row.from_id !== me.id && notShown > 0) window.GiftFX?.play(row.gift_id, row.from_name, row.to_name, row.from_id, { qty, price: unit });
-        toast(t("w_got", { name: row.from_name || "", gift: `${emoji}${qty > 1 ? " ×" + qty : ""}`, d: fmtN(row.diamonds) }) + (row.note ? ` · 💌 “${row.note}”` : ""));
+        // 💵 private to me: the gift's value in dollars (never shown to the room)
+        toast(t("w_gotUsd", { name: row.from_name || "", gift: `${emoji}${qty > 1 ? " ×" + qty : ""}`, usd: dUsd(row.diamonds) }) + (row.note ? ` · 💌 “${row.note}”` : ""));
         clearTimeout(onGiftRow._w); onGiftRow._w = setTimeout(loadWallet, 1500);   // once after a burst, not 100 times
       }
   }
@@ -410,41 +449,58 @@ const wWait = setInterval(() => { if (typeof sb !== "undefined" && sb && typeof 
    ===================================================================== */
 async function openWallet() {
   if (!W.wallet) openSheet(`<h1>💰 ${esc(t("w_wallet"))}</h1><div class="empty">…</div>`); // show something right away
-  const [, tx, wd] = await Promise.all([ // everything at once, not one after another
+  const [, tx, wd, st] = await Promise.all([ // everything at once, not one after another
     loadWallet(),
     sb.from("wallet_tx").select("kind,coins,diamonds,ref,created_at").order("created_at", { ascending: false }).limit(30),
-    sb.from("withdrawals").select("diamonds,usd_net,method,status,note,created_at").order("created_at", { ascending: false }).limit(10),
+    sb.from("withdrawals").select("*").order("created_at", { ascending: false }).limit(10),
+    sb.from("wallet_settings").select("min_withdraw_usd").eq("id", 1).maybeSingle(),
   ]);
-  const w = W.wallet || { coins: 0, diamonds: 0, held: 0, withdrawable: 0, usd_per_1000: 0.99, withdraw_fee: 0.03, min_withdraw: 5000, hold_days: 7, payout_methods: ["fib", "zaincash", "fastpay"] };
+  const w = W.wallet || { coins: 0, diamonds: 0, held: 0, withdrawable: 0, usd_per_1000: 0.99, withdraw_fee: 0.03, min_withdraw: 5000, hold_days: 0, payout_methods: ["fib", "zaincash", "fastpay"] };
   const fee = Number(w.withdraw_fee) * 100;
+  const minUsd = Number(st?.data?.min_withdraw_usd ?? 100);
+  const readyUsd = toUsd(w.withdrawable), allUsd = toUsd(w.diamonds);
+  const idReq = (wd.data || []).find((r) => r.status === "id_needed");   // 🪪 the admin asked me for an ID
   const day = (s) => new Date(s).toLocaleDateString(uiLang, { day: "numeric", month: "short" });
   openSheet(`<h1>💰 ${esc(t("w_wallet"))}</h1>
     <div class="w-bal">
       <div class="c" data-ws="coins"><span>🪙 ${esc(t("w_coins"))}</span><b>${fmtN(w.coins)}</b></div>
-      <div class="d" data-ws="cash"><span>💎 ${esc(t("w_diamonds"))}</span><b>${fmtN(w.diamonds)}</b>
-        <div class="w-sub">${esc(t("w_available"))}: ${fmtN(w.withdrawable)} · ${esc(t("w_onHold"))}: ${fmtN(w.held)}</div></div>
+      <div class="d" data-ws="cash"><span>💵 ${esc(t("w_earn"))}</span><b>${fmtUsd(allUsd)}</b>
+        <div class="w-sub">${esc(t("w_ready"))}: ${fmtUsd(readyUsd)}</div>
+        <div class="w-bar"><i style="width:${Math.min(100, minUsd ? readyUsd / minUsd * 100 : 100)}%"></i></div>
+        <div class="w-sub">${readyUsd >= minUsd ? esc(t("w_canNow")) : esc(t("w_toMin", { usd: fmtUsd(minUsd - readyUsd), min: fmtUsd(minUsd) }))}</div></div>
     </div>
+    ${idReq ? `<div class="w-idbox" data-ws="cash"><b>${esc(t("w_idT"))}</b>
+      <div class="muted small" style="margin-top:4px">${esc(t("w_idS", { usd: fmtUsd(idReq.usd_net) }))}</div>
+      ${idReq.note ? `<div class="small" style="margin-top:6px">💬 ${esc(idReq.note)}</div>` : ""}
+      <div class="w-idup">
+        <label><input type="file" accept="image/*" data-idk="front"><b>🪪</b>${esc(t("w_idFront"))}</label>
+        <label><input type="file" accept="image/*" data-idk="back"><b>🔁</b>${esc(t("w_idBack"))}</label>
+        <label><input type="file" accept="image/*" capture="user" data-idk="selfie"><b>🤳</b>${esc(t("w_idSelfie"))}</label>
+      </div>
+      <button type="button" class="btn block" id="w-idsend">${esc(t("w_idSend"))}</button></div>` : ""}
     ${window.AppleIAP?.available() ? `<div id="iap-box" data-ws="coins"></div>` : ""}
     <div class="w-id" data-ws="coins"><span>🪪</span><code id="w-pid">…</code><button type="button" class="btn sm" id="w-copy">📋 ${esc(t("w_copyId"))}</button></div>
     ${window.PeopleSearch ? `<button type="button" class="btn ghost block" id="w-nice" style="margin:-4px 0 12px">💎 ${esc(t("ps_niceTitle"))}</button>` : ""}
 
     <div class="card" data-ws="cash">
-      <div class="group-title" style="margin:0 0 8px">🔄 ${esc(t("w_convert"))}</div>
-      <div class="w-row"><input id="w-conv" type="number" min="1" max="${Number(w.diamonds)}" inputmode="numeric" placeholder="💎 ${fmtN(w.diamonds)}">
+      <div class="group-title" style="margin:0 0 8px">🔄 ${esc(t("w_toCoins"))}</div>
+      <div class="w-row"><input id="w-conv" type="number" min="0.01" step="0.01" max="${allUsd}" inputmode="decimal" placeholder="$ ${allUsd.toFixed(2)}">
         <button type="button" class="btn sm" id="w-conv-go">${esc(t("w_convertBtn"))}</button></div>
+      <div class="w-calc" id="w-conv-calc"></div>
     </div>
 
     <div class="card" data-ws="cash">
       <div class="group-title" style="margin:0 0 8px">💵 ${esc(t("w_withdraw"))}</div>
-      <label class="lbl" for="w-amt">${esc(t("w_amount"))} · ${esc(t("w_min", { n: fmtN(w.min_withdraw) }))}</label>
-      <input id="w-amt" type="number" min="${Number(w.min_withdraw)}" max="${Number(w.withdrawable)}" inputmode="numeric" placeholder="💎 ${fmtN(w.withdrawable)}">
+      <label class="lbl" for="w-amt">${esc(t("w_amountUsd"))} · ${esc(t("w_minUsd", { n: fmtUsd(minUsd) }))}</label>
+      <div class="w-row"><input id="w-amt" type="number" min="${minUsd}" step="0.01" max="${readyUsd}" inputmode="decimal" placeholder="$ ${readyUsd.toFixed(2)}">
+        <button type="button" class="btn sm ghost" id="w-all" style="flex:0 0 auto;min-width:0">${esc(t("w_all"))}</button></div>
       <div class="w-calc" id="w-calc"></div>
       <label class="lbl" for="w-method">${esc(t("w_method"))}</label>
       <select id="w-method">${(w.payout_methods || []).map((m) => `<option value="${esc(m)}">${esc(t("w_m_" + m))}</option>`).join("")}</select>
       <label class="lbl" for="w-acc">${esc(t("w_account"))}</label>
       <input id="w-acc" inputmode="tel" autocomplete="off" dir="ltr" placeholder="07xx xxx xxxx">
       <button type="button" class="btn block" id="w-req" style="margin-top:12px">${esc(t("w_request"))}</button>
-      <div class="muted small" style="margin-top:8px">⏳ ${esc(t("w_holdNote", { n: w.hold_days }))}</div>
+      <div class="muted small" style="margin-top:8px">${Number(w.hold_days) > 0 ? "⏳ " + esc(t("w_holdNote", { n: w.hold_days })) : esc(t("w_noWait"))}</div>
     </div>
 
     <div class="group-title" data-ws="cash">🧾 ${esc(t("w_myRequests"))}</div>
@@ -455,7 +511,7 @@ async function openWallet() {
     <div class="w-list" data-ws="coins">${(tx.data || []).map((r) => {
       const parts = [];
       if (Number(r.coins)) parts.push(`<span class="${r.coins > 0 ? "plus" : "minus"}">${r.coins > 0 ? "+" : ""}${fmtN(r.coins)} 🪙</span>`);
-      if (Number(r.diamonds)) parts.push(`<span class="${r.diamonds > 0 ? "plus" : "minus"}">${r.diamonds > 0 ? "+" : ""}${fmtN(r.diamonds)} 💎</span>`);
+      if (Number(r.diamonds)) parts.push(`<span class="${r.diamonds > 0 ? "plus" : "minus"}">${r.diamonds > 0 ? "+" : "−"}${dUsd(Math.abs(r.diamonds))}</span>`);   // 💵 shown as money
       return `<div class="w-item"><span dir="auto">${day(r.created_at)} · ${esc(t("w_tx_" + r.kind))}${r.ref ? " · " + esc(r.ref) : ""}</span><span class="amt">${parts.join(" ")}</span></div>`;
     }).join("") || `<div class="muted small">${esc(t("w_empty"))}</div>`}</div>`);
 
@@ -465,14 +521,62 @@ async function openWallet() {
   $("#w-copy").addEventListener("click", async () => { if (!pid) return; try { await navigator.clipboard.writeText(pid); toast(t("copied")); } catch { prompt(t("w_yourId"), pid); } });
   $("#w-nice")?.addEventListener("click", () => window.PeopleSearch.openNiceIds());
   window.AppleIAP?.available() && window.AppleIAP.fill(); // 🍎 coin packs (iPhone app only)
+  // $ typed → diamonds for the server. "All" sends every diamond, so nothing small is left behind.
+  let useAll = false;
+  const dOf = (usdVal, max) => Math.min(Number(max), Math.ceil(Number(usdVal) / dRate() - 1e-6));
+  const wantD = () => useAll ? Number(w.withdrawable) : dOf(Number($("#w-amt").value) || 0, w.withdrawable);
   const calc = () => {
-    const a = Math.floor(Number($("#w-amt").value) || 0);
-    const gross = a / 1000 * Number(w.usd_per_1000), net = gross - Math.round(gross * Number(w.withdraw_fee) * 100) / 100;
-    $("#w-calc").textContent = a ? t("w_youGet", { usd: Math.max(0, net).toFixed(2), fee: fee.toFixed(fee % 1 ? 1 : 0) }) : "";
+    const d = wantD();
+    const gross = Math.round(d / 1000 * Number(w.usd_per_1000) * 100) / 100, net = gross - Math.round(gross * Number(w.withdraw_fee) * 100) / 100;
+    $("#w-calc").textContent = d ? t("w_youGet", { usd: Math.max(0, net).toFixed(2), fee: fee.toFixed(fee % 1 ? 1 : 0) }) : "";
   };
-  $("#w-amt").addEventListener("input", calc);
+  $("#w-amt").addEventListener("input", () => { useAll = false; calc(); });
+  $("#w-all").addEventListener("click", () => { useAll = true; $("#w-amt").value = readyUsd.toFixed(2); calc(); });
+  $("#w-conv").addEventListener("input", () => { const d = dOf(Number($("#w-conv").value) || 0, w.diamonds); $("#w-conv-calc").textContent = d > 0 ? t("w_coinsOut", { n: fmtN(d) }) : ""; });
+
+  // 🪪 the 3 ID photos: made smaller on the phone (max 1600 px, JPEG), then into the private box
+  const idFiles = {};
+  document.querySelectorAll("#sheet [data-idk]").forEach((inp) => inp.addEventListener("change", () => {
+    const f = inp.files?.[0]; if (!f) return;
+    idFiles[inp.dataset.idk] = f;
+    const lab = inp.closest("label"); lab.classList.add("done");
+    const im = document.createElement("img"); im.src = URL.createObjectURL(f); im.alt = "";
+    const old = lab.querySelector("img");
+    if (old) { URL.revokeObjectURL(old.src); old.replaceWith(im); } else lab.querySelector("b")?.replaceWith(im);
+  }));
+  const shrink = (file) => new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob((b) => b ? res(b) : rej(new Error("photo")), "image/jpeg", 0.85);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("photo")); };
+    img.src = url;
+  });
+  $("#w-idsend")?.addEventListener("click", async (e) => {
+    const kinds = ["front", "back", "selfie"];
+    if (!kinds.every((k) => idFiles[k])) return toast(t("w_idAdd3"));
+    const btn = e.currentTarget; btn.disabled = true; btn.textContent = t("w_idUp");
+    try {
+      const paths = [];
+      for (const k of kinds) {
+        const blob = await shrink(idFiles[k]);
+        const path = `${me.id}/${idReq.id}/${k}-${Date.now()}.jpg`;
+        const up = await sb.storage.from("id-docs").upload(path, blob, { contentType: "image/jpeg", upsert: false });
+        if (up.error) throw up.error;
+        paths.push(path);
+      }
+      const { data, error } = await sb.rpc("submit_id_docs", { p_id: idReq.id, p_paths: paths });
+      if (error) throw error;
+      if (data !== "ok") throw new Error(data === "not_needed" ? t("w_e_not_needed") : data);
+      toast(t("w_idSent")); openWallet();
+    } catch (err) { btn.disabled = false; btn.textContent = t("w_idSend"); toast(t("error") + (err?.message || err)); }
+  });
+
   $("#w-conv-go").addEventListener("click", async (e) => {
-    const n = Math.floor(Number($("#w-conv").value) || 0); if (n < 1) return;
+    const n = dOf(Number($("#w-conv").value) || 0, w.diamonds); if (n < 1) return;
     e.target.disabled = true;
     const { data, error } = await sb.rpc("convert_diamonds", { p_amount: n });
     const r = Array.isArray(data) ? data[0] : null;
@@ -480,8 +584,8 @@ async function openWallet() {
     toast(t("w_converted", { n: fmtN(n) })); openWallet();
   });
   $("#w-req").addEventListener("click", async (e) => {
-    const n = Math.floor(Number($("#w-amt").value) || 0);
-    if (n < Number(w.min_withdraw)) return toast(t("w_e_below_min"));
+    const n = wantD();
+    if (!n || Math.round(n / 1000 * Number(w.usd_per_1000) * 100) / 100 < minUsd) return toast(t("w_e_below_min") + " " + t("w_minUsd", { n: fmtUsd(minUsd) }));
     e.target.disabled = true;
     const { data, error } = await sb.rpc("request_withdrawal", { p_amount: n, p_method: $("#w-method").value, p_account: $("#w-acc").value });
     const r = Array.isArray(data) ? data[0] : null;
