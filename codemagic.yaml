@@ -38,6 +38,26 @@ workflows:
             ./ native/www/
           # the public RevenueCat key the app uses for Apple purchases (not a secret)
           echo "window.LT_NATIVE = { revenuecatKey: '${REVENUECAT_IOS_KEY}' };" > native/www/native-config.js
+      - name: Put the admin's gift videos inside the iPhone app
+        script: |
+          # every active gift video from the admin panel goes INTO the app, so it shows with no internet.
+          # (uses only the public app key; a video that fails to download just stays online, the build never stops)
+          WWW=native/www python3 - <<'PY'
+          import json, os, re, urllib.request
+          W = os.environ["WWW"]; D = os.path.join(W, "gifts", "custom"); os.makedirs(D, exist_ok=True)
+          K = "sb_publishable_hs16UKvg16dApnabYQM9Cw_l2S-_XAU"
+          q = "https://vjuqtzhefxpiqsmasfkb.supabase.co/rest/v1/gift_catalog?select=id,video_url&active=eq.true&video_url=not.is.null"
+          rows = json.load(urllib.request.urlopen(urllib.request.Request(q, headers={"apikey": K, "Authorization": "Bearer " + K}), timeout=60))
+          out = {}
+          for r in rows:
+            u = r["video_url"]; ext = (u.rsplit(".", 1)[-1].split("?")[0] or "mp4").lower()
+            name = re.sub(r"[^a-z0-9_]", "_", r["id"].lower()) + "." + re.sub(r"[^a-z0-9]", "", ext)
+            try:
+              urllib.request.urlretrieve(u, os.path.join(D, name)); out[u] = "gifts/custom/" + name
+            except Exception as e: print("skip", r["id"], e)
+          open(os.path.join(W, "gifts-local.js"), "w").write("window.LT_LOCAL_GIFTS = " + json.dumps(out) + ";\n")
+          print(len(out), "gift videos put inside the app")
+          PY
       - name: Install Capacitor
         script: |
           cd native
@@ -144,6 +164,24 @@ workflows:
             ./ native-android/www/
           # no Apple purchases on Android: coins can't be bought here (Google's rule: only Google Play Billing)
           echo "window.LT_NATIVE = {};" > native-android/www/native-config.js
+      - name: Put the admin's gift videos inside the Android app
+        script: |
+          WWW=native-android/www python3 - <<'PY'
+          import json, os, re, urllib.request
+          W = os.environ["WWW"]; D = os.path.join(W, "gifts", "custom"); os.makedirs(D, exist_ok=True)
+          K = "sb_publishable_hs16UKvg16dApnabYQM9Cw_l2S-_XAU"
+          q = "https://vjuqtzhefxpiqsmasfkb.supabase.co/rest/v1/gift_catalog?select=id,video_url&active=eq.true&video_url=not.is.null"
+          rows = json.load(urllib.request.urlopen(urllib.request.Request(q, headers={"apikey": K, "Authorization": "Bearer " + K}), timeout=60))
+          out = {}
+          for r in rows:
+            u = r["video_url"]; ext = (u.rsplit(".", 1)[-1].split("?")[0] or "mp4").lower()
+            name = re.sub(r"[^a-z0-9_]", "_", r["id"].lower()) + "." + re.sub(r"[^a-z0-9]", "", ext)
+            try:
+              urllib.request.urlretrieve(u, os.path.join(D, name)); out[u] = "gifts/custom/" + name
+            except Exception as e: print("skip", r["id"], e)
+          open(os.path.join(W, "gifts-local.js"), "w").write("window.LT_LOCAL_GIFTS = " + json.dumps(out) + ";\n")
+          print(len(out), "gift videos put inside the app")
+          PY
       - name: Install Capacitor (Android)
         script: |
           cd native-android
@@ -204,6 +242,12 @@ workflows:
           M=native-android/android/app/src/main/AndroidManifest.xml
           grep -q "default_notification_icon" "$M" || perl -0pi -e 's|(\s*)</application>|$1    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="\@drawable/ic_stat_lt" />$1    <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="\@color/lt_gold" />$1    <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="lt_default" />$1</application>|' "$M"
           grep -n "default_notification" "$M"
+      - name: Google sign-in comes back into the app (com.learntogether.live://login-callback)
+        script: |
+          M=native-android/android/app/src/main/AndroidManifest.xml
+          grep -q 'android:scheme="com.learntogether.live"' "$M" || perl -0pi -e 's|(\s*)</activity>|$1    <intent-filter android:autoVerify="false">$1        <action android:name="android.intent.action.VIEW" />$1        <category android:name="android.intent.category.DEFAULT" />$1        <category android:name="android.intent.category.BROWSABLE" />$1        <data android:scheme="com.learntogether.live" android:host="login-callback" />$1    </intent-filter>$1</activity>|' "$M"
+          grep -n -B2 -A3 'com.learntogether.live' "$M"
+          grep -q '"@capacitor/browser"' native-android/package.json && ls native-android/node_modules/@capacitor/browser >/dev/null
       - name: Google Play rules (target Android 16) + version + signing
         script: |
           V=native-android/android/variables.gradle

@@ -591,8 +591,10 @@ const clipCache = new Map();
 const GIFT_BOX = "gift-media-v1";
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const ownBox = () => typeof caches !== "undefined" && !(navigator.serviceWorker && navigator.serviceWorker.controller);
+// a video that is a file inside the app itself (not an internet address) never needs a second copy
+const inApp = (src) => !/^https?:/i.test(src) || /^https?:\/\/localhost[:/]/i.test(src);
 async function fetchClip(src) {
-  if (ownBox()) {
+  if (ownBox() && !inApp(src)) {
     try {
       const box = await caches.open(GIFT_BOX);
       const hit = await box.match(src);
@@ -625,7 +627,7 @@ async function warmAllClips() {
   try {
     const box = await caches.open(GIFT_BOX);
     for (const g of Object.values(BY_ID)) {
-      if (!g?.video || !liveOnScreen()) continue;
+      if (!g?.video || inApp(g.video) || !liveOnScreen()) continue;   // already inside the app: nothing to download
       try { if (!(await box.match(g.video))) { const res = await fetch(g.video); if (res.ok) await box.put(g.video, res); } } catch {}
       await wait(800);
     }
@@ -1152,7 +1154,10 @@ window.GiftFX = {
   register: (row) => {
     if (!row || !row.id || !row.video_url || BY_ID[row.id]) return false;
     const tier = ["small", "animals", "special"].includes(row.tier) ? row.tier : "special";
-    BY_ID[row.id] = { id: row.id, e: row.emoji || "🎁", run: customGift, s: "sparkle", video: row.video_url, tier, keying: row.keying, size: row.size };
+    // 📦 iPhone / Android app: the gift videos that existed when the app was built come INSIDE the app
+    // (gifts-local.js, made by codemagic.yaml) — no internet needed. Gifts added later still download once.
+    const video = (window.LT_LOCAL_GIFTS && window.LT_LOCAL_GIFTS[row.video_url]) || row.video_url;
+    BY_ID[row.id] = { id: row.id, e: row.emoji || "🎁", run: customGift, s: "sparkle", video, tier, keying: row.keying, size: row.size };
     return true;
   },
 };
