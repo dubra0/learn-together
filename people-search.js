@@ -22,6 +22,11 @@
     ar: { ps_niceTitle: "معرّفات مميزة", ps_niceSub: "اشترِ معرّفاً مميزاً بالعملات. يصبح معرّفك (ويختفي القديم).", ps_buy: "شراء", ps_sold: "مُباع", ps_mine: "لك ✅",
       ps_buyQ: "شراء المعرّف {id} بـ {p} عملة؟ سيصبح معرّفك {id}.", ps_bought: "🎉 معرّفك الآن {id}!", ps_noCoins: "🪙 عملاتك لا تكفي", ps_myId: "معرّفك: {id}", ps_boy: "🔥 شاب", ps_girl: "🦋 فتاة", ps_pick: "اختر شكل معرّفك:" },
   };
+  // 🆕 IDs the admin added in the last 7 days (update-63)
+  const NW = { en: { ps_newBar: "🆕 {n} new ID added!", ps_newBars: "🆕 {n} new IDs added!" },
+    ckb: { ps_newBar: "🆕 {n} ID ـی نوێ زیاد کرا!", ps_newBars: "🆕 {n} ID ـی نوێ زیاد کران!" },
+    ar: { ps_newBar: "🆕 تمت إضافة {n} معرّف جديد!", ps_newBars: "🆕 تمت إضافة {n} معرّفات جديدة!" } };
+  try { for (const [l, o] of Object.entries(NW)) if (N[l]) Object.assign(N[l], o); else N[l] = o; } catch {}
   try { for (const [l, o] of Object.entries(N)) if (W[l]) Object.assign(W[l], o); else W[l] = o; } catch {}
   try { for (const [l, o] of Object.entries(W)) if (I18N[l]) Object.assign(I18N[l], o); } catch {}
 
@@ -71,6 +76,13 @@
   .ni-b{display:block;width:100%;line-height:0}.ni-b .fid-cv{display:block;width:100%;height:auto}
   .ni-pick{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:.85rem;font-weight:800}
   .ni-pick button{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 16px;font:inherit;cursor:pointer}
+  .ni-new{position:absolute;top:10px;inset-inline-end:-30px;transform:rotate(40deg);width:110px;text-align:center;z-index:3;pointer-events:none;
+    font-size:.66rem;font-weight:900;letter-spacing:1px;padding:3px 0;color:#fff;background:linear-gradient(90deg,#16a34a,#22c55e);
+    box-shadow:0 2px 8px rgba(34,197,94,.55);animation:niNew 1.6s ease-in-out infinite}
+  html[dir="rtl"] .ni-new{transform:rotate(-40deg)}
+  @keyframes niNew{50%{filter:brightness(1.35)}}
+  .ni-newbar{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border-radius:14px;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.45);font-size:.85rem;font-weight:800}
+  @media (prefers-reduced-motion:reduce){.ni-new{animation:none}}
   .ni-pick button.on{background:linear-gradient(135deg,#fff7d1,#f7d675 30%,#b8801f 55%,#ffe8a0);color:#2a1a00;border-color:transparent}`;
   document.head.appendChild(css);
 
@@ -102,8 +114,9 @@
     if (list.error) { box.innerHTML = `<div class="empty">${esc(t("loadFail"))}<br><small>${esc(list.error.message)}</small></div>`; return; }
     const rows = list.data || [];
     const badges = !!window.FireId;
-    box.innerHTML = `<div class="ni-grid">${rows.map((r) => `<button type="button" class="ni ${badges ? "bdg" : niceTier(r.id) || "t3"} ${r.mine ? "mine" : r.sold ? "sold" : ""}" data-ni="${r.id}" data-np="${r.price}" ${r.sold && !r.mine ? "disabled" : ""}>
-      ${badges ? `<span class="ni-bw"><span class="ni-b" aria-label="ID ${esc(String(r.id))}"></span>${r.sold && !r.mine ? `<i class="ni-x" aria-hidden="true"></i>` : ""}</span>` :`<span class="nt">💎</span><b>${esc(String(r.id))}</b>`}<span class="p">${r.mine ? esc(t("ps_mine")) : r.sold ? esc(t("ps_sold")) : `🪙 ${Number(r.price).toLocaleString("en-US")}`}</span></button>`).join("")}</div>`;
+    const newN = rows.filter((r) => r.is_new).length;   // 🆕 added by the admin in the last 7 days (comes first in the list)
+    box.innerHTML = `${newN ? `<div class="ni-newbar">${esc(t(newN === 1 ? "ps_newBar" : "ps_newBars", { n: String(newN) }))}</div>` : ""}<div class="ni-grid">${rows.map((r) => `<button type="button" class="ni ${badges ? "bdg" : niceTier(r.id) || "t3"} ${r.mine ? "mine" : r.sold ? "sold" : ""}" data-ni="${r.id}" data-np="${r.price}" ${r.sold && !r.mine ? "disabled" : ""}>
+      ${r.is_new ? `<span class="ni-new">NEW</span>` : ""}${badges ? `<span class="ni-bw"><span class="ni-b" aria-label="ID ${esc(String(r.id))}"></span>${r.sold && !r.mine ? `<i class="ni-x" aria-hidden="true"></i>` : ""}</span>` :`<span class="nt">💎</span><b>${esc(String(r.id))}</b>`}<span class="p">${r.mine ? esc(t("ps_mine")) : r.sold ? esc(t("ps_sold")) : `🪙 ${Number(r.price).toLocaleString("en-US")}`}</span></button>`).join("")}</div>`;
     // 🪪 every ID drawn on the badge of the chosen look (boy = fire, girl = butterflies)
     const paintLook = async () => {
       document.querySelectorAll(".ni-pick [data-st]").forEach((b) => b.classList.toggle("on", b.dataset.st === look));

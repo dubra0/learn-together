@@ -36,6 +36,8 @@
   .sh-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 14px 10px;padding:5px;border-radius:18px;background:rgba(0,0,0,.35);border:1px solid rgba(245,201,90,.2)}
   .sh-tabs button{height:54px;border:0;border-radius:14px;background:none;color:#b9ad98;font:inherit;font-size:.74rem;font-weight:800;cursor:pointer;display:grid;place-items:center;padding:4px 0}
   .sh-tabs svg{width:21px;height:21px}
+  .sh-tabs button{position:relative}
+  .sh-dot{position:absolute;top:7px;inset-inline-end:12px;width:9px;height:9px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e}
   .sh-tabs button.on{background:linear-gradient(135deg,#fff7d1 0%,#f5c95a 40%,#b47a1e 100%);color:#2a1a00}
   .sh-body{flex:1;overflow-y:auto;padding:4px 14px calc(24px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
   .sh-body > h1:first-child{display:none}
@@ -111,7 +113,15 @@
       // a step in the phone's history (pv = "closes itself", so swipe-back.js and the Android ◀ button leave it to us)
       try { history.pushState({ ltShop: 1, pv: 1 }, ""); } catch {}
     }
-    show(k || "coins"); balance();
+    show(k || "coins"); balance(); markNewIds();
+  }
+  // 🟢 a dot on the "VIP ID" tab while the admin's new IDs (last 7 days, update-63) are for sale
+  async function markNewIds() {
+    try {
+      const { data } = await sb.rpc("list_nice_ids");
+      const b = page?.querySelector('.sh-tabs [data-t="id"]');
+      if (b && (data || []).some((r) => r.is_new) && !b.querySelector(".sh-dot")) b.insertAdjacentHTML("beforeend", '<i class="sh-dot"></i>');
+    } catch {}
   }
   function close() {
     if (!page) return;

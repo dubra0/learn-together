@@ -53,6 +53,7 @@ code{direction:ltr;display:inline-block}
     <button data-t="settings">⚙️ ڕێکخستن</button>
     <button data-t="prices">🎁 نرخی دیاری</button>
     <button data-t="newgift">🎬 دیاری نوێ (ڤیدیۆ)</button>
+    <button data-t="vipids">🪪 ID ـی VIP</button>
     <button data-t="admins">👑 بەڕێوەبەرەکان</button>
   </div>
   <div id="box"><div class="empty">…</div></div>
@@ -105,7 +106,7 @@ async function findPid(v) {
 
 async function load() {
   const box = $("#box"); box.innerHTML = `<div class="empty">…</div>`;
-  try { await ({ stats, apple, make, codes, payouts, settingsTab, prices, newgift, admins })[tab === "settings" ? "settingsTab" : tab](box); }
+  try { await ({ stats, apple, make, codes, payouts, settingsTab, prices, newgift, vipids, admins })[tab === "settings" ? "settingsTab" : tab](box); }
   catch (err) { box.innerHTML = `<div class="card">⚠️ ${esc(err.message || err)}</div>`; }
 }
 
@@ -545,6 +546,59 @@ async function showIdDocs(r, who) {
     if (err) return alert(err.message);
     close(); load();
   });
+}
+
+/* 🪪 VIP IDs: add with your own price, change the price, remove (update-63) */
+const NICE_MSG = { not_admin: "تۆ بەڕێوەبەر نیت.", bad_id: "تەنها ژمارە، ١ تا ٩ ژمارە (ID ـی ئاسایی ١٠ ژمارەیە).", bad_price: "نرخ دروست نییە.",
+  exists: "ئەم ID ـە پێشتر لە فرۆشگادا هەیە.", in_use: "ئەم ID ـە کەسێک بەکاری دەهێنێت.", sold: "ئەم ID ـە فرۆشراوە، ناگۆڕدرێت." };
+async function vipids(box) {
+  const { data, error } = await sb.rpc("list_nice_ids");
+  if (error) { box.innerHTML = `<div class="card">${/is_new|function/i.test(error.message) ? "سەرەتا SQL ـی update-63-admin-vip-ids Run بکە." : esc(error.message)}</div>`; return; }
+  const rows = data || [];
+  if (rows.length && !("is_new" in rows[0])) { box.innerHTML = `<div class="card">سەرەتا SQL ـی update-63-admin-vip-ids Run بکە.</div>`; return; }
+  const quick = [50000, 100000, 200000, 500000, 1000000];
+  box.innerHTML = `<div class="card"><h2>➕ زیادکردنی ID ـی نوێ</h2>
+    <div class="row">
+      <div><label for="v-id">ژمارەی ID</label><input id="v-id" inputmode="numeric" maxlength="9" placeholder="7777" style="direction:ltr" autocomplete="off"></div>
+      <div><label for="v-pr">نرخ (🪙 کۆین)</label><input id="v-pr" type="number" min="1" placeholder="300000" style="direction:ltr"></div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${quick.map((q) => `<button class="btn" data-q="${q}">${q >= 1e6 ? q / 1e6 + "M" : q / 1e3 + "K"}</button>`).join("")}</div>
+    <button class="btn main" id="v-add" style="margin-top:12px">➕ زیادی بکە بۆ فرۆشگا</button>
+    <div class="muted" style="margin-top:8px">ID ـی نوێ بۆ ٧ ڕۆژ لە ئەپەکە بە «NEW» و لە سەرەوە پیشان دەدرێت.</div></div>
+    <div class="card"><h2>📋 هەموو ID ـەکان (${n(rows.length)} · ${n(rows.filter((r) => r.sold).length)} فرۆشراو)</h2>
+    <div class="scroll"><table><tr><th>ID</th><th>نرخ (🪙)</th><th>≈ $</th><th>دۆخ</th><th></th></tr>
+    ${rows.map((r) => `<tr><td><b style="direction:ltr;display:inline-block;letter-spacing:2px">${esc(String(r.id))}</b></td>
+      <td>${r.sold ? n(r.price) : `<input type="number" min="1" value="${r.price}" data-pr="${r.id}" style="width:130px;direction:ltr">`}</td>
+      <td class="num">${usd(priceOf(r.price))}</td>
+      <td>${r.sold ? `<span class="tag rejected">فرۆشراوە</span>` : r.is_new ? `<span class="tag paid">🆕 NEW</span>` : `<span class="tag new">بەردەست</span>`}</td>
+      <td>${r.sold ? "" : `<button class="btn" data-save="${r.id}">💾</button> <button class="btn danger" data-del="${r.id}">🗑️</button>`}</td></tr>`).join("")}
+    </table></div></div>`;
+  box.querySelectorAll("[data-q]").forEach((b) => b.addEventListener("click", () => { $("#v-pr").value = b.dataset.q; }));
+  $("#v-add").addEventListener("click", async (e) => {
+    const id = $("#v-id").value.trim(), price = Math.floor(Number($("#v-pr").value));
+    if (!/^[1-9]\d{0,8}$/.test(id)) return alert(NICE_MSG.bad_id);
+    if (!price || price < 1) return alert(NICE_MSG.bad_price);
+    e.target.disabled = true;
+    const { data: st, error: er } = await sb.rpc("admin_add_nice_id", { p_id: Number(id), p_price: price });
+    e.target.disabled = false;
+    if (er) return alert(er.message);
+    if (st !== "ok") return alert(NICE_MSG[st] || st);
+    alert(`✅ ${id} زیاد کرا · لە ئەپەکە بە «NEW» دەردەکەوێت`); load();
+  });
+  box.querySelectorAll("[data-save]").forEach((b) => b.addEventListener("click", async () => {
+    const id = b.dataset.save, price = Math.floor(Number(box.querySelector(`[data-pr="${id}"]`).value));
+    const { data: st, error: er } = await sb.rpc("admin_set_nice_price", { p_id: Number(id), p_price: price });
+    if (er) return alert(er.message);
+    if (st !== "ok") return alert(NICE_MSG[st] || st);
+    b.textContent = "✅"; setTimeout(load, 600);
+  }));
+  box.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", async () => {
+    if (!confirm(`ID ـی ${b.dataset.del} لە فرۆشگا لاببرێت؟`)) return;
+    const { data: st, error: er } = await sb.rpc("admin_remove_nice_id", { p_id: Number(b.dataset.del) });
+    if (er) return alert(er.message);
+    if (st !== "ok") return alert(NICE_MSG[st] || st);
+    load();
+  }));
 }
 
 /* ⚙️ settings */
