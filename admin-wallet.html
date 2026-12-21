@@ -568,11 +568,42 @@ async function vipids(box) {
     <div class="card"><h2>📋 هەموو ID ـەکان (${n(rows.length)} · ${n(rows.filter((r) => r.sold).length)} فرۆشراو)</h2>
     <div class="scroll"><table><tr><th>ID</th><th>نرخ (🪙)</th><th>≈ $</th><th>دۆخ</th><th></th></tr>
     ${rows.map((r) => `<tr><td><b style="direction:ltr;display:inline-block;letter-spacing:2px">${esc(String(r.id))}</b></td>
-      <td>${r.sold ? n(r.price) : `<input type="number" min="1" value="${r.price}" data-pr="${r.id}" style="width:130px;direction:ltr">`}</td>
-      <td class="num">${usd(priceOf(r.price))}</td>
+      <td>${r.sold ? n(r.price) : `<input type="number" min="1" value="${r.price}" data-pr="${r.id}" data-old="${r.price}" style="width:130px;direction:ltr">`}</td>
+      <td class="num" data-usd="${r.id}">${usd(priceOf(r.price))}</td>
       <td>${r.sold ? `<span class="tag rejected">فرۆشراوە</span>` : r.is_new ? `<span class="tag paid">🆕 NEW</span>` : `<span class="tag new">بەردەست</span>`}</td>
-      <td>${r.sold ? "" : `<button class="btn" data-save="${r.id}">💾</button> <button class="btn danger" data-del="${r.id}">🗑️</button>`}</td></tr>`).join("")}
-    </table></div></div>`;
+      <td>${r.sold ? "" : `<button class="btn danger" data-del="${r.id}">🗑️</button>`}</td></tr>`).join("")}
+    </table></div></div>
+    <div id="v-bar" style="position:sticky;bottom:10px;display:none;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;
+      padding:12px 14px;border-radius:16px;background:#1f1630;color:#fff;box-shadow:0 8px 26px rgba(0,0,0,.35);margin-top:10px">
+      <b id="v-cnt"></b>
+      <span style="display:flex;gap:8px"><button class="btn" id="v-undo">↩️ پاشگەزبوونەوە</button><button class="btn main" id="v-saveall">💾 پاشەکەوتی هەمووی</button></span></div>`;
+  // ✏️ change as many prices as you like, then save them all with one tap
+  const changed = () => [...box.querySelectorAll("[data-pr]")].filter((i) => Math.floor(Number(i.value)) !== Number(i.dataset.old));
+  const paintBar = () => {
+    const c = changed();
+    box.querySelectorAll("[data-pr]").forEach((i) => { i.style.outline = c.includes(i) ? "2px solid #f59e0b" : ""; });
+    $("#v-bar").style.display = c.length ? "flex" : "none";
+    $("#v-cnt").textContent = `✏️ ${n(c.length)} نرخ گۆڕاوە`;
+  };
+  box.querySelectorAll("[data-pr]").forEach((i) => i.addEventListener("input", () => {
+    const u = box.querySelector(`[data-usd="${i.dataset.pr}"]`); if (u) u.textContent = usd(priceOf(Number(i.value) || 0));
+    paintBar();
+  }));
+  $("#v-undo").addEventListener("click", () => { changed().forEach((i) => { i.value = i.dataset.old; i.dispatchEvent(new Event("input")); }); });
+  $("#v-saveall").addEventListener("click", async (e) => {
+    const list = changed();
+    const bad = list.find((i) => !(Math.floor(Number(i.value)) >= 1));
+    if (bad) { bad.focus(); return alert(NICE_MSG.bad_price + " (ID " + bad.dataset.pr + ")"); }
+    if (!confirm(`${n(list.length)} نرخ پاشەکەوت بکرێت؟`)) return;
+    e.target.disabled = true; e.target.textContent = "⏳ …";
+    const fails = [];
+    for (const i of list) {
+      const { data: st, error: er } = await sb.rpc("admin_set_nice_price", { p_id: Number(i.dataset.pr), p_price: Math.floor(Number(i.value)) });
+      if (er || st !== "ok") fails.push(`${i.dataset.pr}: ${er ? er.message : NICE_MSG[st] || st}`);
+    }
+    alert(fails.length ? `✅ ${n(list.length - fails.length)} پاشەکەوت کرا\n⚠️ ئەمانە نەکران:\n${fails.join("\n")}` : `✅ هەر ${n(list.length)} نرخ پاشەکەوت کران`);
+    load();
+  });
   box.querySelectorAll("[data-q]").forEach((b) => b.addEventListener("click", () => { $("#v-pr").value = b.dataset.q; }));
   $("#v-add").addEventListener("click", async (e) => {
     const id = $("#v-id").value.trim(), price = Math.floor(Number($("#v-pr").value));
@@ -585,13 +616,6 @@ async function vipids(box) {
     if (st !== "ok") return alert(NICE_MSG[st] || st);
     alert(`✅ ${id} زیاد کرا · لە ئەپەکە بە «NEW» دەردەکەوێت`); load();
   });
-  box.querySelectorAll("[data-save]").forEach((b) => b.addEventListener("click", async () => {
-    const id = b.dataset.save, price = Math.floor(Number(box.querySelector(`[data-pr="${id}"]`).value));
-    const { data: st, error: er } = await sb.rpc("admin_set_nice_price", { p_id: Number(id), p_price: price });
-    if (er) return alert(er.message);
-    if (st !== "ok") return alert(NICE_MSG[st] || st);
-    b.textContent = "✅"; setTimeout(load, 600);
-  }));
   box.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", async () => {
     if (!confirm(`ID ـی ${b.dataset.del} لە فرۆشگا لاببرێت؟`)) return;
     const { data: st, error: er } = await sb.rpc("admin_remove_nice_id", { p_id: Number(b.dataset.del) });
