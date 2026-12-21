@@ -29,7 +29,8 @@
   .sh-back{width:44px;height:44px;flex:none;border-radius:50%;border:1px solid rgba(245,201,90,.3);background:rgba(255,255,255,.06);color:#f5c95a;display:grid;place-items:center;cursor:pointer}
   html[dir="rtl"] .sh-back svg{transform:scaleX(-1)}
   .sh-back svg{width:22px;height:22px}
-  .sh-top h1{flex:1;margin:0;font-size:1.35rem;font-weight:900;color:#f6efe0}
+  /* #lt-shop prefix: beats new-look.css "html.nl h1{color:var(--ink)}", which turned the title dark brown on this always-dark page in light mode */
+  #lt-shop .sh-top h1{flex:1;margin:0;font-size:1.35rem;font-weight:900;color:#f6efe0}
   .sh-bal{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(245,201,90,.3);font-weight:800;font-size:.9rem;color:#f6efe0}
   .sh-bal i{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7d1,#f5c95a 45%,#b47a1e)}
   .sh-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 14px 10px;padding:5px;border-radius:18px;background:rgba(0,0,0,.35);border:1px solid rgba(245,201,90,.2)}
