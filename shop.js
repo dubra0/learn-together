@@ -47,6 +47,10 @@
   #lt-shop .card,#lt-shop .w-bal > div,#lt-shop .w-id{background:rgba(255,255,255,.055);border:1px solid rgba(245,201,90,.2);border-radius:22px;color:#f6efe0;box-shadow:none}
   #lt-shop .muted,#lt-shop .w-sub,#lt-shop .lbl{color:#b9ad98}
   #lt-shop .group-title{color:#f5c95a}
+  /* history rows: light text on this always-dark page (in light mode they inherited a dark brown and could not be read) */
+  #lt-shop .w-item{background:rgba(255,255,255,.055);border:1px solid rgba(245,201,90,.18);color:#f6efe0;align-items:center}
+  #lt-shop .w-item .amt{color:#f5c95a;font-size:1rem}
+  #lt-shop .w-item .plus{color:#4ade80} #lt-shop .w-item .minus{color:#fb7185}
   #lt-shop input,#lt-shop select{background:rgba(0,0,0,.35);border-color:rgba(245,201,90,.25);color:#f6efe0}
   #lt-shop .btn{background:linear-gradient(135deg,#fff7d1 0%,#f5c95a 40%,#b47a1e 100%);color:#2a1a00;border:0}
   /* 👑 the frames shop sits in the page instead of sliding up */
