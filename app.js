@@ -1758,6 +1758,20 @@ function setRoomHeader(row) {
 }
 $("#room-follow").addEventListener("click", async () => { if (!currentRoom) return; await toggleFollow(currentRoom.host_id); setRoomHeader(currentRoom); });
 
+/* ---------- 📱 iPhone / Android app: pages that open "in a new window" ----------
+   The app can't open a new window, so these links did nothing. The admin pages are also NOT inside the
+   app (kept out on purpose). So in the app they open the website's page in the phone's own browser
+   (Safari / Chrome) — log in there once with the same admin account. */
+document.addEventListener("click", (e) => {
+  try { if (!window.Capacitor?.isNativePlatform?.()) return; } catch { return; }
+  const a = e.target.closest?.('a[target="_blank"][href]');
+  const href = a?.getAttribute("href") || "";
+  if (!a || /^[a-z]+:/i.test(href) || !/\.html(\?|#|$)/i.test(href)) return;
+  e.preventDefault();
+  // an address outside the app → Capacitor hands it to the phone's browser
+  location.href = "https://dubra0.github.io/learn-together/" + href.replace(/^\.?\//, "");
+}, true);
+
 /* ---------- help when voice can't start on a phone ---------- */
 function inAppBrowser() {
   // our own Android/iPhone app is a WebView too, but voice works there: never warn inside it
