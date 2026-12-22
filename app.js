@@ -3548,7 +3548,8 @@ function allowSound() {
 function playReel(v) {
   if (v.dataset.fsrc) { v.src = v.dataset.fsrc; delete v.dataset.fsrc; }   // its memory was given back while it was far away
   v.muted = !!v.dataset.nosound;
-  return v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+  // silent only when the phone refuses sound — not when the video was just paused or changed to its other copy
+  return v.play().catch((e) => { if (e?.name !== "NotAllowedError") return; v.muted = true; v.play().catch(() => {}); });
 }
 const viewedSet = new Set();
 const fmtNum = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : String(n || 0));
@@ -3608,6 +3609,7 @@ function wireReels(root) {
       }, 340);
     });
   });
+  window.VideoLight?.wire(root);       // 🎬 weak internet → the light copy of the video, good internet → the original
   root.querySelectorAll("video.reel-video").forEach((v) => { reelObserver().observe(v); farObserver().observe(v); });
   root.querySelectorAll(".reel[data-post]").forEach((el) => { if (el.querySelector(".reel-bg[data-bg], video.reel-video[preload='none']")) nearObserver().observe(el); });
   window.PostEditor?.decorate(root);   // ✂️ texts on the post + play only the trimmed part
@@ -3822,6 +3824,7 @@ function postHtml(post) {
 }
 function wirePosts(root) {
   window.PostEditor?.decorate(root);
+  window.VideoLight?.wire(root);
   root.querySelectorAll("[data-like]").forEach((b) => b.addEventListener("click", () => toggleLike(Number(b.dataset.like))));
   root.querySelectorAll("[data-ptr]").forEach((b) => b.addEventListener("click", () => translateText(feedCache.get(Number(b.dataset.ptr))?.body || "")));
   root.querySelectorAll("[data-pmore]").forEach((b) => b.addEventListener("click", () => postMenu(Number(b.dataset.pmore))));
@@ -3940,7 +3943,8 @@ async function deletePost(id) {
     sb.storage.from("avatars").remove([post.image_url.slice(AVATAR_PREFIX.length).split("?")[0]]);
   }
   if (post.user_id === me.id && safeVideo(post.video_url)) {
-    sb.storage.from("videos").remove([post.video_url.slice(VIDEO_PREFIX.length).split("?")[0]]);
+    const light = window.VideoLight?.lightOf(post.video_url);
+    sb.storage.from("videos").remove([post.video_url, light].filter(Boolean).map((u) => u.slice(VIDEO_PREFIX.length).split("?")[0]));
     const p = posterOf(post.video_url); if (p) sb.storage.from("avatars").remove([p.slice(AVATAR_PREFIX.length)]);
   }
   feedCache.delete(id);
@@ -4083,6 +4087,8 @@ $("#compose-form").addEventListener("submit", async (e) => {
       delete row.edit; ({ error } = await sb.from("posts").insert(row));
     }
     if (error) throw error;
+    // 🎬 the post is already published; now make its light copy quietly (for people with weak internet)
+    if (vpath && composeVideo) window.VideoLight?.make(composeVideo, me.id, vpath.replace(/^.*\/v-([^/.]+)\.\w+$/, "$1"));
     composeEdit = null;
     clearComposeVideo();
     toast(t("posted"));

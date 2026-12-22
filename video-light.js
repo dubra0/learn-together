@@ -1,0 +1,123 @@
+/* 🎬 Two copies of every feed video:
+   - the ORIGINAL (videos/<user>/v-<id>.mp4): never touched, full quality, played on good internet
+   - a LIGHT copy (videos/<user>/vs-<id>.mp4): 720p, about 1 Mbps, played on weak internet
+   The light copy is made on the poster's phone after the post is already published. If a phone can't make it,
+   or a video is older than this file, the original is simply played as before. */
+(() => {
+  const LIB = "https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/dist/bundles/mediabunny.min.mjs";
+  const LIGHT_BPS = 1100000;          // picture of the light copy
+  const WORTH_IT_BPS = 1600000;       // an original already lighter than this needs no light copy
+  const STALL_MS = 2500;              // the picture stands still this long → switch to the light copy
+  const WEAK_FOR = 10 * 60e3;         // after a stall, start with light copies for 10 minutes
+
+  const lightPath = (uid, id) => `${uid}/vs-${id}.mp4`;
+  const PATH = /^([0-9a-f-]{36})\/v-([A-Za-z0-9-]{6,64})\.(mp4|mov|webm)$/i;
+  function lightOf(url) {
+    const m = url && url.startsWith(VIDEO_PREFIX) ? url.slice(VIDEO_PREFIX.length).match(PATH) : null;
+    return m ? VIDEO_PREFIX + lightPath(m[1], m[2]) : "";
+  }
+
+  /* ---------- making the light copy ---------- */
+  async function shrink(file) {
+    if (typeof VideoEncoder === "undefined" || typeof VideoDecoder === "undefined") return null;
+    const M = await import(LIB);
+    const input = new M.Input({ source: new M.BlobSource(file), formats: M.ALL_FORMATS });
+    const vt = await input.getPrimaryVideoTrack(), at = await input.getPrimaryAudioTrack();
+    if (!vt) return null;
+    const secs = await input.computeDuration();
+    if (!secs || (file.size * 8) / secs < WORTH_IT_BPS) return null;
+    const w = vt.displayWidth, h = vt.displayHeight, k = Math.min(1, 720 / Math.min(w, h));
+    const target = new M.BufferTarget();
+    const output = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: "in-memory" }), target });
+    const job = await M.Conversion.init({
+      input, output,
+      video: { width: Math.round((w * k) / 2) * 2, height: Math.round((h * k) / 2) * 2, fit: "contain", codec: "avc", bitrate: LIGHT_BPS, frameRate: 30, forceTranscode: true },
+      audio: { codec: "aac" },
+    });
+    if (!job.isValid) return null;
+    // never make a silent copy of a video that has sound
+    if (at && job.discardedTracks.some((d) => d.track === at)) return null;
+    const stop = setTimeout(() => { job.cancel().catch(() => {}); }, 5 * 60e3);
+    try { await job.execute(); } finally { clearTimeout(stop); }
+    const out = target.buffer;
+    return out && out.byteLength < file.size * 0.75 ? new Blob([out], { type: "video/mp4" }) : null;
+  }
+  let queue = Promise.resolve();
+  function make(file, uid, id) {
+    queue = queue.then(async () => {
+      try {
+        const blob = await shrink(file);
+        if (!blob) return false;
+        const up = await sb.storage.from("videos").upload(lightPath(uid, id), blob, { contentType: "video/mp4", cacheControl: "604800" });
+        return !up.error;
+      } catch (e) { console.warn("light video", e); return false; }
+    });
+    return queue;
+  }
+
+  /* ---------- choosing which copy to play ---------- */
+  let weakUntil = 0;
+  const missing = new Set();          // videos that have no light copy
+  function weak() {
+    if (Date.now() < weakUntil || slowNet) return true;
+    try { if (localStorage.getItem("lt_slow") === "1") return true; } catch {}
+    const c = navigator.connection;
+    return !!(c && c.downlink && c.downlink < 3);
+  }
+  // put another file in the player and go on from the same second
+  function swap(v, url) {
+    if (v.dataset.fsrc) { v.dataset.fsrc = url; return; }   // its memory was given back (app.js farObserver)
+    const at = v.currentTime || 0, playing = !v.paused;
+    v.src = url;
+    if (at > 0.3) v.addEventListener("loadedmetadata", () => { try { v.currentTime = at; } catch {} }, { once: true });
+    if (playing) start(v);
+  }
+  // feed videos start the app's way (with sound if the phone allows it)
+  const start = (v) => (v.classList.contains("reel-video") ? playReel(v) : v.play().catch(() => {}));
+  function toLight(v) {
+    const light = lightOf(v.dataset.orig);
+    if (!light || missing.has(light) || v.dataset.light) return;
+    v.dataset.light = "1"; v._go = !v.paused;
+    swap(v, light);
+  }
+  async function hasLight(url) {
+    if (!url || missing.has(url)) return false;
+    try {
+      const r = await fetch(url, { method: "HEAD" });
+      if (!r.ok) missing.add(url);
+      return r.ok;
+    } catch { return false; }
+  }
+  async function stalled(v) {
+    if (v.paused || v.readyState >= 3 || v.dataset.light) return;
+    weakUntil = Date.now() + WEAK_FOR;
+    // ask first: a video without a light copy must keep what it has already loaded
+    if (await hasLight(lightOf(v.dataset.orig)) && !v.paused && v.readyState < 3) toLight(v);
+  }
+  function wireOne(v) {
+    if (v.dataset.orig) return;
+    const src = v.getAttribute("src");
+    if (!lightOf(src)) return;
+    v.dataset.orig = src;
+    let timer = 0;
+    const watch = () => { clearTimeout(timer); timer = setTimeout(() => stalled(v), STALL_MS); };
+    const calm = () => clearTimeout(timer);
+    v.addEventListener("play", () => { if (v.readyState < 3) watch(); });
+    v.addEventListener("waiting", watch);
+    ["playing", "pause", "emptied"].forEach((e) => v.addEventListener(e, calm));
+    v.addEventListener("error", () => {
+      if (!v.dataset.light) return;
+      missing.add(lightOf(v.dataset.orig));     // no light copy: back to the original
+      delete v.dataset.light;
+      swap(v, v.dataset.orig);
+      // a broken file also stops the player: go on if this video is still the one on screen
+      const r = v.getBoundingClientRect(), mid = innerHeight / 2;
+      if (v._go && v.paused && r.height && r.top < mid && r.bottom > mid) start(v);
+    });
+    // weak internet: use the light copy if this video has one (asked first, so an old video simply plays its original)
+    if (weak()) hasLight(lightOf(src)).then((ok) => { if (ok) toLight(v); });
+  }
+  const wire = (root) => root.querySelectorAll("video.reel-video, video.post-video").forEach(wireOne);
+
+  window.VideoLight = { make, wire, lightOf, shrink, weak, setWeak: (ms) => { weakUntil = Date.now() + ms; } };
+})();
