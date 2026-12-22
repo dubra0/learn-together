@@ -30,7 +30,9 @@
   background:linear-gradient(135deg,#fff7d1,#f5c95a 45%,#b47a1e);box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 22px rgba(245,201,90,.45);transition:opacity .5s,transform .6s cubic-bezier(.2,1.4,.3,1)}
 #g3fx .g3-ban.show{opacity:1;transform:translate(-50%,0)}
 #g3fx .g3-ban b{overflow:hidden;text-overflow:ellipsis}
-#g3fx .g3-ban .g3-qty{font-size:1.6rem;letter-spacing:.02em}`;
+#g3fx .g3-ban .g3-qty{font-size:1.6rem;letter-spacing:.02em}
+#g3fx .g3-ban.low{top:auto;bottom:calc(16% + env(safe-area-inset-bottom,0px));transform:translate(-50%,30px)}
+#g3fx .g3-ban.low.show{transform:translate(-50%,0)}`;
   document.head.appendChild(css);
   let layer = null;
   function getLayer() {
@@ -450,13 +452,13 @@
           // × 10: the whole amount in one gold badge (one animation, never the same gift again and again)
           const qty = Math.floor(Number(opts.qty) || 1);
           if (qty > 1) {
-            const b = L.querySelector(".g3-ban");
+            const b = L.querySelector(".g3-ban"); b.classList.add("low");
             b.innerHTML = `<span>${EMOJI[id] || "🎁"}</span><b class="g3-qty">× ${qty.toLocaleString("en-US")}</b>`;
             setTimeout(() => cur?.obj === obj && b.classList.add("show"), cur.dur * .36);
             setTimeout(() => b.classList.remove("show"), cur.dur * .84);
           }
         } else {
-          const b = L.querySelector(".g3-ban");
+          const b = L.querySelector(".g3-ban"); b.classList.remove("low");
           b.innerHTML = `<span>✈️</span><b dir="auto"></b><span>VIP</span>`;
           b.querySelector("b").textContent = String(name || "").slice(0, 40);
           setTimeout(() => cur?.obj === obj && b.classList.add("show"), 900);
