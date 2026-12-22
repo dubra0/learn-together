@@ -72,6 +72,16 @@ workflows:
       - name: Install Capacitor
         script: |
           cd native
+          # opening: no waiting time, and the app's own dark colour (never a white or navy flash)
+          python3 - <<'PY'
+          import json
+          # written in full here, so the iPhone settings are right even if another file was uploaded into native/
+          c = {"appId": "com.learntogether.live", "appName": "Learn Together", "webDir": "www",
+               "ios": {"backgroundColor": "#0a0806", "contentInset": "never", "scheme": "App"},
+               "plugins": {"SplashScreen": {"launchShowDuration": 0, "backgroundColor": "#0a0806", "showSpinner": False},
+                           "StatusBar": {"style": "DARK", "overlaysWebView": True}}}
+          json.dump(c, open("capacitor.config.json", "w"), indent=2); print(json.dumps(c))
+          PY
           npm install
           npx cap add ios || true
           npx cap sync ios
@@ -211,6 +221,14 @@ workflows:
       - name: Install Capacitor (Android)
         script: |
           cd native-android
+          # opening: no waiting time, and the app's own dark colour (never a white or navy flash)
+          python3 - <<'PY'
+          import json
+          c = json.load(open("capacitor.config.json"))
+          c.setdefault("android", {})["backgroundColor"] = "#0a0806"
+          c.setdefault("plugins", {}).setdefault("SplashScreen", {}).update(launchShowDuration=0, backgroundColor="#0a0806", showSpinner=False)
+          json.dump(c, open("capacitor.config.json", "w"), indent=2); print(json.dumps(c))
+          PY
           npm install
           npx cap add android || true
           npx cap sync android
