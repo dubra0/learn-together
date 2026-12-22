@@ -27,11 +27,13 @@
     const secs = await input.computeDuration();
     if (!secs || (file.size * 8) / secs < WORTH_IT_BPS) return null;
     const w = vt.displayWidth, h = vt.displayHeight, k = Math.min(1, 720 / Math.min(w, h));
+    // a smaller picture needs less: 720×1280 → 1.1 Mbps, 480×850 → about 0.6 Mbps
+    const bps = Math.round(Math.max(400000, LIGHT_BPS * Math.min(1, Math.pow((w * k * h * k) / 921600, 0.75))));
     const target = new M.BufferTarget();
     const output = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: "in-memory" }), target });
     const job = await M.Conversion.init({
       input, output,
-      video: { width: Math.round((w * k) / 2) * 2, height: Math.round((h * k) / 2) * 2, fit: "contain", codec: "avc", bitrate: LIGHT_BPS, frameRate: 30, forceTranscode: true },
+      video: { width: Math.round((w * k) / 2) * 2, height: Math.round((h * k) / 2) * 2, fit: "contain", codec: "avc", bitrate: bps, frameRate: 30, forceTranscode: true },
       audio: { codec: "aac" },
     });
     if (!job.isValid) return null;
@@ -54,6 +56,33 @@
     });
     return queue;
   }
+  /* The app was closed too early, or the video was posted from an older version of the app: a little after opening,
+     the poster's own phone makes the missing light copy (my newest videos only, one per opening, good internet only). */
+  const TRIED = "lt_light_tried";
+  async function heal() {
+    try {
+      if (typeof me === "undefined" || !me?.id || typeof VideoEncoder === "undefined" || weak() || document.hidden) return;
+      const c = navigator.connection; if (c && c.type === "cellular") return;
+      let tried = []; try { tried = JSON.parse(localStorage.getItem(TRIED) || "[]"); } catch {}
+      const since = new Date(Date.now() - 14 * 864e5).toISOString();
+      const { data } = await sb.from("posts").select("id,video_url").eq("user_id", me.id).not("video_url", "is", null)
+        .gt("created_at", since).order("created_at", { ascending: false }).limit(5);
+      for (const p of data || []) {
+        const m = p.video_url.startsWith(VIDEO_PREFIX) && p.video_url.slice(VIDEO_PREFIX.length).match(PATH);
+        if (!m || tried.includes(p.id)) continue;
+        const light = lightOf(p.video_url);
+        const there = await fetch(light, { method: "HEAD", cache: "no-store" });
+        if (!there.ok) {
+          const file = await (await fetch(p.video_url)).blob();
+          if (await make(file, m[1], m[2])) missing.delete(light);
+        }
+        tried.push(p.id);        // done, or this video doesn't need one: don't download it again
+        localStorage.setItem(TRIED, JSON.stringify(tried.slice(-50)));
+        if (!there.ok) return;
+      }
+    } catch (e) { console.warn("light video", e); }
+  }
+  setTimeout(heal, 25000);
 
   /* ---------- choosing which copy to play ---------- */
   let weakUntil = 0;
