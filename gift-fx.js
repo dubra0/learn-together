@@ -1062,7 +1062,7 @@ function bumpCombo(g, to, key, fromId, add = 1) {
    - under 100 coins (🌹 ❤️ 👏): only the small name strip, no big animation at all
    - other small gifts: their little animation at most every 0.6 s (the counter still counts every one)
    - big gifts: one at a time, at most 20 waiting; more than that are only counted (x…), not piled up */
-const SMALL_MAX = 100, BIG_WAIT_MAX = 3;
+const SMALL_MAX = 100, BIG_WAIT_MAX = 12;
 let lastSmall = 0, lastSound = 0;
 // 📵 gifts play only while you are looking at the live: not when you left / minimised it, opened another page,
 // or turned the screen off (nothing runs in the background, and nothing piles up for later)
@@ -1112,9 +1112,9 @@ function playGift(id, fromName, toName, fromId, opts) {
     g.run(g, to, n);
     return;
   }
-  // big gifts: one after another, never more than BIG_WAIT_MAX waiting
-  const add = Math.min(qty, Math.max(0, BIG_WAIT_MAX - pending));
-  for (let i = 0; i < add; i++) queueBig(g, to);
+  // big gifts: ONE animation for the whole amount (× 10 shows as "× 10", never the same clip again and again);
+  // every send is shown, one after another (at most BIG_WAIT_MAX waiting, so nothing lags)
+  if (pending < BIG_WAIT_MAX) queueBig({ ...g, qty }, to);
 }
 // 🎬 a video gift starts only when its picture AND its sound are ready, so the banner, the sound and the
 // animation all begin in the same moment (before, the sound/banner could come first and the video ~1–2 s later).
@@ -1136,7 +1136,8 @@ function queueBig(g, to) {
 (window.Gifts3D?.list || []).forEach((id) => {
   if (BY_ID[id]) return;
   BY_ID[id] = { id, e: window.Gifts3D.emoji(id), tier: "special", s: "fanfare",
-    run: async () => { try { play("fanfare"); } catch {} await window.Gifts3D.play(id); } };
+    // many gifts waiting → each plays a little faster, so the room never falls behind
+    run: async (g) => { try { play("fanfare"); } catch {} await window.Gifts3D.play(id, { qty: g.qty || 1, fast: pending > 1 }); } };
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden) window.Gifts3D?.stop(); });
 // 📏 the size the admin chose for each gift (from the admin panel); 0 / missing = the gift's own size

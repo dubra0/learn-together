@@ -29,7 +29,8 @@
   padding:8px 18px;border-radius:999px;white-space:nowrap;max-width:86vw;font-weight:900;color:#2a1a00;
   background:linear-gradient(135deg,#fff7d1,#f5c95a 45%,#b47a1e);box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 22px rgba(245,201,90,.45);transition:opacity .5s,transform .6s cubic-bezier(.2,1.4,.3,1)}
 #g3fx .g3-ban.show{opacity:1;transform:translate(-50%,0)}
-#g3fx .g3-ban b{overflow:hidden;text-overflow:ellipsis}`;
+#g3fx .g3-ban b{overflow:hidden;text-overflow:ellipsis}
+#g3fx .g3-ban .g3-qty{font-size:1.6rem;letter-spacing:.02em}`;
   document.head.appendChild(css);
   let layer = null;
   function getLayer() {
@@ -426,13 +427,13 @@
       L.classList.remove("on"); L.querySelector(".g3-ban").classList.remove("show");
       c.done();
     }
-    function start(id, kind, name) {
+    function start(id, kind, name, opts = {}) {
       finish();
       const make = MAKE[id]; if (!make) return Promise.resolve();
       size();
       const obj = make(); scene.add(obj);
       return new Promise((done) => {
-        cur = { id, obj, kind, base: obj.scale.x, t0: performance.now(), dur: kind === "jet" ? 7000 : 8000, burst: false, done, tw: [] };
+        cur = { id, obj, kind, base: obj.scale.x, t0: performance.now(), dur: kind === "jet" ? 7000 : opts.fast ? 5500 : 8000, burst: false, done, tw: [] };
         if (kind === "gift") {
           assemble(obj);
           cur.y0 = id === "g3_castle" ? .75 : .9; cur.r0 = id === "g3_castle" ? -.35 : id === "g3_ring" ? 0 : -.5;
@@ -446,8 +447,18 @@
             sp.userData = { ph: Math.random() * 6.28, sp: 2 + Math.random() * 3, k: (.5 + Math.random() * .7) / s0 }; sp.scale.setScalar(0);
             obj.add(sp); cur.tw.push(sp);
           }
+          // × 10: the whole amount in one gold badge (one animation, never the same gift again and again)
+          const qty = Math.floor(Number(opts.qty) || 1);
+          if (qty > 1) {
+            const b = L.querySelector(".g3-ban");
+            b.innerHTML = `<span>${EMOJI[id] || "🎁"}</span><b class="g3-qty">× ${qty.toLocaleString("en-US")}</b>`;
+            setTimeout(() => cur?.obj === obj && b.classList.add("show"), cur.dur * .36);
+            setTimeout(() => b.classList.remove("show"), cur.dur * .84);
+          }
         } else {
-          const b = L.querySelector(".g3-ban"); b.querySelector("b").textContent = String(name || "").slice(0, 40);
+          const b = L.querySelector(".g3-ban");
+          b.innerHTML = `<span>✈️</span><b dir="auto"></b><span>VIP</span>`;
+          b.querySelector("b").textContent = String(name || "").slice(0, 40);
           setTimeout(() => cur?.obj === obj && b.classList.add("show"), 900);
           setTimeout(() => b.classList.remove("show"), 5600);
         }
@@ -541,7 +552,7 @@
     }
 
     return {
-      play: (id) => start(id, "gift"),
+      play: (id, opts) => start(id, "gift", null, opts),
       entrance: (name) => start("jet", "jet", name),
       thumb,
       stop: () => { finish(); clearDust(); renderer.clear(); },
@@ -563,10 +574,10 @@
     emoji: (id) => EMOJI[id] || "🎁",
     ready: () => engine().then(() => true).catch(() => false),
     // ▶️ a gift: resolves when it has finished (or right away if 3D can't run on this phone)
-    async play(id) {
+    async play(id, opts) {
       if (!(id in EMOJI)) return;
       stopped = false;
-      try { const e = await engine(); if (stopped) return; await e.play(id); } catch (e) { console.warn("3D gift", e); }
+      try { const e = await engine(); if (stopped) return; await e.play(id, opts); } catch (e) { console.warn("3D gift", e); }
     },
     // ✈️ the VIP jet flies in with the person's name
     async entrance(name) {
