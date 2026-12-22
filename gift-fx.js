@@ -1079,6 +1079,7 @@ function liveOnScreen() {
 }
 function stopAllGifts() {
   pending = 0; queueP = Promise.resolve(); parts = []; emitters = [];
+  try { window.Gifts3D?.stop(); } catch {}
   // silence every gift sound right now (the next gift wakes the sound up again)
   try { if (ac && ac.state === "running") ac.suspend(); } catch {}
   fx.querySelectorAll(":scope > :not(#tgfx-glow):not(#tgfx-c)").forEach((n) => { n.querySelectorAll("video").forEach((v) => { try { v.pause(); } catch {} }); n.remove(); });
@@ -1131,6 +1132,13 @@ function queueBig(g, to) {
   queueP = queueP.then(() => ready).then(() => { if (!liveOnScreen()) return; activeSize = SIZE[g.id] || 0; return g.run(g, to); })
     .catch((e) => console.warn("gift fx", e)).finally(() => { activeSize = 0; pending = Math.max(0, pending - 1); });
 }
+// 💎 the 11 gold 3D gifts (gifts-3d.js): each builds itself piece by piece in 3D, then flies away
+(window.Gifts3D?.list || []).forEach((id) => {
+  if (BY_ID[id]) return;
+  BY_ID[id] = { id, e: window.Gifts3D.emoji(id), tier: "special", s: "fanfare",
+    run: async () => { try { play("fanfare"); } catch {} await window.Gifts3D.play(id); } };
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden) window.Gifts3D?.stop(); });
 // 📏 the size the admin chose for each gift (from the admin panel); 0 / missing = the gift's own size
 const SIZE = {};
 let activeSize = 0;

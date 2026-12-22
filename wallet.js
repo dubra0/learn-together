@@ -227,6 +227,11 @@ async function openPaidGifts(given) {
 const GIFT_IMG = "/storage/v1/object/public/gift-images/";
 function giftPic(g) {
   const u = g.image_url;
+  // 💎 a gold 3D gift: its own 3D picture (drawn once on this phone, then kept); the emoji until it is ready
+  if (window.Gifts3D?.has(g.id)) {
+    const src = window.Gifts3D.cachedThumb(g.id) || "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="68" font-size="54" text-anchor="middle">${g.emoji || "🎁"}</text></svg>`);
+    return `<img class="pic" data-g3="${esc(g.id)}" src="${src}" alt="" decoding="async">`;
+  }
   if (typeof u === "string" && u.startsWith(CONFIG.SUPABASE_URL + GIFT_IMG)) return `<img class="pic" src="${esc(u)}" alt="" loading="lazy" decoding="async">`;
   return `<span class="e">${g.emoji}</span>`;
 }
@@ -251,6 +256,7 @@ function renderPaid(targets) {
   document.querySelectorAll("#sheet [data-tab]").forEach((b) => b.addEventListener("click", () => {
     W.tab = b.dataset.tab; W.chosen = W.catalog.find((g) => TIER_OF(g.id) === W.tab)?.id || null; renderPaid(targets);
   }));
+  window.Gifts3D?.fillThumbs($("#sheet"));
   if (wasOpen) { sh.scrollTop = keepTop; const gr = sh.querySelector(".pg-grid"); if (gr) gr.scrollTop = keepGrid; }
   document.querySelectorAll("#sheet [data-pg]").forEach((b) => b.addEventListener("click", () => {
     if (W.chosen === b.dataset.pg) return sendPaidGift(targets); // second tap sends

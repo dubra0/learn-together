@@ -17,7 +17,8 @@
     cash: '<rect x="2" y="6" width="20" height="12" rx="3"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/>',
   };
   const ic = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
-  const TABS = [["coins", "sh_coins"], ["id", "sh_id"], ["frames", "sh_frames"], ["cash", "sh_cash"]];
+  IC.jet = '<path d="M2 14l8-2 6-7c1-1 3-1 3 0s0 2-1 3l-7 6-2 8-2-1 0-6-4 1z"/>';
+  const TABS = [["coins", "sh_coins"], ["id", "sh_id"], ["frames", "sh_frames"], ["jet", "sh_jet"], ["cash", "sh_cash"]];
 
   const css = document.createElement("style");
   css.textContent = `
@@ -33,7 +34,7 @@
   #lt-shop .sh-top h1{flex:1;margin:0;font-size:1.35rem;font-weight:900;color:#f6efe0}
   .sh-bal{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(245,201,90,.3);font-weight:800;font-size:.9rem;color:#f6efe0}
   .sh-bal i{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7d1,#f5c95a 45%,#b47a1e)}
-  .sh-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 14px 10px;padding:5px;border-radius:18px;background:rgba(0,0,0,.35);border:1px solid rgba(245,201,90,.2)}
+  .sh-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:0 14px 10px;padding:5px;border-radius:18px;background:rgba(0,0,0,.35);border:1px solid rgba(245,201,90,.2)}
   .sh-tabs button{height:54px;border:0;border-radius:14px;background:none;color:#b9ad98;font:inherit;font-size:.74rem;font-weight:800;cursor:pointer;display:grid;place-items:center;padding:4px 0}
   .sh-tabs svg{width:21px;height:21px}
   .sh-tabs button{position:relative}
@@ -96,6 +97,7 @@
     if (k === "coins" || k === "cash") { if (typeof openWallet === "function") openWallet(); }
     else if (k === "id") window.PeopleSearch?.openNiceIds();
     else if (k === "frames") window.VipFrames?.openShop();
+    else if (k === "jet") window.VipJet?.render(body());
     setTimeout(() => { grabSheet(); if (k === "frames") grabFrames(); }, 0);
   }
   function open(k) {

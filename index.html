@@ -19,7 +19,7 @@ try { var lp = JSON.parse(sessionStorage.getItem("lt_page") || "null"); if (!lp 
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800;900&family=Manrope:wght@600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800;900&family=Manrope:wght@600;800&family=Cinzel:wght@900&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#f6f5fb; --card:#ffffff; --ink:#17142b; --muted:#6e6888; --line:#ebe8f5;
@@ -622,12 +622,74 @@ html.boot-feed #boot .b3{display:block}
 @keyframes bootShim{from{background-position:200% 0}to{background-position:-200% 0}}
 body:has(> .screen:not([hidden])) #boot{display:none}
 @media (prefers-reduced-motion:reduce){#boot .bk{animation:none}}
+/* ✨ the gold opening (once each time the app is opened): the app and the posts load behind it */
+#lt-intro{position:fixed;inset:0;z-index:1000;background:radial-gradient(circle at 50% 42%,#2c2210,#0a0806 62%,#050403);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .7s}
+#lt-intro.gone{opacity:0;pointer-events:none}
+#lt-intro svg{width:min(62vw,300px);overflow:visible}
+#lt-intro .ring{fill:none;stroke:url(#lti1);stroke-width:2.2;stroke-linecap:round;stroke-dasharray:400;stroke-dashoffset:400;animation:ltiDraw 1.6s ease-out forwards}
+#lt-intro .r2{animation-delay:.35s;stroke-width:1.2;opacity:.7}
+#lt-intro .r3{animation-delay:.6s;stroke-width:1.2;opacity:.7}
+#lt-intro .orb{transform-origin:100px 100px;animation:ltiSpin 6s linear infinite}
+#lt-intro .orb circle{fill:#fff3cf;filter:drop-shadow(0 0 4px #f5c95a)}
+#lt-intro .lt{font-family:Cinzel,"Times New Roman",serif;font-weight:900;font-size:44px;fill:url(#lti2);opacity:0;animation:ltiFade 1s .9s forwards}
+#lt-intro .nm{font-family:Cinzel,"Times New Roman",serif;font-weight:900;font-size:1.7rem;letter-spacing:.06em;background:linear-gradient(100deg,#8a5a1c,#f5c95a 30%,#fff6d6 50%,#f5c95a 70%,#8a5a1c);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;opacity:0;animation:ltiFade 1s 1.3s forwards,ltiShine 2.6s 1.3s linear infinite}
+#lt-intro .ld{width:46%;max-width:220px;height:3px;border-radius:3px;background:rgba(245,201,90,.15);overflow:hidden;opacity:0;animation:ltiFade .6s 1.4s forwards}
+#lt-intro .ld i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b8862b,#fff3cf,#b8862b);animation:ltiFill 2.6s 1.4s ease-in-out forwards}
+#lt-intro canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+@keyframes ltiDraw{to{stroke-dashoffset:0}}
+@keyframes ltiSpin{to{transform:rotate(360deg)}}
+@keyframes ltiFade{to{opacity:1}}
+@keyframes ltiShine{to{background-position:-220% 0}}
+@keyframes ltiFill{to{width:100%}}
 </style>
 <link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="new-look.css">
 </head>
 <body>
 <div id="boot" aria-hidden="true"><div class="bk b1"></div><div class="bk b2"></div><div class="bk b2"></div><div class="bk b2"></div><div class="bk b3"></div><div class="bk bar"></div></div>
+<div id="lt-intro" aria-hidden="true"><canvas></canvas>
+  <svg viewBox="0 0 200 200"><defs>
+    <linearGradient id="lti1" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#8a5a1c"/><stop offset=".5" stop-color="#fff3cf"/><stop offset="1" stop-color="#b8862b"/></linearGradient>
+    <linearGradient id="lti2" x1="0" x2="1"><stop offset="0" stop-color="#b8862b"/><stop offset=".5" stop-color="#fff3cf"/><stop offset="1" stop-color="#d9a441"/></linearGradient></defs>
+    <circle class="ring" cx="100" cy="100" r="62"/>
+    <ellipse class="ring r2" cx="100" cy="100" rx="86" ry="30" transform="rotate(-20 100 100)"/>
+    <ellipse class="ring r3" cx="100" cy="100" rx="86" ry="30" transform="rotate(25 100 100)"/>
+    <g class="orb"><circle cx="186" cy="100" r="3.5"/></g>
+    <text class="lt" x="100" y="116" text-anchor="middle">LT</text></svg>
+  <div class="nm">LEARN TOGETHER</div>
+  <div class="ld"><i></i></div></div>
+<script>
+// ✨ the gold opening: shown once each time the app is opened (not on every page change / reload in the same visit).
+// The app starts and the posts load BEHIND it; it fades away once the posts are drawn (at least ~2.4 s, at most ~5 s).
+(function () {
+  var el = document.getElementById("lt-intro");
+  try { if (sessionStorage.getItem("lt_intro")) { el.remove(); return; } sessionStorage.setItem("lt_intro", "1"); } catch (e) {}
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { el.remove(); return; }
+  var t0 = Date.now(), done = false, c = el.querySelector("canvas"), x = c.getContext("2d"), sp = [];
+  function hide() { if (done) return; done = true; el.classList.add("gone"); setTimeout(function () { el.remove(); }, 800); }
+  // gold sparks rising behind the logo
+  (function loop() {
+    if (done) return;
+    var w = c.width = c.clientWidth * 2, h = c.height = c.clientHeight * 2;
+    if (sp.length < 60) sp.push({ x: Math.random() * w, y: h + 10, v: .8 + Math.random() * 1.6, r: 1 + Math.random() * 2.5, a: 0 });
+    x.clearRect(0, 0, w, h); x.fillStyle = "#f5c95a"; x.shadowColor = "#f5c95a"; x.shadowBlur = 8;
+    sp.forEach(function (p) { p.y -= p.v; p.a = Math.min(1, p.a + .02); x.globalAlpha = p.a * Math.max(0, p.y / h); x.beginPath(); x.arc(p.x, p.y, p.r, 0, 7); x.fill(); });
+    sp = sp.filter(function (p) { return p.y > -10; });
+    requestAnimationFrame(loop);
+  })();
+  // ready = the posts are drawn, or another page is showing (sign-in, a room, …)
+  function ready() {
+    if (document.querySelector("#feed-list .reel:not(.reel-empty)")) return true;
+    var s = document.querySelector("body > .screen:not([hidden])");
+    return !!s && !document.querySelector("#tab-feed:not([hidden])");
+  }
+  var iv = setInterval(function () {
+    var ms = Date.now() - t0;
+    if ((ms > 2400 && ready()) || ms > 5000) { clearInterval(iv); hide(); }
+  }, 150);
+  el.addEventListener("click", function () { if (Date.now() - t0 > 1200) { clearInterval(iv); hide(); } });
+})();
+</script>
 
 <!-- ============ Onboarding ============ -->
 <section id="screen-onboarding" class="screen" hidden>
@@ -963,6 +1025,7 @@ body:has(> .screen:not([hidden])) #boot{display:none}
 <script src="topics.js"></script>
 <script src="app.js"></script>
 <script src="gifts-local.js"></script>
+<script src="gifts-3d.js"></script>
 <script src="gift-fx.js"></script>
 <script src="wallet.js"></script>
 <script src="video-stats.js"></script>
@@ -996,6 +1059,7 @@ body:has(> .screen:not([hidden])) #boot{display:none}
 <script src="levels.js"></script>
 <script src="vip-frames.js"></script>
 <script src="shop.js"></script>
+<script src="vip-jet.js"></script>
 <script src="polish.js"></script>
 <script src="extras.js"></script>
 </body>
