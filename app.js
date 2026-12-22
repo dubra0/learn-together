@@ -566,10 +566,14 @@ function roomsCacheGet() {
 }
 async function fetchRoomRows() {
   const f = roomFilter, lv = roomLevel;
-  let q = sb.from("rooms").select("*").eq("is_live", true).order("created_at", { ascending: false }).limit(100);
+  await syncClock();
+  // lives whose host's app is gone don't take one of the 100 places (planned lives stay)
+  const old = new Date(srvNow() - LIVE_GONE).toISOString(), nowIso = new Date(srvNow()).toISOString();
+  let q = sb.from("rooms").select("*").eq("is_live", true).or(`last_seen.is.null,last_seen.gt."${old}",starts_at.gt."${nowIso}"`)
+    .order("created_at", { ascending: false }).limit(100);
   if (f) q = q.eq("language", f);
   if (lv) q = q.eq("level", lv);
-  const [res] = await Promise.all([q, syncClock()]);
+  const res = await q;
   if (!res.error && !f && !lv) { try { localStorage.setItem(ROOMS_CACHE, JSON.stringify({ at: Date.now(), rows: (res.data || []).slice(0, 40) })); } catch {} }
   return res;
 }
@@ -601,8 +605,8 @@ function paintRooms(data, cached) {
   $("#upcoming-wrap").hidden = !upcoming.length;
   $("#upcoming-list").innerHTML = upcoming.map(roomCard).join("");
   const all = [...live, ...upcoming];
-  // ⚡ the first lives on the list get their entry ticket already (kept 90 s), so tapping one opens it at once
-  if (!lk && currentTab === "rooms" && !document.hidden) live.filter((r) => !r.locked && r.host_id !== me?.id).slice(0, 3).forEach((r) => prefetchToken(r.id, null));
+  // ⚡ the entry ticket is asked for the moment a finger touches a live (see pointerdown below) — not for every
+  // live on the list: with thousands of phones that was hundreds of needless server calls every second
   document.querySelectorAll("#tab-rooms [data-join]").forEach((b) =>
     b.addEventListener("click", async () => {
       liveMode = false;
@@ -661,22 +665,43 @@ async function startScheduled(r) {
 }
 function subscribeRooms() {
   if (listChannel) return;
-  listChannel = sb.channel("rooms-list")
-    .on("postgres_changes", { event: "*", schema: "public", table: "rooms" }, (payload) => {
+  // ⚡ made for thousands of lives: before, EVERY change of EVERY live (each host's "I'm here" beat too) was sent to
+  // EVERY phone. Now a phone only hears about new lives of people it follows; the open live has its own line (watchRoom)
+  // and the list is asked for again every 20–30 s while it is on the screen.
+  listChannel = true;
+  const ids = [...following].slice(0, 100);   // the server allows 100 people in one filter
+  if (ids.length) {
+    listChannel = sb.channel("rooms-list")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "rooms", filter: `host_id=in.(${ids.join(",")})` }, (payload) => {
+        const row = payload.new;
+        if (row && following.has(row.host_id) && row.host_id !== me.id && !blocked.has(row.host_id) && !currentRoom) {
+          toast(t("startedRoom", { name: row.host_name }), t("joinNow"), () => joinRoom(row));
+        }
+        if (!$("#screen-main").hidden && currentTab === "rooms") reloadRoomsSoon();
+      })
+      .subscribe();
+  }
+  // every phone asks at its own moment, so thousands of phones never ask in the same second
+  const again = () => setTimeout(() => {
+    if (!document.hidden && !$("#screen-main").hidden && currentTab === "rooms") loadRooms();
+    again();
+  }, 20000 + Math.random() * 10000);
+  again();
+}
+/* 📡 the live I am in: its end and its note (only this one live, not all of them) */
+let roomChannel = null;
+function watchRoom(id) {
+  unwatchRoom();
+  roomChannel = sb.channel("room-" + id)
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "rooms", filter: `id=eq.${id}` }, (payload) => {
       const row = payload.new;
-      if (payload.eventType === "INSERT" && row && following.has(row.host_id) && row.host_id !== me.id && !blocked.has(row.host_id) && !currentRoom) {
-        toast(t("startedRoom", { name: row.host_name }), t("joinNow"), () => joinRoom(row));
-      }
-      if (currentRoom && row && row.id === currentRoom.id && row.is_live === false && row.host_id !== me.id) {
-        toast(t("roomEnded")); leaveRoom(); return;
-      }
+      if (!row || !currentRoom || row.id !== currentRoom.id) return;
+      if (row.is_live === false && row.host_id !== me.id) { toast(t("roomEnded")); leaveRoom(); return; }
       window.RoomsPlus?.update(row); // 📝 the host changed the note
-      if (!$("#screen-main").hidden && currentTab === "rooms") reloadRoomsSoon();
     })
     .subscribe();
-  // drop rooms whose host disappeared, even when nothing else changes
-  setInterval(() => { if (!$("#screen-main").hidden && currentTab === "rooms") loadRooms(); }, 30000);
 }
+function unwatchRoom() { const c = roomChannel; roomChannel = null; if (c) { try { sb.removeChannel(c); } catch {} } }
 let reloadTimer = null;
 function reloadRoomsSoon() { clearTimeout(reloadTimer); reloadTimer = setTimeout(loadRooms, 1500); }
 
@@ -1799,6 +1824,8 @@ async function joinRoom(row, code) {
   }
   if (!row || lk) return;
   if (profile?.banned) return toast(t("e_banned"));
+  if (!window.LivekitClient && !(await voiceLib())) return showVoiceHelp(t("loadFail"), roomLink({ ...row, join_code: code || row.join_code }));
+  if (lk) return;
   if (!LivekitClient.isBrowserSupported()) return showVoiceHelp(t("browserUnsupported"), roomLink({ ...row, join_code: code || row.join_code }));
   currentRoom = row; currentCode = code || row.join_code || null;
   replyTo = null; $("#reply-bar").hidden = true; pendingInvites.clear();
@@ -1967,7 +1994,8 @@ async function joinRoom(row, code) {
     $("#mic-btn").disabled = false;
     addSystem(t("connected"));
     window.showEntranceFor?.(me.id); // 🎉 Lv 25+: my own name shows for 2 s too
-    if (amHost()) startHeartbeat();
+    startHeartbeat();   // host: "I'm here"; viewer: now and then "is the live still open?"
+    watchRoom(row.id);
     applyBlockToRoom(); updateAudioUnlock(); renderPeople(); renderTopic();
     startPractice();
     showLiveHint();
@@ -1985,6 +2013,22 @@ async function joinRoom(row, code) {
 /* ⚡ faster lives and calls
    - the voice server's door is "warmed up" while you look at Rooms / Call (the first join is no longer slow)
    - touching "Join" already asks for the entry ticket, so it is ready when the finger lifts */
+// 🎙️ the voice library loads beside the app (index.html, "async"), so the app opens without waiting for it.
+// Whoever needs it before it is here waits for it here (up to 15 s); a failed download is tried once more.
+let voiceLibP = null;
+function voiceLib() {
+  if (window.LivekitClient) return Promise.resolve(true);
+  if (voiceLibP) return voiceLibP;
+  voiceLibP = new Promise((done) => {
+    const t0 = Date.now(); let retried = false;
+    const iv = setInterval(() => {
+      const old = document.getElementById("lk-lib");
+      if (window.LivekitClient || Date.now() - t0 > 15000) { clearInterval(iv); voiceLibP = null; done(!!window.LivekitClient); }
+      else if (!retried && old?.dataset.failed) { retried = true; const s = document.createElement("script"); s.src = old.src; document.head.appendChild(s); }
+    }, 50);
+  });
+  return voiceLibP;
+}
 let warmAt = 0;
 function warmVoice() {
   if (!sb || !me || Date.now() - warmAt < 4 * 60e3) return;
@@ -2075,11 +2119,15 @@ function startHeartbeat() {
       });
     } catch { return []; }
   };
-  let viewerBeats = 0;
+  let viewerBeats = 0, sentAt = 0, sentMics = "";
   const beat = () => {
     if (!currentRoom) return;
-    // 👀 people watching: every 40 s a tiny check that the live is still open (if the host ended it, everyone leaves)
-    if (!amHost()) { if (++viewerBeats % 2 === 0) liveStillOpen(lk); return; }
+    // 👀 people watching: every 2 minutes a tiny check that the live is still open (its end also arrives by itself, at once)
+    if (!amHost()) { if (++viewerBeats % 6 === 0) liveStillOpen(lk); return; }
+    // written at least once a minute, or at once (≤ 20 s) when somebody's mic changed — a third of the writes of before
+    const mics = window.__noSpeakersCol ? "" : JSON.stringify(micPeople());
+    if (mics === sentMics && Date.now() - sentAt < 55000) return;
+    sentMics = mics; sentAt = Date.now();
     const row = { last_seen: new Date().toISOString() };
     if (!window.__noSpeakersCol) row.speakers = micPeople();
     sb.from("rooms").update(row).eq("id", currentRoom.id).then(({ error }) => {
@@ -2897,6 +2945,7 @@ async function leaveRoom(stay) {
   hostAutoMuted = false;
   clearInterval(practiceTimer); practiceTimer = null;
   clearInterval(heartbeatTimer); heartbeatTimer = null;
+  unwatchRoom();
   stopBattleState();
   stopCamHardware();
   closeVideoViewer();
@@ -3138,8 +3187,9 @@ async function openDm(otherId) {
     sb.rpc("can_message", { p_other: otherId }),
     sb.from("messages").select("*")
       .or(`and(sender.eq.${me.id},receiver.eq.${otherId}),and(sender.eq.${otherId},receiver.eq.${me.id})`)
-      .order("created_at", { ascending: true }).limit(300),
+      .order("created_at", { ascending: false }).limit(300),   // the NEWEST 300 (before: the oldest 300, so a long chat hid its new messages)
   ]);
+  msgs.data?.reverse();
   dmCanSend = can.data === true;
   $("#dm-locked").hidden = dmCanSend; $("#dm-locked").textContent = t("mutualOnly");
   $("#dm-form").hidden = !dmCanSend;
@@ -3496,6 +3546,7 @@ function allowSound() {
 ["pointerdown", "touchend", "keydown"].forEach((ev) => document.addEventListener(ev, allowSound, { capture: true, passive: true }));
 // play with sound if the phone lets us, otherwise silent (sound comes at the first touch)
 function playReel(v) {
+  if (v.dataset.fsrc) { v.src = v.dataset.fsrc; delete v.dataset.fsrc; }   // its memory was given back while it was far away
   v.muted = !!v.dataset.nosound;
   return v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
 }
@@ -3557,7 +3608,7 @@ function wireReels(root) {
       }, 340);
     });
   });
-  root.querySelectorAll("video.reel-video").forEach((v) => reelObserver().observe(v));
+  root.querySelectorAll("video.reel-video").forEach((v) => { reelObserver().observe(v); farObserver().observe(v); });
   root.querySelectorAll(".reel[data-post]").forEach((el) => { if (el.querySelector(".reel-bg[data-bg], video.reel-video[preload='none']")) nearObserver().observe(el); });
   window.PostEditor?.decorate(root);   // ✂️ texts on the post + play only the trimmed part
   window.FeedPlus?.wire(root);         // 🔖 save · 🔁 repost · 👁 views on photo/text posts
@@ -3575,6 +3626,21 @@ function nearObserver() {
     if (v && !slowNet) v.preload = "metadata";
   }), { root: $("#tab-feed"), rootMargin: "150% 0px" });
   return _nearObs;
+}
+/* 🧹 a video more than 5 screens away gives its memory back (its picture stays) and is loaded again when it comes near,
+   so scrolling through hundreds or thousands of posts doesn't fill the phone */
+let _farObs = null;
+function farObserver() {
+  if (_farObs) return _farObs;
+  _farObs = new IntersectionObserver((entries) => entries.forEach((en) => {
+    const v = en.target;
+    if (en.isIntersecting) { if (v.dataset.fsrc) { v.src = v.dataset.fsrc; delete v.dataset.fsrc; } return; }
+    const src = v.getAttribute("src");
+    // nothing loaded yet, or the whole feed is just hidden (another section is open): nothing to give back
+    if (!src || v.readyState === 0 || !en.boundingClientRect.height || $("#tab-feed").hidden || $("#screen-main").hidden) return;
+    v.dataset.fsrc = src; v.pause(); v.removeAttribute("src"); v.load();
+  }), { root: $("#tab-feed"), rootMargin: "500% 0px" });
+  return _farObs;
 }
 /* play the video that is on screen, pause the others; count a view after 1.5 s of watching */
 let _reelObs = null;
@@ -4338,6 +4404,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   const hadSw = !!navigator.serviceWorker.controller, swOpenedAt = Date.now();
   let swReloaded = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (location.hostname === "localhost") return;   // the phone app: its files are inside the app, no second opening needed
     if (!hadSw || swReloaded || Date.now() - swOpenedAt > 20000) return;
     if (typeof currentRoom !== "undefined" && currentRoom) return;
     if (typeof RC !== "undefined" && RC && (RC.poll || RC.timer)) return;

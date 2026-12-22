@@ -19,7 +19,7 @@ try { var lp = JSON.parse(sessionStorage.getItem("lt_page") || "null"); if (!lp 
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800;900&family=Manrope:wght@600;800&family=Cinzel:wght@900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800;900&family=Manrope:wght@600;800&family=Cinzel:wght@900&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><!-- ⚡ the app never waits for the fonts -->
 <style>
 :root{
   --bg:#f6f5fb; --card:#ffffff; --ink:#17142b; --muted:#6e6888; --line:#ebe8f5;
@@ -623,18 +623,18 @@ html.boot-feed #boot .b3{display:block}
 body:has(> .screen:not([hidden])) #boot{display:none}
 @media (prefers-reduced-motion:reduce){#boot .bk{animation:none}}
 /* ✨ the gold opening (once each time the app is opened): the app and the posts load behind it */
-#lt-intro{position:fixed;inset:0;z-index:1000;background:radial-gradient(circle at 50% 42%,#2c2210,#0a0806 62%,#050403);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .7s}
+#lt-intro{position:fixed;inset:0;z-index:1000;background:radial-gradient(circle at 50% 42%,#2c2210,#0a0806 62%,#050403);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .35s}
 #lt-intro.gone{opacity:0;pointer-events:none}
 #lt-intro svg{width:min(62vw,300px);overflow:visible}
-#lt-intro .ring{fill:none;stroke:url(#lti1);stroke-width:2.2;stroke-linecap:round;stroke-dasharray:400;stroke-dashoffset:400;animation:ltiDraw 1.6s ease-out forwards}
-#lt-intro .r2{animation-delay:.35s;stroke-width:1.2;opacity:.7}
-#lt-intro .r3{animation-delay:.6s;stroke-width:1.2;opacity:.7}
+#lt-intro .ring{fill:none;stroke:url(#lti1);stroke-width:2.2;stroke-linecap:round;stroke-dasharray:400;stroke-dashoffset:400;animation:ltiDraw .8s ease-out forwards}
+#lt-intro .r2{animation-delay:.1s;stroke-width:1.2;opacity:.7}
+#lt-intro .r3{animation-delay:.2s;stroke-width:1.2;opacity:.7}
 #lt-intro .orb{transform-origin:100px 100px;animation:ltiSpin 6s linear infinite}
 #lt-intro .orb circle{fill:#fff3cf;filter:drop-shadow(0 0 4px #f5c95a)}
-#lt-intro .lt{font-family:Cinzel,"Times New Roman",serif;font-weight:900;font-size:44px;fill:url(#lti2);opacity:0;animation:ltiFade 1s .9s forwards}
-#lt-intro .nm{font-family:Cinzel,"Times New Roman",serif;font-weight:900;font-size:1.7rem;letter-spacing:.06em;background:linear-gradient(100deg,#8a5a1c,#f5c95a 30%,#fff6d6 50%,#f5c95a 70%,#8a5a1c);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;opacity:0;animation:ltiFade 1s 1.3s forwards,ltiShine 2.6s 1.3s linear infinite}
-#lt-intro .ld{width:46%;max-width:220px;height:3px;border-radius:3px;background:rgba(245,201,90,.15);overflow:hidden;opacity:0;animation:ltiFade .6s 1.4s forwards}
-#lt-intro .ld i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b8862b,#fff3cf,#b8862b);animation:ltiFill 2.6s 1.4s ease-in-out forwards}
+#lt-intro .lt{font-family:Cinzel,"Times New Roman",serif;font-weight:900;font-size:44px;fill:url(#lti2);opacity:0;animation:ltiFade .4s .1s forwards}
+#lt-intro .nm{font-family:Cinzel,"Times New Roman",serif;font-weight:900;font-size:1.7rem;letter-spacing:.06em;background:linear-gradient(100deg,#8a5a1c,#f5c95a 30%,#fff6d6 50%,#f5c95a 70%,#8a5a1c);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;opacity:0;animation:ltiFade .4s .2s forwards,ltiShine 2.6s .2s linear infinite}
+#lt-intro .ld{width:46%;max-width:220px;height:3px;border-radius:3px;background:rgba(245,201,90,.15);overflow:hidden;opacity:0;animation:ltiFade .3s .3s forwards}
+#lt-intro .ld i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b8862b,#fff3cf,#b8862b);animation:ltiFill 1.8s .3s ease-out forwards}
 #lt-intro canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 @keyframes ltiDraw{to{stroke-dashoffset:0}}
 @keyframes ltiSpin{to{transform:rotate(360deg)}}
@@ -660,19 +660,19 @@ body:has(> .screen:not([hidden])) #boot{display:none}
   <div class="ld"><i></i></div></div>
 <script>
 // ✨ the gold opening: shown once each time the app is opened (not on every page change / reload in the same visit).
-// The app starts and the posts load BEHIND it; it fades away once the posts are drawn (at least ~2.4 s, at most ~5 s).
+// The app starts and the posts load BEHIND it; it fades away once the posts are drawn (at least ~0.9 s, at most ~2.5 s).
 (function () {
   var el = document.getElementById("lt-intro");
   try { if (sessionStorage.getItem("lt_intro")) { el.remove(); return; } sessionStorage.setItem("lt_intro", "1"); } catch (e) {}
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) { el.remove(); return; }
   var t0 = Date.now(), done = false, c = el.querySelector("canvas"), x = c.getContext("2d"), sp = [];
-  function hide() { if (done) return; done = true; el.classList.add("gone"); setTimeout(function () { el.remove(); }, 800); }
-  // gold sparks rising behind the logo
-  (function loop() {
+  function hide() { if (done) return; done = true; el.classList.add("gone"); setTimeout(function () { el.remove(); }, 400); }
+  // gold sparks rising behind the logo (light: one canvas size, no blur — the phone is busy starting the app; none on weak phones)
+  var w = c.width = c.clientWidth, h = c.height = c.clientHeight;
+  if (!document.documentElement.classList.contains("lowend")) (function loop() {
     if (done) return;
-    var w = c.width = c.clientWidth * 2, h = c.height = c.clientHeight * 2;
-    if (sp.length < 60) sp.push({ x: Math.random() * w, y: h + 10, v: .8 + Math.random() * 1.6, r: 1 + Math.random() * 2.5, a: 0 });
-    x.clearRect(0, 0, w, h); x.fillStyle = "#f5c95a"; x.shadowColor = "#f5c95a"; x.shadowBlur = 8;
+    if (sp.length < 40) sp.push({ x: Math.random() * w, y: h * (.4 + Math.random() * .6), v: .6 + Math.random() * 1.2, r: .6 + Math.random() * 1.4, a: 0 });
+    x.clearRect(0, 0, w, h); x.fillStyle = "#f5c95a";
     sp.forEach(function (p) { p.y -= p.v; p.a = Math.min(1, p.a + .02); x.globalAlpha = p.a * Math.max(0, p.y / h); x.beginPath(); x.arc(p.x, p.y, p.r, 0, 7); x.fill(); });
     sp = sp.filter(function (p) { return p.y > -10; });
     requestAnimationFrame(loop);
@@ -685,9 +685,9 @@ body:has(> .screen:not([hidden])) #boot{display:none}
   }
   var iv = setInterval(function () {
     var ms = Date.now() - t0;
-    if ((ms > 2400 && ready()) || ms > 5000) { clearInterval(iv); hide(); }
-  }, 150);
-  el.addEventListener("click", function () { if (Date.now() - t0 > 1200) { clearInterval(iv); hide(); } });
+    if ((ms > 900 && ready()) || ms > 2500) { clearInterval(iv); hide(); }
+  }, 60);
+  el.addEventListener("click", function () { if (Date.now() - t0 > 300) { clearInterval(iv); hide(); } });
 })();
 </script>
 
@@ -1020,7 +1020,7 @@ body:has(> .screen:not([hidden])) #boot{display:none}
 <input type="file" id="video-input" accept="video/mp4,video/webm,video/quicktime,video/*" hidden>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.22.4/dist/livekit-client.umd.js"></script>
+<script id="lk-lib" async src="https://cdn.jsdelivr.net/npm/livekit-client@2.22.4/dist/livekit-client.umd.js" onerror="this.dataset.failed=1"></script>
 <script src="i18n.js"></script>
 <script src="topics.js"></script>
 <script src="app.js"></script>

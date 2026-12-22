@@ -1,7 +1,9 @@
 // Service worker: makes the app open fast even on weak internet. Never caches Supabase / LiveKit traffic.
 //  - app files: try the internet for the newest version, but if it takes more than 2.5 s use the saved copy
 //  - libraries with a fixed version (jsdelivr) and fonts: never change, so always from the saved copy
-const CACHE = "talk-together-v125";
+const CACHE = "talk-together-v126";
+// 📱 inside the Android app every file and gift video is already in the app: nothing to download or keep a second time
+const IN_APP = self.location.hostname === "localhost";
 // 🎁 gift videos + sounds come WITH the app: downloaded once when the app is installed/opened, then kept on the phone.
 // They have their own box (not emptied on app updates). A new or changed gift video → add/rename it here and bump GIFTS.
 const GIFTS = "learn-together-gifts-v1";
@@ -21,6 +23,7 @@ function trimMedia() {
 const FOREVER = ["cdn.jsdelivr.net", "fonts.gstatic.com", "fonts.googleapis.com"];
 
 self.addEventListener("install", (e) => {
+  if (IN_APP) { e.waitUntil(self.skipWaiting()); return; }
   // "reload" = take the files fresh from the internet, never an older copy the browser still remembers
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
@@ -40,6 +43,7 @@ const isSlow = () => { const c = self.navigator && navigator.connection; return 
 // fetch the gift files that are not saved yet, one by one (a missing file never stops the others).
 // On weak internet they wait (a gift not saved yet still plays: it then loads when it is sent).
 async function saveGifts() {
+  if (IN_APP) return;
   try { const r = await (await caches.open("lt-prefs")).match("net.json"); if (r) slowNet = !!(await r.json()).slow; } catch {}
   const box = await caches.open(GIFTS);
   for (const f of GIFT_FILES) {
@@ -143,7 +147,7 @@ self.addEventListener("fetch", (e) => {
     }));
     return;
   }
-  if (url.origin !== location.origin) return;
+  if (url.origin !== location.origin || IN_APP) return;
 
   // 🎁 gift videos / sounds: the saved copy first (instant, no internet), the internet only if it isn't saved yet.
   // A video asking for just a part of the file (Range) goes straight to the internet — a saved whole file can't answer that.

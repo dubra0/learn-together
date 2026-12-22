@@ -336,6 +336,7 @@ async function rcDropMic() {   // give the microphone back (search cancelled / c
   try { const tr = await p; tr?.stop(); } catch {}
 }
 async function rcSearch() {
+  if (!window.LivekitClient && !(await voiceLib())) return toast(t("loadFail"));
   if (!RC.st || !RC.st.o_adult) {
     await rcLoadStatus();
     if (!RC.st?.o_adult) { const ok = await rcAskAdult(); if (!ok) return; RC.st && (RC.st.o_adult = true); }
@@ -344,9 +345,14 @@ async function rcSearch() {
   rcPrepMic();   // ⚡ the microphone is opened while we look for someone, so the voice starts the moment you are matched
   let f = 0; clearInterval(RC.flagT);
   RC.flagT = setInterval(() => { const x = document.getElementById("rc-flags"); if (x) x.textContent = RC_FLAGS[f++ % RC_FLAGS.length]; }, 450);
-  let busy = false;
+  let busy = false, lastAsk = 0;
+  const since = Date.now();
   const tick = async () => {
     if (busy) return;   // never two questions at the same time
+    // the first 10 s: every 0.7 s; then 1.5 s; after a minute 3 s (long waits don't load the server)
+    const waited = Date.now() - since, gap = waited < 10e3 ? 0 : waited < 60e3 ? 1400 : 2800;
+    if (Date.now() - lastAsk < gap) return;
+    lastAsk = Date.now();
     busy = true;
     let data, error;
     try { ({ data, error } = await sb.rpc("rc_join")); } finally { busy = false; }

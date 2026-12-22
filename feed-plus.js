@@ -249,8 +249,8 @@
       const who = e.target.closest("[data-person]");
       if (who) openProfile(who.dataset.person);
     });
-    const { data } = await sb.from("post_comments").select("*").eq("post_id", postId).order("created_at", { ascending: true }).limit(300);
-    rows = (data || []).filter((c) => !blocked.has(c.user_id));
+    const { data } = await sb.from("post_comments").select("*").eq("post_id", postId).order("created_at", { ascending: false }).limit(300);   // the newest 300
+    rows = (data || []).reverse().filter((c) => !blocked.has(c.user_id));
     const missing = [...new Set(rows.map((c) => c.user_id))].filter((id) => !profileCache.has(id));
     if (missing.length) { const r = await sb.from("profiles").select(PROFILE_COLS).in("id", missing); (r.data || []).forEach((p) => profileCache.set(p.id, p)); }
     if (rows.length) {
