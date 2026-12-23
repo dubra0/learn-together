@@ -44,7 +44,13 @@
       ce_bad: "البريد غير صحيح. مثال: you@gmail.com", ce_same: "هذا بريدك الحالي.", ce_taken: "هذا البريد مرتبط بحساب آخر.", ce_wait: "محاولات كثيرة. انتظر دقيقة ثم حاول مجدداً.",
       ce_wrong: "الرمز خاطئ أو منتهي.", ce_done: "✅ تم تغيير البريد", ce_old: "حساب Google القديم ما زال مرتبطاً. يرجى مراسلة الدعم.", ce_fail: "حدث خطأ: " },
   };
-  try { I18N.en.st_account = "My account"; I18N.ckb.st_account = "ئەکاونتەکەم"; I18N.ar.st_account = "حسابي"; } catch {}
+  // (stories.js also uses the word key "st_mine" = "My story", so "my things" has its own key)
+  try {
+    for (const l of Object.keys(I18N)) I18N[l].st_things = (S2[l] || S2.en).st_mine;
+    Object.assign(I18N.en, { st_account: "My account", st_danger: "Log out & delete" });
+    Object.assign(I18N.ckb, { st_account: "ئەکاونتەکەم", st_prefs: "ئاگادارکردنەوە و ئۆنلاین", st_danger: "چوونەدەرەوە و سڕینەوە" });
+    Object.assign(I18N.ar, { st_account: "حسابي", st_danger: "الخروج والحذف" });
+  } catch {}
   try { for (const l of Object.keys(I18N)) Object.assign(I18N[l], S3[l] || S3.en); } catch {}
 
   const css = document.createElement("style");
@@ -60,6 +66,14 @@
   .sp-acc div{flex:1;min-width:0;display:grid;gap:2px;text-align:start}
   .sp-acc b{font-size:.98rem;font-weight:800;color:inherit;overflow-wrap:anywhere;text-align:start}
   .sp-acc span{font-size:.82rem;color:inherit;opacity:.8}
+  #settings-body > .stc[hidden]{display:none}
+  #settings-body > .stc[data-page] > h3{display:none}   /* the name is already at the top of the page */
+  .st-hub .menu > button{display:flex;align-items:center;gap:14px;width:100%;min-height:66px;padding:10px;text-align:start}
+  .st-hub i{width:44px;height:44px;flex:none;border-radius:14px;display:grid;place-items:center;font-style:normal;font-size:1.25rem;background:linear-gradient(180deg,rgba(247,217,139,.35),rgba(217,164,65,.18));border:1px solid rgba(226,182,90,.55)}
+  .st-hub .nm{flex:1;min-width:0;display:grid;gap:2px}
+  .st-hub .nm b{font-size:1.02rem;font-weight:800}
+  .st-hub .sub{font-size:.8rem;font-weight:600;opacity:.72;overflow-wrap:anywhere}
+  .st-hub .sub[hidden]{display:none}
   .sp-theme{display:flex;gap:6px;margin-inline-start:auto}
   .sp-theme button{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:5px 10px;font:inherit;font-size:.78rem;font-weight:800;cursor:pointer}
   .sp-theme button.on{border-color:var(--brand);background:var(--soft);color:var(--brand)}
@@ -151,6 +165,23 @@
         new MutationObserver(sync).observe(st, { childList: true, characterData: true, subtree: true });
       });
     },
+    // 📑 Settings = a short list of sections. Every section is already in the page (so all its buttons are wired), only hidden.
+    pages() {
+      const body = document.getElementById("settings-body"); if (!body) return;
+      const all = [...body.querySelectorAll(":scope > .stc[data-page]")];
+      const u = (typeof me !== "undefined" && me) || {};
+      const sub = { account: /privaterelay\.appleid\.com$/i.test(u.email || "") ? "" : u.email || "", lang: document.querySelector("#me-lang option:checked")?.textContent.trim() || "" };
+      body.insertAdjacentHTML("afterbegin", `<nav class="stc st-hub"><div class="menu">${all.map((s) => `<button type="button" data-open="${s.dataset.page}">
+        <i>${s.dataset.icon}</i><span class="nm"><b>${esc(s.dataset.title)}</b><span class="sub" ${sub[s.dataset.page] ? "" : "hidden"}><bdi>${esc(sub[s.dataset.page] || "")}</bdi></span></span><span class="chev">›</span></button>`).join("")}</div></nav>`);
+      body.querySelector(".st-hub").addEventListener("click", (e) => { const b = e.target.closest("[data-open]"); if (b) SettingsPlus.openPage(b.dataset.open); });
+      showPage("");
+    },
+    // open one section (noStep: the phone's Back step for it is already there)
+    openPage(key, noStep) {
+      if (!document.querySelector(`#settings-body > .stc[data-page="${key}"]`)) return;
+      if (!noStep) history.pushState({ lt: "set", at: Date.now() }, "");
+      showPage(key);
+    },
     async wire() {
       document.getElementById("sp-theme")?.addEventListener("click", (e) => {
         const b = e.target.closest("[data-tm]"); if (!b) return;
@@ -175,6 +206,22 @@
       }
     },
   };
+
+  let page = "";   // the section that is open now ("" = the list)
+  function showPage(key) {
+    page = key;
+    const scr = document.getElementById("screen-settings"), body = document.getElementById("settings-body");
+    body.querySelectorAll(":scope > .stc").forEach((s) => { s.hidden = key ? s.dataset.page !== key : !s.classList.contains("st-hub"); });
+    const title = scr.querySelector(".appbar .title");
+    title.textContent = key ? body.querySelector(`:scope > .stc[data-page="${key}"]`).dataset.title : t("settings");
+    window.scrollTo(0, 0);
+  }
+  // ‹ inside a section goes back to the list, not out of Settings (the phone's own Back presses this same button: swipe-back.js)
+  document.getElementById("screen-settings")?.addEventListener("click", (e) => {
+    if (!page || !e.target.closest("[data-back]")) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    if (e.isTrusted && history.state?.lt === "set") history.back(); else showPage("");
+  }, true);
 
   /* ---------- ✉️ move my account to another email (Gmail or any other) ----------
      The new email gets a code; with Supabase's "Secure email change" ON the old email gets one too, so someone
@@ -246,6 +293,7 @@
     try { await freshMe(); } catch {}
     if (close) closeSheet();
     const card = document.getElementById("sp-acc"); if (card) card.outerHTML = SettingsPlus.accountHtml();
+    const row = document.querySelector('.st-hub [data-open="account"] .sub'); if (row) { row.innerHTML = `<bdi>${esc(me.email || "")}</bdi>`; row.hidden = !me.email; }
     toast(left ? t("ce_old") : t("ce_done"));
   }
 
