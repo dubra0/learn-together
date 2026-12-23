@@ -119,6 +119,7 @@ function errText(code, fallback) { return code && I18N.en["e_" + code] ? t("e_" 
 
 /* ---------- screens + bottom sheet ---------- */
 function show(id) {
+  if (window.Shop?.isTab()) Shop.close(true, true);   // 🛒 the shop section gives way to any page that opens
   if (id !== "screen-main") pauseReels();
   document.querySelectorAll("body > .screen").forEach((s) => (s.hidden = s.id !== id));
   document.getElementById("boot")?.remove();   // the loading look is no longer needed
@@ -464,6 +465,9 @@ function renderTopbar() {
 }
 $("#top-me").addEventListener("click", () => goMain("me"));
 $("#tabbar").addEventListener("click", (e) => {
+  if (e.target.closest("#tab-shop")) { window.Shop?.openTab(); return; } // 🛒 the shop, with this bar still under it
+  const inShop = window.Shop?.isTab();
+  if (inShop) Shop.close(!!e.target.closest("[data-tab]"));
   if (e.target.closest("#tab-call")) { if (typeof openRandomCall === "function") openRandomCall(); return; } // 📞 the middle button
   const b = e.target.closest("[data-tab]");
   if (b) goMain(b.dataset.tab);

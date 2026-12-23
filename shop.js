@@ -62,10 +62,22 @@
   #lt-shop #vf-shop .vf-back,#lt-shop #vf-shop .vf-grab{display:none}
   #lt-shop #vf-shop .vf-panel{position:static;max-height:none;overflow:visible;background:none;border:0;padding:0;animation:none}
   #lt-shop #vf-shop .vf-panel h2{display:none}
+  /* 🛒 opened from the row at the bottom: a section like the others, the row stays on top of it */
+  #lt-shop.as-tab{z-index:29;animation:shFade .2s ease-out}
+  @keyframes shFade{from{opacity:0}}
+  #lt-shop.as-tab .sh-back{display:none}
+  #lt-shop.as-tab .sh-body{padding-bottom:calc(var(--tabbar) + 36px + env(safe-area-inset-bottom))}
+  body.shop-tab .tabbar{background:rgba(20,14,28,.92)!important;border-color:rgba(245,201,90,.25)!important}
+  body.shop-tab .tabbar button{color:#b9ad98!important}
+  body.shop-tab .tabbar #tab-shop{color:#f5c95a!important}
+  body.shop-tab .tabbar .callbtn .bub{color:#2a1a00;box-shadow:0 8px 22px rgba(245,201,90,.3),0 0 0 4px #0b0814!important}
   @media (prefers-reduced-motion:reduce){#lt-shop,.sh-load i{animation:none}}`;
   document.head.appendChild(css);
 
-  let page = null, tab = "coins";
+  // the word under 🛒 in the bottom row (app.js wrote the row before this file added its words)
+  document.querySelectorAll('[data-i18n="sh_title"]').forEach((el) => { el.textContent = t("sh_title"); });
+
+  let page = null, tab = "coins", asTab = false;
   const body = () => page?.querySelector(".sh-body");
   const loading = () => `<div class="sh-load"><i></i><i></i><i></i></div>`;
 
@@ -127,21 +139,41 @@
       if (b && (data || []).some((r) => r.is_new) && !b.querySelector(".sh-dot")) b.insertAdjacentHTML("beforeend", '<i class="sh-dot"></i>');
     } catch {}
   }
-  function close() {
-    if (!page) return;
-    watch.disconnect();
-    document.getElementById("vf-shop")?.remove();
-    page.remove(); page = null;
-    if (history.state?.ltShop) { try { history.back(); } catch {} }
+  // 🛒 in the bottom row: the section that was open is hidden (its videos stop), the row stays
+  function openTab() {
+    if (asTab) return;
+    if (page) close();
+    open("pro");
+    asTab = true; page.classList.add("as-tab"); page.setAttribute("role", "region");
+    document.body.classList.add("shop-tab");
+    pauseReels();
+    document.getElementById("tab-" + currentTab).hidden = true;
+    ["new-room-btn", "new-post-btn"].forEach((id) => { document.getElementById(id).hidden = true; });
+    document.querySelectorAll("#tabbar button").forEach((b) => b.classList.toggle("on", b.id === "tab-shop"));
+  }
+  // moving = another section or page is opening right now, so the old one is not drawn again
+  function leaveTab(moving) {
+    if (!asTab) return;
+    asTab = false; document.body.classList.remove("shop-tab");
+    document.getElementById("tab-shop")?.classList.remove("on");
+    if (!moving) renderTab(); else document.getElementById("tab-" + currentTab).hidden = false;
+  }
+  function drop(moving) {
+    watch.disconnect(); document.getElementById("vf-shop")?.remove(); page.remove(); page = null;
+    leaveTab(moving === true);
     window.VipFrames?.paintNow?.();
+  }
+  function close(moving, keepStep) {
+    if (!page) return;
+    drop(moving);
+    if (keepStep !== true && history.state?.ltShop) { try { history.back(); } catch {} }
   }
   // 📱 the phone's back button / swipe closes the shop first
   // (a sheet the shop took over also leaves and removes a step: landing back on the shop's own step keeps it open)
   addEventListener("popstate", () => {
     if (!page || history.state?.ltShop) return;
-    watch.disconnect(); document.getElementById("vf-shop")?.remove(); page.remove(); page = null;
-    window.VipFrames?.paintNow?.();
+    drop();
   });
 
-  window.Shop = { open, close, isOpen: () => !!page };
+  window.Shop = { open, openTab, close, isOpen: () => !!page, isTab: () => asTab };
 })();
