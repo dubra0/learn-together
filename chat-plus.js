@@ -352,7 +352,7 @@
         const { data, error } = await sb.rpc("set_hide_online", { p_hide: !hide });
         btn.disabled = false;
         // 👻 hiding is Premium now (update-53): point to Premium in 📞 random call
-        if (error && /premium_only/.test(error.message || "")) return toast(uiLang === "ckb" ? "👻 شاردنەوەی ئۆنلاین بوون تەنها بۆ Premium ـە (لە 📞 پەیوەندی ڕاندۆم)" : uiLang === "ar" ? "👻 إخفاء الاتصال لمشتركي Premium فقط" : "👻 Hiding that you're online is for Premium only (in 📞 Random call)");
+        if (error && /premium_only/.test(error.message || "")) return toast(uiLang === "ckb" ? "👻 شاردنەوەی ئۆنلاین بوون تەنها بۆ Pro ـە (لە 🛒 سەبەتە)" : uiLang === "ar" ? "👻 إخفاء الاتصال لمشتركي Pro فقط" : "👻 Hiding that you're online is for Pro only (in the 🛒 shop)");
         if (error) return toast(t("error") + error.message);
         hide = data === true; show();
       });

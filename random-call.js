@@ -1,6 +1,6 @@
 /* =====================================================================
    📞 Random call: a one-to-one voice call with anyone (any country, any language)
-   - free: 30 minutes a day in total (one long call or many short ones) · ➕ 5 min = 500 🪙 · ⭐ Premium 30 days = 15,000 🪙 (5 h a day)
+   - free: 12 minutes a day in total (one long call or many short ones) · ➕ 5 min = 500 🪙 · ⭐ Pro = no limit (update-67; its words, prices and page are in pro.js)
    - 18+ only · blocked people are never matched · report / block in one tap
    Server: supabase/update-16-random-call.sql (matching + minutes + buying) and smooth-worker action "rc_token".
    Uses globals from app.js: sb, me, profile, lk, CONFIG, LivekitClient, $, esc, t, I18N, avHtml, flag, lvHtml, getProfile,
@@ -70,6 +70,7 @@
   #rc{position:fixed;inset:0;z-index:44;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;overflow:hidden}
   #rc .rc-v{flex:1;overflow-y:auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;max-width:560px;width:100%;margin:0 auto}
   #rc .rc-v[hidden]{display:none}
+  #rc-start > *{flex-shrink:0}
   #rc .dark{background:var(--stage);color:#eef7f3}
   #rc .rc-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
   #rc .rc-top h2{margin:0;font-size:1.3rem;font-weight:900}
@@ -140,6 +141,7 @@
 
 const RC = { st: null, room: null, partner: null, pProf: null, left: 0, callLeft: 0, talked: 0, unsent: 0, timer: 0, poll: 0, flagT: 0,
   joinWait: 0, ending: false, muted: false, silent: false, topic: 0, lastEnd: "" };
+const RC_NOLIMIT = 86400;   // seconds the server gives a ⭐ Pro person a day
 const RC_TOPICS = ["What's your favorite food? 🍕", "Where would you like to travel? ✈️", "What music do you like? 🎧", "Tell me about your city 🏙️",
   "What do you do on weekends? 🌴", "Teach me one word in your language 💬", "What's your dream job? 💼", "Cats or dogs? 🐱🐶", "What movie did you like recently? 🎬"];
 const RC_FLAGS = ["🇬🇧 🇹🇷 🇩🇪", "🇸🇦 🇮🇶 🇫🇷", "🇪🇸 🇮🇹 🇯🇵", "🇺🇸 🇮🇷 🇧🇷", "🇨🇳 🇰🇷 🇮🇳"];
@@ -172,7 +174,8 @@ function rcEl() {
   el.id = "rc";
   el.innerHTML = `
   <div class="rc-v" id="rc-start">
-    <div class="rc-top"><button type="button" class="x" id="rc-close" aria-label="close">✕</button><h2>${esc(t("rc_title"))}</h2><span class="pill" id="rc-plan">${esc(t("rc_free"))}</span></div>
+    <div class="rc-top"><button type="button" class="x" id="rc-close" aria-label="close">✕</button><h2>${esc(t("rc_title"))}</h2>${window.ProPass?.cartBtn(true) || ""}</div>
+    <div style="text-align:center"><span class="pill" id="rc-plan">${esc(t("rc_free"))}</span></div>
     <div class="hero"><div class="g">🌍</div><h3>${esc(t("rc_heroT"))}</h3><p>${esc(t("rc_heroS"))}</p><div class="online" id="rc-online">…</div></div>
     <button type="button" class="btn big" id="rc-go">${esc(t("rc_start"))}</button>
     <div class="plans">
@@ -261,7 +264,7 @@ function rcEl() {
     all.forEach((x, i) => x.classList.toggle("on", i <= n));
     toast(t("rc_thanks"));
   });
-  el.addEventListener("click", (e) => { const b = e.target.closest("[data-rcbuy]"); if (b) rcBuy(b.dataset.rcbuy); });
+  el.addEventListener("click", (e) => { const b = e.target.closest("[data-rcbuy]"); if (!b) return; if (b.dataset.rcbuy === "premium" && window.ProPass) ProPass.open(); else rcBuy(b.dataset.rcbuy); });
   return el;
 }
 function rcView(name) { if (name === "start" || name === "done") rcDropMic(); const el = rcEl(); el.querySelectorAll(".rc-v").forEach((v) => (v.hidden = v.id !== "rc-" + name)); }
@@ -288,11 +291,12 @@ async function rcLoadStatus() {
   const pro = s.o_premium_until && new Date(s.o_premium_until) > new Date();
   el.querySelector("#rc-online").textContent = t("rc_online", { n: rcFmt(Math.max(1, s.o_online || 0)) });
   el.querySelector("#rc-plan").textContent = pro ? t("rc_proOn", { d: new Date(s.o_premium_until).toLocaleDateString(uiLang, { day: "numeric", month: "short" }) }) : t("rc_free");
-  el.querySelector("#rc-bar").style.width = Math.min(100, ((s.o_used || 0) / Math.max(1, s.o_limit || 1)) * 100) + "%";
+  const noLimit = pro && (s.o_limit || 0) >= RC_NOLIMIT;   // ⭐ Pro: a whole day = no limit
+  el.querySelector("#rc-bar").style.width = noLimit ? "0%" : Math.min(100, ((s.o_used || 0) / Math.max(1, s.o_limit || 1)) * 100) + "%";
   const usedM = Math.floor((s.o_used || 0) / 60), limM = Math.floor((s.o_limit || 0) / 60);
-  el.querySelector("#rc-used").textContent = t("rc_usedOf", { u: rcFmt(usedM), l: rcFmt(limM) });
-  el.querySelector("#rc-leftbig").textContent = t("rc_leftBig", { n: rcFmt(Math.max(0, limM - usedM)) });
-  window.MePlus?.callBadge(Math.max(0, limM - usedM)); // ⏳ the same number on the 📞 button
+  el.querySelector("#rc-used").textContent = noLimit ? "" : t("rc_usedOf", { u: rcFmt(usedM), l: rcFmt(limM) });
+  el.querySelector("#rc-leftbig").textContent = noLimit ? "∞ " + t("rc_noLimit") : t("rc_leftBig", { n: rcFmt(Math.max(0, limM - usedM)) });
+  window.MePlus?.callBadge(noLimit ? Infinity : Math.max(0, limM - usedM)); // ⏳ the same number on the 📞 button
   const c = t("rc_coins", { n: rcFmt(s.o_coins) });
   el.querySelector("#rc-coins").textContent = c; el.querySelector("#rc-coins2").textContent = c;
 }
@@ -397,7 +401,8 @@ async function rcConnect(roomId, partnerId) {
       throw new Error(code || error?.message || "token");
     }
     RC.left = Number(data.left) || 600;
-    RC.callLeft = RC.left; // no limit per call: only the day's total counts (30 min with 1 person or with many)
+    RC.callLeft = RC.left; // no limit per call: only the day's total counts (12 min with 1 person or with many)
+    RC.pro = RC.left > 12 * 3600; RC.warned = RC.left <= 120;
     const E = LivekitClient.RoomEvent;
     const room = new LivekitClient.Room({ adaptiveStream: true, dynacast: true,
       audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -434,14 +439,21 @@ async function rcConnect(roomId, partnerId) {
 }
 function rcPaintTimer() {
   const tm = document.getElementById("rc-timer"); if (!tm) return;
+  if (RC.pro) { tm.textContent = rcMMSS(RC.talked); tm.classList.remove("low"); return; }   // ⭐ no limit: the clock counts up
   const s = Math.min(RC.callLeft, RC.left);
-  tm.textContent = rcMMSS(s); tm.classList.toggle("low", s <= 60);
+  tm.textContent = rcMMSS(s); tm.classList.toggle("low", s <= 120);
 }
+// ⭐ became Pro in the middle of a call: it simply goes on (called by pro.js)
+window.rcNowPro = () => {
+  if (RC.room) { RC.pro = true; RC.left = RC.callLeft = RC_NOLIMIT; rcPaintTimer(); }
+  else if (document.getElementById("rc")) { rcLoadStatus(); if (!document.getElementById("rc-done")?.hidden) rcView("start"); }
+};
 function rcTick() {
   if (!RC.room) return;
   if (RC.room.remoteParticipants.size) { RC.talked++; RC.unsent++; RC.callLeft--; RC.left--; }
   if (RC.unsent >= 30) { const n = RC.unsent; RC.unsent = 0; rcSendTime(n); }
   rcPaintTimer();
+  if (!RC.warned && !RC.pro && RC.left <= 120 && RC.left > 0) { RC.warned = true; window.ProPass?.note(t("pp_callWarn")); }
   if (RC.left <= 0) rcEndCall("day");
   else if (RC.callLeft <= 0) rcEndCall("call");
 }
@@ -456,6 +468,7 @@ async function rcEndCall(why) {
   if (RC.ending) return;
   RC.ending = true;
   clearInterval(RC.timer); clearTimeout(RC.joinWait);
+  document.getElementById("pp-note")?.remove();
   if (RC.unsent > 0) { const n = RC.unsent; RC.unsent = 0; await rcSendTime(n); }
   const room = RC.room; RC.room = null;
   try { await room?.disconnect(); } catch {}

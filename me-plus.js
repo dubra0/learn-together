@@ -70,7 +70,7 @@
     const btn = document.getElementById("tab-call"); if (!btn) return;
     let b = btn.querySelector(".mins");
     if (!b) { b = document.createElement("span"); b.className = "mins"; btn.querySelector(".bub")?.appendChild(b); }
-    b.textContent = String(Math.max(0, mins | 0));
+    b.textContent = mins >= 720 ? "∞" : String(Math.max(0, mins | 0));   // ⭐ Pro: no limit
     b.classList.toggle("low", mins <= 5);
   }
   async function refreshBadge() {

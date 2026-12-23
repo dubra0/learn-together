@@ -917,7 +917,8 @@ const coinLevel = (x) => { const c = coinsOf(x); let L = 1; while (L < 100 && c 
 const lvKind = (L) => (L >= 100 ? 8 : L >= 80 ? 7 : L >= 60 ? 6 : L >= 40 ? 5 : L >= 25 ? 4 : L >= 20 ? 3 : L >= 10 ? 2 : 1);
 // ✔️ the blue verified badge (only people the admin verified — list comes from polish.js)
 const VF_SVG = `<svg class="vf" viewBox="0 0 24 24" role="img" aria-label="verified"><path d="M12 1.6l2.5 1.9 3.1-.4 1.2 2.9 2.7 1.6-.5 3.1L22.4 12l-1.4 2.8.5 3.1-2.7 1.6-1.2 2.9-3.1-.4L12 22.4l-2.5-1.9-3.1.4-1.2-2.9-2.7-1.6.5-3.1L1.6 12 3 9.2l-.5-3.1 2.7-1.6 1.2-2.9 3.1.4z" fill="#1D9BF0"/><path d="M7.6 12.3l3 3 5.9-6.1" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const vfHtml = (x) => (x && x.id && window.VF_IDS && window.VF_IDS.has(x.id) ? VF_SVG : "");
+// ⭐ a gold ✔️ = Pro (bought in the shop, pro.js); the blue one can never be bought
+const vfHtml = (x) => (x && x.id ? (window.VF_IDS?.has(x.id) ? VF_SVG : "") + (window.PRO_IDS?.has(x.id) ? window.PRO_SVG || "" : "") : "");
 // ✔️ by person id — used next to every name: live seats / camera / listeners / live chat, comments, chats, room cards
 const vfId = (id) => (id ? vfHtml({ id }) : "");
 const lvHtml = (x, noVf) => {
@@ -2240,6 +2241,7 @@ function renderPeopleNow() {
     stage.forEach((p, i) => box.children[i]?.classList.toggle("speaking", !!(p && p.isSpeaking && p.isMicrophoneEnabled)));
     window.VipFrames?.paintNow?.();   // a changed seat gets its frame back at once
   }
+  window.ProPass?.paint();   // ⏳ minutes each speaker has left (pro.js)
   // put the (kept-alive) video elements into their places
   document.querySelectorAll("#screen-room [data-vid]").forEach((slot) => {
     const el = videoElFor(findParticipant(slot.dataset.vid));

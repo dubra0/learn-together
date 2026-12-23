@@ -1,4 +1,4 @@
-/* 🛒 Shop: one page with 4 tabs — 🪙 coins · 🪪 VIP ID · 👑 VIP frames · 💵 withdraw.
+/* 🛒 Shop: one page with 6 tabs — ⭐ Pro (pro.js) · ✈️ entrance (vip-jet.js) · 🪙 coins · 🪪 VIP ID · 👑 VIP frames · 💵 withdraw.
    It reuses the parts the app already has (wallet.js, people-search.js, vip-frames.js): their content is
    shown inside the shop instead of in a sheet, so buying, withdrawing and the server checks stay exactly the same. */
 (() => {
@@ -18,7 +18,8 @@
   };
   const ic = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
   IC.jet = '<path d="M2 14l8-2 6-7c1-1 3-1 3 0s0 2-1 3l-7 6-2 8-2-1 0-6-4 1z"/>';
-  const TABS = [["coins", "sh_coins"], ["id", "sh_id"], ["frames", "sh_frames"], ["jet", "sh_jet"], ["cash", "sh_cash"]];
+  IC.pro = '<path d="M12 1.6l2.5 1.9 3.1-.4 1.2 2.9 2.7 1.6-.5 3.1L22.4 12l-1.4 2.8.5 3.1-2.7 1.6-1.2 2.9-3.1-.4L12 22.4l-2.5-1.9-3.1.4-1.2-2.9-2.7-1.6.5-3.1L1.6 12 3 9.2l-.5-3.1 2.7-1.6 1.2-2.9 3.1.4z"/><path d="M7.6 12.3l3 3 5.9-6.1"/>';
+  const TABS = [["pro", "sh_pro"], ["coins", "sh_coins"], ["id", "sh_id"], ["frames", "sh_frames"], ["jet", "sh_jet"], ["cash", "sh_cash"]];
 
   const css = document.createElement("style");
   css.textContent = `
@@ -34,9 +35,9 @@
   #lt-shop .sh-top h1{flex:1;margin:0;font-size:1.35rem;font-weight:900;color:#f6efe0}
   .sh-bal{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(245,201,90,.3);font-weight:800;font-size:.9rem;color:#f6efe0}
   .sh-bal i{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7d1,#f5c95a 45%,#b47a1e)}
-  .sh-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:0 14px 10px;padding:5px;border-radius:18px;background:rgba(0,0,0,.35);border:1px solid rgba(245,201,90,.2)}
-  .sh-tabs button{height:54px;border:0;border-radius:14px;background:none;color:#b9ad98;font:inherit;font-size:.74rem;font-weight:800;cursor:pointer;display:grid;place-items:center;padding:4px 0}
-  .sh-tabs svg{width:21px;height:21px}
+  .sh-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 14px 10px;padding:5px;border-radius:18px;background:rgba(0,0,0,.35);border:1px solid rgba(245,201,90,.2)}
+  .sh-tabs button{height:64px;border:0;border-radius:14px;background:none;color:#b9ad98;font:inherit;font-size:.86rem;font-weight:800;cursor:pointer;display:grid;place-items:center;padding:4px 0}
+  .sh-tabs svg{width:26px;height:26px}
   .sh-tabs button{position:relative}
   .sh-dot{position:absolute;top:7px;inset-inline-end:12px;width:9px;height:9px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e}
   .sh-tabs button.on{background:linear-gradient(135deg,#fff7d1 0%,#f5c95a 40%,#b47a1e 100%);color:#2a1a00}
@@ -98,6 +99,7 @@
     else if (k === "id") window.PeopleSearch?.openNiceIds();
     else if (k === "frames") window.VipFrames?.openShop();
     else if (k === "jet") window.VipJet?.render(body());
+    else if (k === "pro") window.ProPass?.render(body());
     setTimeout(() => { grabSheet(); if (k === "frames") grabFrames(); }, 0);
   }
   function open(k) {
