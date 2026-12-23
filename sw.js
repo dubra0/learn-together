@@ -1,7 +1,7 @@
 // Service worker: makes the app open fast even on weak internet. Never caches Supabase / LiveKit traffic.
 //  - app files: try the internet for the newest version, but if it takes more than 2.5 s use the saved copy
 //  - libraries with a fixed version (jsdelivr) and fonts: never change, so always from the saved copy
-const CACHE = "talk-together-v134";
+const CACHE = "talk-together-v135";
 // 📱 inside the Android app every file and gift video is already in the app: nothing to download or keep a second time
 const IN_APP = self.location.hostname === "localhost";
 // 🎁 gift videos + sounds come WITH the app: downloaded once when the app is installed/opened, then kept on the phone.
@@ -31,7 +31,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== GIFTS && k !== MEDIA && k !== "lt-prefs" && !k.startsWith("vip-frames") && k !== "gift-media-v1").map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== GIFTS && k !== MEDIA && k !== "lt-videos-v1" && k !== "lt-prefs" && !k.startsWith("vip-frames") && k !== "gift-media-v1").map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
   // ⚡ the big gift videos download a little later, so they don't slow down the app's first opening

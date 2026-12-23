@@ -72,17 +72,60 @@
         if (!m || tried.includes(p.id)) continue;
         const light = lightOf(p.video_url);
         const there = await fetch(light, { method: "HEAD", cache: "no-store" });
+        // written down BEFORE the download: if the app is closed or runs out of memory halfway, the next opening must not
+        // download the whole original again (it would eat the free Supabase traffic)
+        tried.push(p.id);
+        localStorage.setItem(TRIED, JSON.stringify(tried.slice(-50)));
         if (!there.ok) {
           const file = await (await fetch(p.video_url)).blob();
           if (await make(file, m[1], m[2])) missing.delete(light);
         }
-        tried.push(p.id);        // done, or this video doesn't need one: don't download it again
-        localStorage.setItem(TRIED, JSON.stringify(tried.slice(-50)));
         if (!there.ok) return;
       }
     } catch (e) { console.warn("light video", e); }
   }
   setTimeout(heal, 25000);
+
+  /* ---------- 💾 a video I watch again is kept on this phone (the ORIGINAL, full quality) ----------
+     First time: it just plays from the internet. The second time it is also saved, and from then on it plays from the
+     phone: no download, no waiting. Someone who sees a video only once never downloads it twice.
+     sw.js must keep this box ("lt-videos-v1") on app updates. */
+  const BOX = "lt-videos-v1", BOX_BYTES = 250e6, BOX_ONE = 60e6, SEEN = "lt_video_seen";
+  const localUrl = new Map(), counted = new Set(), saving = new Set();
+  async function savedCopy(url) {
+    if (localUrl.has(url)) return localUrl.get(url);
+    if (typeof caches === "undefined") return "";
+    try {
+      const hit = await (await caches.open(BOX)).match(url);
+      if (!hit) return "";
+      const blob = await hit.blob(); if (!blob.size) return "";
+      if (!localUrl.has(url)) localUrl.set(url, URL.createObjectURL(blob));
+      return localUrl.get(url);
+    } catch { return ""; }
+  }
+  async function saveCopy(url) {
+    if (typeof caches === "undefined" || saving.has(url) || weak() || navigator.connection?.type === "cellular") return;
+    saving.add(url);
+    try {
+      const box = await caches.open(BOX);
+      if (await box.match(url)) return;
+      const res = await fetch(url);
+      if (!res.ok || res.status !== 200 || Number(res.headers.get("content-length")) > BOX_ONE) { res.body?.cancel().catch(() => {}); return; }
+      const blob = await res.blob();
+      await box.put(url, new Response(blob, { headers: { "Content-Type": blob.type || "video/mp4", "x-size": String(blob.size) } }));
+      // only the newest ones stay, 250 MB at most
+      let sum = 0;
+      for (const k of (await box.keys()).reverse()) { sum += Number((await box.match(k))?.headers.get("x-size")) || 0; if (sum > BOX_BYTES) await box.delete(k); }
+    } catch (e) { console.warn("keep video", e); }
+  }
+  function watched(v) {
+    const url = v.dataset.orig;
+    if (counted.has(url) || v.dataset.saved || v.dataset.light || v.currentTime < 3) return;
+    counted.add(url);                        // once per opening of the app
+    let list = []; try { list = JSON.parse(localStorage.getItem(SEEN) || "[]"); } catch {}
+    if (list.includes(url)) saveCopy(url);
+    else try { localStorage.setItem(SEEN, JSON.stringify([...list, url].slice(-150))); } catch {}
+  }
 
   /* ---------- choosing which copy to play ---------- */
   let weakUntil = 0;
@@ -105,7 +148,7 @@
   const start = (v) => (v.classList.contains("reel-video") ? playReel(v) : v.play().catch(() => {}));
   function toLight(v) {
     const light = lightOf(v.dataset.orig);
-    if (!light || missing.has(light) || v.dataset.light) return;
+    if (!light || missing.has(light) || v.dataset.light || v.dataset.saved) return;
     v.dataset.light = "1"; v._go = !v.paused;
     swap(v, light);
   }
@@ -118,7 +161,7 @@
     } catch { return false; }
   }
   async function stalled(v) {
-    if (v.paused || v.readyState >= 3 || v.dataset.light) return;
+    if (v.paused || v.readyState >= 3 || v.dataset.light || v.dataset.saved) return;
     weakUntil = Date.now() + WEAK_FOR;
     // ask first: a video without a light copy must keep what it has already loaded
     if (await hasLight(lightOf(v.dataset.orig)) && !v.paused && v.readyState < 3) toLight(v);
@@ -134,17 +177,25 @@
     v.addEventListener("play", () => { if (v.readyState < 3) watch(); });
     v.addEventListener("waiting", watch);
     ["playing", "pause", "emptied"].forEach((e) => v.addEventListener(e, calm));
+    v.addEventListener("timeupdate", () => watched(v));
     v.addEventListener("error", () => {
-      if (!v.dataset.light) return;
-      missing.add(lightOf(v.dataset.orig));     // no light copy: back to the original
-      delete v.dataset.light;
+      if (v.dataset.saved) {                      // the copy on the phone is broken: forget it, play from the internet
+        delete v.dataset.saved; localUrl.delete(v.dataset.orig);
+        caches.open(BOX).then((b) => b.delete(v.dataset.orig)).catch(() => {});
+      } else if (v.dataset.light) {
+        missing.add(lightOf(v.dataset.orig));     // no light copy: back to the original
+        delete v.dataset.light;
+      } else return;
       swap(v, v.dataset.orig);
       // a broken file also stops the player: go on if this video is still the one on screen
       const r = v.getBoundingClientRect(), mid = innerHeight / 2;
       if (v._go && v.paused && r.height && r.top < mid && r.bottom > mid) start(v);
     });
-    // weak internet: use the light copy if this video has one (asked first, so an old video simply plays its original)
-    if (weak()) hasLight(lightOf(src)).then((ok) => { if (ok) toLight(v); });
+    savedCopy(src).then((mine) => {
+      if (mine) { if (v.dataset.light) return; v.dataset.saved = "1"; v._go = !v.paused; swap(v, mine); return; }   // already on this phone
+      // weak internet: use the light copy if this video has one (asked first, so an old video simply plays its original)
+      if (weak()) hasLight(lightOf(src)).then((ok) => { if (ok) toLight(v); });
+    });
   }
   const wire = (root) => root.querySelectorAll("video.reel-video, video.post-video").forEach(wireOne);
 
