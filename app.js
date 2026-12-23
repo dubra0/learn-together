@@ -211,8 +211,9 @@ async function saveProfileRow(row) {
 async function loadMyProfile() {
   const { data } = await sb.from("profiles").select("*").eq("id", me.id).maybeSingle();
   profile = data;
-  if (!profile && me.user_metadata?.name) {
-    // user from an older version: create the profile from what we know
+  if (!profile && me.is_anonymous && me.user_metadata?.name) {
+    // user from an older version (no email / Google / Apple): create the profile from what we know.
+    // Not for Google: it also sends a name, and the person must first pick a name and give the date of birth (18+)
     const row = { id: me.id, name: String(me.user_metadata.name).slice(0, 40), avatar_url: safeAvatar(me.user_metadata.avatar_url) || null };
     let ins = await saveProfileRow(row);
     // that name belongs to someone else now: keep it, with a few numbers after it
@@ -1271,7 +1272,7 @@ function openSettings() {
   const sec = (title, inner) => `<section class="stc"><h3>${title}</h3><div class="menu">${inner}</div></section>`;
   const tgl = (id, label, stId) => `<button type="button" id="${id}" class="tgl">${label}<span class="end" id="${stId}">…</span><span class="sw" aria-hidden="true"></span></button>`;
   $("#settings-body").innerHTML =
-    sec(`👤 ${esc(t("st_account"))}`, `
+    sec(`👤 ${esc(t("st_account"))}`, `${SP ? SP.accountHtml() : ""}
       <button type="button" id="me-edit">✏️ ${esc(t("editProfile"))}<span class="chev">›</span></button>
       ${typeof openWallet === "function" && !window.Shop ? `<button type="button" id="me-wallet">💰 ${esc(t("w_wallet"))}<span class="chev">›</span></button>` : ""}
       <button type="button" id="me-photos">📷 ${esc(t("photos"))}<span class="end">${(p.photos || []).length}/6</span></button>

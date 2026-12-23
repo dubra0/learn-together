@@ -27,8 +27,21 @@
   try { for (const [l, o] of Object.entries(W)) if (I18N[l]) Object.assign(I18N[l], o); } catch {}
   try { for (const [l, o] of Object.entries(S2)) if (I18N[l]) Object.assign(I18N[l], o); } catch {}
 
+  const S3 = {
+    en: { sp_via: "Signed in with {how}", sp_byEmail: "email code", sp_hidden: "Hidden email" },
+    ckb: { sp_via: "چوویتە ژوورەوە بە {how}", sp_byEmail: "کۆدی ئیمەیڵ", sp_hidden: "ئیمەیڵی شاراوە" },
+    ar: { sp_via: "سجّلت الدخول عبر {how}", sp_byEmail: "رمز البريد", sp_hidden: "بريد مخفي" },
+  };
+  try { for (const l of Object.keys(I18N)) Object.assign(I18N[l], S3[l] || S3.en); } catch {}
+
   const css = document.createElement("style");
   css.textContent = `
+  .sp-acc{display:flex;align-items:center;gap:12px;margin:4px 8px 10px;padding:12px 14px;border-radius:16px;background:rgba(226,182,90,.14);border:1.5px solid rgba(226,182,90,.6);color:inherit}
+  .sp-acc i{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;background:#fff;font-style:normal;font-size:1.2rem}
+  .sp-acc svg{width:22px;height:22px}
+  .sp-acc div{min-width:0;display:grid;gap:2px;text-align:start}
+  .sp-acc b{font-size:.98rem;font-weight:800;color:inherit;overflow-wrap:anywhere;text-align:start}
+  .sp-acc span{font-size:.82rem;color:inherit;opacity:.8}
   .sp-theme{display:flex;gap:6px;margin-inline-start:auto}
   .sp-theme button{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:5px 10px;font:inherit;font-size:.78rem;font-weight:800;cursor:pointer}
   .sp-theme button.on{border-color:var(--brand);background:var(--soft);color:var(--brand)}
@@ -85,7 +98,19 @@
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", m === "light" ? "#f2f5f3" : m === "dark" ? "#08110f" : "#0c1a17");
   }
 
+  const GOOGLE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9c-.3 1.4-1 2.5-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8C3.9 20.6 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.8 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V7H2.1C1.4 8.5 1 10.2 1 12s.4 3.5 1.1 5l3.7-2.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2C17.5 2.1 15 1 12 1 7.7 1 3.9 3.4 2.1 7l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4z"/></svg>`;
   window.SettingsPlus = {
+    // 👤 which account this phone is signed in with (only I see it): "you@gmail.com · Signed in with Google"
+    accountHtml() {
+      const u = (typeof me !== "undefined" && me) || {};
+      const last = [...(u.identities || [])].sort((a, b) => String(b.last_sign_in_at || "").localeCompare(String(a.last_sign_in_at || "")))[0];
+      const how = last?.provider || u.app_metadata?.provider || "email";
+      const hidden = /privaterelay\.appleid\.com$/i.test(u.email || "");   // Apple's "Hide My Email"
+      const mail = u.email && !hidden ? u.email : last?.identity_data?.email && !hidden ? last.identity_data.email : t("sp_hidden");
+      const name = { google: "Google", apple: "Apple", email: t("sp_byEmail") }[how] || how;
+      const icon = how === "google" ? GOOGLE : how === "apple" ? "🍏" : "✉️";
+      return `<div class="sp-acc" id="sp-acc"><i>${icon}</i><div><b dir="auto">${esc(mail)}</b><span>${esc(t("sp_via", { how: name }))}</span></div></div>`;
+    },
     // the rows added to ⚙️ Settings (each one goes into its own section)
     themeHtml() {
       const m = getMode();

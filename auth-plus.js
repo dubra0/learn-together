@@ -1,5 +1,5 @@
 /* 🔐 Sign in first — nobody enters without a real account.
-   Welcome screen: 🍏 Apple (iPhone app) · G Google (website / Android) · ✉️ Email (6-digit code, no password).
+   Welcome screen: 🍏 Apple (iPhone app) · G Google (website, Android, iPhone) · ✉️ Email (6-digit code, no password).
    A new person then picks a photo + name and gives their date of birth (18+ only, checked by the server: update-44).
    People who already have an account keep it; nothing changes for them.
    Supabase setup (once): Email provider ON, email templates show {{ .Token }}, custom SMTP (Resend);
@@ -42,31 +42,39 @@
 
   try { applyI18n(); } catch {}   // the welcome form was already drawn with the old (13+) text
 
-  const isIOSApp = (() => { try { return !!window.Capacitor?.isNativePlatform?.() && window.Capacitor.getPlatform() === "ios"; } catch { return false; } })();
   const showApple = () => !!window.AppleLogin?.available;
   const isNativeApp = (() => { try { return !!window.Capacitor?.isNativePlatform?.(); } catch { return false; } })();
-  const isAndroidApp = isNativeApp && !isIOSApp;
-  // website + Android app (Google opens in a secure Chrome tab and comes back into the app); iPhone app: Apple / email
-  // an Android build without the Browser plugin can't open Google's page: no Google button there
-  const hasBrowser = () => { const C = window.Capacitor; return !!(C?.PluginHeaders?.some((h) => h.name === "Browser") || C?.Plugins?.Browser); };
-  const showGoogle = () => GOOGLE_ON && !isIOSApp && (!isAndroidApp || hasBrowser());
+  // website + phone apps (there Google opens in a secure Chrome / Safari page and comes back into the app)
+  // an app build without the App + Browser plugins can't do that: no Google button there
+  const hasPlugin = (name) => { const C = window.Capacitor; return !!(C?.PluginHeaders?.some((h) => h.name === name) || C?.Plugins?.[name]); };
+  const showGoogle = () => GOOGLE_ON && (!isNativeApp || (hasPlugin("Browser") && hasPlugin("App")));
   const APP_RETURN = "com.learntogether.live://login-callback";   // also in Supabase → Authentication → URL Configuration → Redirect URLs
   const plug = (name) => { const C = window.Capacitor; return C?.Plugins?.[name] || (typeof C?.registerPlugin === "function" ? C.registerPlugin(name) : null); };
-  if (isAndroidApp) {
-    // back from Google: the Chrome tab opens com.learntogether.live://login-callback#access_token=… → sign in here
+  // Google in the phone apps uses its own small client with PKCE: what comes back in the address is only a one-time code,
+  // useless to any other app, because the secret half never leaves this app
+  const G_KEY = "lt-google";
+  let gClient = null;
+  const google = () => gClient || (gClient = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, { auth: { flowType: "pkce", storageKey: G_KEY, autoRefreshToken: false, detectSessionInUrl: false } }));
+  let lastBack = "";
+  if (isNativeApp && showGoogle()) {
+    // back from Google: com.learntogether.live://login-callback?code=… → sign in here
     try {
       plug("App")?.addListener("appUrlOpen", async ({ url } = {}) => {
-        if (!url || !url.startsWith(APP_RETURN)) return;
+        if (!url || !url.startsWith(APP_RETURN) || url === lastBack) return;
+        lastBack = url;
         try { await plug("Browser")?.close(); } catch {}
+        for (let i = 0; i < 100 && !(typeof sb !== "undefined" && sb); i++) await new Promise((r) => setTimeout(r, 50));   // the phone had closed the app meanwhile: wait until it is ready
         const u = new URL(url.replace(APP_RETURN, "https://x/cb"));
-        const p = new URLSearchParams(u.hash.slice(1) || u.search.slice(1));
+        const p = new URLSearchParams(u.search.slice(1) + "&" + u.hash.slice(1));
         try {
-          if (p.get("access_token") && p.get("refresh_token")) {
-            const { error } = await sb.auth.setSession({ access_token: p.get("access_token"), refresh_token: p.get("refresh_token") });
+          if (p.get("code")) {
+            const { data, error } = await google().auth.exchangeCodeForSession(p.get("code"));
             if (error) throw error;
-          } else if (p.get("code")) {
-            const { error } = await sb.auth.exchangeCodeForSession(p.get("code"));
-            if (error) throw error;
+            const s = data.session;
+            const r = await sb.auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token });
+            try { localStorage.removeItem(G_KEY); } catch {}   // only the app's own client keeps the sign-in
+            if (r.error) throw r.error;
+            await signedIn("");                                 // someone with an account goes straight in; a new person fills the profile
           } else if (p.get("error_description") || p.get("error")) {
             const msg = p.get("error_description") || p.get("error");
             if (/blocked|banned/i.test(msg)) { try { showBlocked(); } catch { toast(msg); } } else toast(t("ap_fail") + msg);
@@ -290,16 +298,16 @@
   $("ap-google")?.addEventListener("click", async (e) => {
     const btn = e.currentTarget;
     btn.disabled = true;
-    if (isAndroidApp) {
-      // Android app: Google's page in a secure Chrome tab (Google refuses sign-in inside an app's own web view)
-      const { data, error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: APP_RETURN, skipBrowserRedirect: true } });
+    if (isNativeApp) {
+      // phone apps: Google's page in a secure Chrome / Safari page (Google refuses sign-in inside an app's own web view)
+      const { data, error } = await google().auth.signInWithOAuth({ provider: "google", options: { redirectTo: APP_RETURN, skipBrowserRedirect: true, queryParams: { prompt: "select_account" } } });   // always lets the person choose which Gmail
       if (error || !data?.url) { btn.disabled = false; toast(t("ap_fail") + (error?.message || "")); return; }
       try { await plug("Browser").open({ url: data.url }); }
       catch (err) { btn.disabled = false; toast(t("ap_fail") + (err?.message || err)); }
       setTimeout(() => { btn.disabled = false; }, 4000);   // closed the tab without signing in → the button works again
       return;
     }
-    const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
+    const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: "select_account" } } });
     if (error) { btn.disabled = false; toast(t("ap_fail") + error.message); }
   });
 
