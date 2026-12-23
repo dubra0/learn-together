@@ -1,6 +1,6 @@
 /* =====================================================================
    📞 Random call: a one-to-one voice call with anyone (any country, any language)
-   - free: 12 minutes a day in total (one long call or many short ones) · ➕ 5 min = 500 🪙 · ⭐ Pro = no limit (update-67; its words, prices and page are in pro.js)
+   - free: 12 minutes a day in total (one long call or many short ones) · ➕ 5 min = 500 🪙 · 📞 no limit (update-68; its words, prices and page are in pro.js)
    - 18+ only · blocked people are never matched · report / block in one tap
    Server: supabase/update-16-random-call.sql (matching + minutes + buying) and smooth-worker action "rc_token".
    Uses globals from app.js: sb, me, profile, lk, CONFIG, LivekitClient, $, esc, t, I18N, avHtml, flag, lvHtml, getProfile,
@@ -264,7 +264,7 @@ function rcEl() {
     all.forEach((x, i) => x.classList.toggle("on", i <= n));
     toast(t("rc_thanks"));
   });
-  el.addEventListener("click", (e) => { const b = e.target.closest("[data-rcbuy]"); if (!b) return; if (b.dataset.rcbuy === "premium" && window.ProPass) ProPass.open(); else rcBuy(b.dataset.rcbuy); });
+  el.addEventListener("click", (e) => { const b = e.target.closest("[data-rcbuy]"); if (!b) return; if (b.dataset.rcbuy === "premium" && window.ProPass) ProPass.open("call"); else rcBuy(b.dataset.rcbuy); });
   return el;
 }
 function rcView(name) { if (name === "start" || name === "done") rcDropMic(); const el = rcEl(); el.querySelectorAll(".rc-v").forEach((v) => (v.hidden = v.id !== "rc-" + name)); }
@@ -453,7 +453,7 @@ function rcTick() {
   if (RC.room.remoteParticipants.size) { RC.talked++; RC.unsent++; RC.callLeft--; RC.left--; }
   if (RC.unsent >= 30) { const n = RC.unsent; RC.unsent = 0; rcSendTime(n); }
   rcPaintTimer();
-  if (!RC.warned && !RC.pro && RC.left <= 120 && RC.left > 0) { RC.warned = true; window.ProPass?.note(t("pp_callWarn")); }
+  if (!RC.warned && !RC.pro && RC.left <= 120 && RC.left > 0) { RC.warned = true; window.ProPass?.note(t("pp_callWarn"), "call"); }
   if (RC.left <= 0) rcEndCall("day");
   else if (RC.callLeft <= 0) rcEndCall("call");
 }

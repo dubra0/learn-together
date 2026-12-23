@@ -1,45 +1,53 @@
 /* =====================================================================
-   ⭐ Pro + free minutes (needs supabase/update-67-pro-limits.sql)
+   Free minutes + three separate things to buy (needs supabase/update-67 and update-68)
+   - ✔️ badge (the blue tick next to the name) · 🎙️ room (rooms without a limit) · 📞 call (calls without a limit)
+     each one alone: 5,000 🪙 / 30 days or 50,000 🪙 / year; each has its own tab in the shop
    - 🎙️ on the mic: free 60 minutes a day, counted only while the microphone is on · 👂 listening is always free
-   - everyone in a room sees, small under each speaker's name, how many minutes that person has left (∞ = Pro)
+   - everyone in a room sees, small under each speaker's name, how many minutes that person has left (∞ = no limit)
    - 15 minutes left → one small notice · 0 left → the mic goes off, the person stays in the room and listens
-   - ⭐ Pro: 5,000 🪙 / 30 days or 50,000 🪙 / year, sold in the shop; gold ✔️ next to the name
    - 📞 the 12 free call minutes are counted by random-call.js + the server
    If update-67 is not run yet, nothing here limits anybody.
    Uses globals from app.js: sb, me, lk, t, uiLang, I18N, esc, toast, openSheet, closeSheet, amHost, isSpeaker, allParticipants, renderPeople.
    ===================================================================== */
 "use strict";
 (() => {
-  const PRICE = { pro_month: 5000, pro_year: 50000 };
+  // shown here; the server charges its own numbers (rc_buy in update-68): change both together
+  const PRICE = { badge: [5000, 50000], room: [5000, 50000], call: [5000, 50000] };   // [month, year]
   const FULL = 86400, WARN = 900;
   const TXT = {
-    en: { sh_pro: "Pro", pp_cart: "Shop", pp_title: "Pro badge", pp_sub: "Talk without a limit",
-      pp_b1: "🎙️ Talk in rooms, no limit", pp_b2: "📞 Calls, no limit on your side", pp_b3: "Gold badge next to your name",
+    en: { sh_badge: "Verified", sh_room: "Rooms", sh_call: "Calls", pp_cart: "Shop",
+      pp_badge_t: "Verified badge", pp_badge_s: "The blue tick next to your name, everywhere in the app",
+      pp_room_t: "Rooms without a limit", pp_room_s: "Talk in rooms as long as you like. Free: 60 minutes a day",
+      pp_call_t: "Calls without a limit", pp_call_s: "Call as long as you like, and choose men or women. Free: 12 minutes a day",
       pp_month: "1 month", pp_year: "1 year", pp_days: "30 days", pp_instead: "instead of {n}", pp_free2: "2 months free",
-      pp_buy: "Buy · {n} 🪙", pp_later: "Later", pp_until: "Pro until {d}", pp_ok: "⭐ You are Pro now", pp_noCoins: "🪙 Not enough coins",
+      pp_buy: "Buy · {n} 🪙", pp_later: "Later", pp_until: "Yours until {d}", pp_ok: "✅ It's yours now", pp_noCoins: "🪙 Not enough coins",
       pp_warn: "⏳ Only 15 minutes left on the mic today", pp_over: "Your 60 minutes on the mic for today are used up. You can keep listening for free. New minutes at {h}.",
       pp_callWarn: "⏳ Only 2 minutes left", pp_left: "{n} minutes left on the mic today", pp_close: "Close",
-      rc_freeBig: "12 min", rc_pro: "⭐ Pro", rc_proBig: "No limit", rc_proSub: "5,000 🪙 a month · 50,000 🪙 a year", rc_buyPro: "⭐ Pro",
-      rc_dayOver: "⏱️ Your 12 minutes for today are used up", rc_dayOverS: "You get 12 new minutes tomorrow, or get Pro and talk without a limit",
-      rc_proOn: "⭐ Pro until {d}", rc_noLimit: "No limit", mp_proOnly: "⭐ Choosing men or women is for Pro" },
-    ckb: { sh_pro: "Pro", pp_cart: "سەبەتە", pp_title: "نیشانەی Pro", pp_sub: "بێ سنوور قسە بکە",
-      pp_b1: "🎙️ قسەکردن لە ژوور، بێ سنوور", pp_b2: "📞 پەیوەندی، بێ سنوور لە لای تۆوە", pp_b3: "نیشانەی زێڕین لە تەنیشت ناوت",
+      rc_freeBig: "12 min", rc_pro: "📞 Calls", rc_proBig: "No limit", rc_proSub: "5,000 🪙 a month · 50,000 🪙 a year", rc_buyPro: "∞ No limit",
+      rc_dayOver: "⏱️ Your 12 minutes for today are used up", rc_dayOverS: "You get 12 new minutes tomorrow, or buy calls without a limit",
+      rc_proOn: "∞ No limit until {d}", rc_noLimit: "No limit", mp_proOnly: "⭐ Choosing men or women comes with 📞 Calls without a limit" },
+    ckb: { sh_badge: "نیشانە", sh_room: "ژوور", sh_call: "پەیوەندی", pp_cart: "سەبەتە",
+      pp_badge_t: "نیشانەی شین", pp_badge_s: "نیشانەی شین لە تەنیشت ناوت، لە هەموو شوێنێکی ئەپەکە",
+      pp_room_t: "ژوور، بێ سنوور", pp_room_s: "چەندت دەوێت لە ژوورەکان قسە بکە. بەخۆڕایی: ڕۆژانە 60 خولەک",
+      pp_call_t: "پەیوەندی، بێ سنوور", pp_call_s: "چەندت دەوێت پەیوەندی بکە، و پیاو یان ئافرەت هەڵبژێرە. بەخۆڕایی: ڕۆژانە 12 خولەک",
       pp_month: "1 مانگ", pp_year: "1 ساڵ", pp_days: "30 ڕۆژ", pp_instead: "لەبری {n}", pp_free2: "2 مانگ بەخۆڕایی",
-      pp_buy: "کڕین · {n} 🪙", pp_later: "دواتر", pp_until: "Pro تا {d}", pp_ok: "⭐ ئێستا تۆ Pro ـیت", pp_noCoins: "🪙 کۆینت بەس نییە",
+      pp_buy: "کڕین · {n} 🪙", pp_later: "دواتر", pp_until: "هی تۆیە تا {d}", pp_ok: "✅ ئێستا هی تۆیە", pp_noCoins: "🪙 کۆینت بەس نییە",
       pp_warn: "⏳ ئەمڕۆ تەنها 15 خولەکت ماوە لەسەر مایک", pp_over: "60 خولەکی ئەمڕۆت لەسەر مایک تەواو بوو. هێشتا دەتوانیت بەخۆڕایی گوێ بگریت. خولەکی نوێ: کاتژمێر {h}.",
       pp_callWarn: "⏳ تەنها 2 خولەک ماوە", pp_left: "ئەمڕۆ {n} خولەکی ماوە لەسەر مایک", pp_close: "داخستن",
-      rc_freeBig: "12 خولەک", rc_pro: "⭐ Pro", rc_proBig: "بێ سنوور", rc_proSub: "مانگێک 5,000 🪙 · ساڵێک 50,000 🪙", rc_buyPro: "⭐ Pro",
-      rc_dayOver: "⏱️ 12 خولەکی ئەمڕۆت تەواو بوو", rc_dayOverS: "بەیانی 12 خولەکی نوێت دەبێت، یان ببە بە Pro و بێ سنوور قسە بکە",
-      rc_proOn: "⭐ Pro تا {d}", rc_noLimit: "بێ سنوور", mp_proOnly: "⭐ هەڵبژاردنی پیاو یان ئافرەت تەنها بۆ Pro ـە" },
-    ar: { sh_pro: "Pro", pp_cart: "المتجر", pp_title: "شارة Pro", pp_sub: "تحدث بلا حدود",
-      pp_b1: "🎙️ التحدث في الغرف بلا حدود", pp_b2: "📞 مكالمات بلا حدود من جهتك", pp_b3: "شارة ذهبية بجانب اسمك",
+      rc_freeBig: "12 خولەک", rc_pro: "📞 پەیوەندی", rc_proBig: "بێ سنوور", rc_proSub: "مانگێک 5,000 🪙 · ساڵێک 50,000 🪙", rc_buyPro: "∞ بێ سنوور",
+      rc_dayOver: "⏱️ 12 خولەکی ئەمڕۆت تەواو بوو", rc_dayOverS: "بەیانی 12 خولەکی نوێت دەبێت، یان پەیوەندیی بێ سنوور بکڕە",
+      rc_proOn: "∞ بێ سنوور تا {d}", rc_noLimit: "بێ سنوور", mp_proOnly: "⭐ هەڵبژاردنی پیاو یان ئافرەت لەگەڵ 📞 پەیوەندیی بێ سنوورە" },
+    ar: { sh_badge: "التوثيق", sh_room: "الغرف", sh_call: "المكالمات", pp_cart: "المتجر",
+      pp_badge_t: "الشارة الزرقاء", pp_badge_s: "الشارة الزرقاء بجانب اسمك في كل مكان في التطبيق",
+      pp_room_t: "الغرف بلا حدود", pp_room_s: "تحدث في الغرف كما تشاء. مجاناً: 60 دقيقة يومياً",
+      pp_call_t: "المكالمات بلا حدود", pp_call_s: "اتصل كما تشاء، واختر رجالاً أو نساءً. مجاناً: 12 دقيقة يومياً",
       pp_month: "شهر واحد", pp_year: "سنة واحدة", pp_days: "30 يوماً", pp_instead: "بدلاً من {n}", pp_free2: "شهران مجاناً",
-      pp_buy: "شراء · {n} 🪙", pp_later: "لاحقاً", pp_until: "Pro حتى {d}", pp_ok: "⭐ أنت الآن Pro", pp_noCoins: "🪙 عملاتك لا تكفي",
+      pp_buy: "شراء · {n} 🪙", pp_later: "لاحقاً", pp_until: "لك حتى {d}", pp_ok: "✅ أصبحت لك الآن", pp_noCoins: "🪙 عملاتك لا تكفي",
       pp_warn: "⏳ بقي لك 15 دقيقة فقط على المايك اليوم", pp_over: "انتهت دقائقك الستون على المايك اليوم. يمكنك الاستماع مجاناً. دقائق جديدة الساعة {h}.",
       pp_callWarn: "⏳ بقيت دقيقتان فقط", pp_left: "بقي {n} دقيقة على المايك اليوم", pp_close: "إغلاق",
-      rc_freeBig: "12 دقيقة", rc_pro: "⭐ Pro", rc_proBig: "بلا حدود", rc_proSub: "5,000 🪙 شهرياً · 50,000 🪙 سنوياً", rc_buyPro: "⭐ Pro",
-      rc_dayOver: "⏱️ انتهت دقائقك الـ12 لليوم", rc_dayOverS: "تحصل على 12 دقيقة جديدة غداً، أو احصل على Pro وتحدث بلا حدود",
-      rc_proOn: "⭐ Pro حتى {d}", rc_noLimit: "بلا حدود", mp_proOnly: "⭐ اختيار الرجال أو النساء لـ Pro فقط" },
+      rc_freeBig: "12 دقيقة", rc_pro: "📞 المكالمات", rc_proBig: "بلا حدود", rc_proSub: "5,000 🪙 شهرياً · 50,000 🪙 سنوياً", rc_buyPro: "∞ بلا حدود",
+      rc_dayOver: "⏱️ انتهت دقائقك الـ12 لليوم", rc_dayOverS: "تحصل على 12 دقيقة جديدة غداً، أو اشترِ المكالمات بلا حدود",
+      rc_proOn: "∞ بلا حدود حتى {d}", rc_noLimit: "بلا حدود", mp_proOnly: "⭐ اختيار الرجال أو النساء يأتي مع 📞 المكالمات بلا حدود" },
   };
   try {
     for (const [l, o] of Object.entries(TXT)) if (I18N[l]) Object.assign(I18N[l], o);
@@ -47,12 +55,17 @@
   } catch {}
 
   const PATH = "M12 1.6l2.5 1.9 3.1-.4 1.2 2.9 2.7 1.6-.5 3.1L22.4 12l-1.4 2.8.5 3.1-2.7 1.6-1.2 2.9-3.1-.4L12 22.4l-2.5-1.9-3.1.4-1.2-2.9-2.7-1.6.5-3.1L1.6 12 3 9.2l-.5-3.1 2.7-1.6 1.2-2.9 3.1.4z";
-  // the gold ✔️ (app.js puts it next to names; the blue one stays for people the admin verified)
-  window.PRO_SVG = `<svg class="vf vf-pro" viewBox="0 0 24 24" role="img" aria-label="Pro"><path d="${PATH}" fill="#f0bd3f"/><path d="M7.6 12.3l3 3 5.9-6.1" fill="none" stroke="#2a1a00" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  // the big picture on each page: the blue tick (same blue as next to names), a gold microphone, a gold phone
   // its own gradient id each time: a second copy inside a closed sheet would leave this one without colour
   let bigN = 0;
-  const big = () => BIG.replaceAll("pp-g", "pp-g" + ++bigN);
-  const BIG = `<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="pp-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3bf"/><stop offset=".45" stop-color="#f0bd3f"/><stop offset="1" stop-color="#9a5f0c"/></linearGradient></defs><path d="${PATH}" fill="url(#pp-g)"/><path d="M7.6 12.3l3 3 5.9-6.1" fill="none" stroke="#2a1a00" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const big = (kind) => BIG[kind].replaceAll("pp-g", "pp-g" + ++bigN);
+  const grad = (a, b, c) => `<defs><linearGradient id="pp-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".45" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient></defs>`;
+  const gold = grad("#fff3bf", "#f0bd3f", "#9a5f0c") + '<circle cx="12" cy="12" r="11" fill="url(#pp-g)"/>';
+  const BIG = {
+    badge: `<svg class="blue" viewBox="0 0 24 24" aria-hidden="true">${grad("#7cc8ff", "#1D9BF0", "#0b5fa5")}<path d="${PATH}" fill="url(#pp-g)"/><path d="M7.6 12.3l3 3 5.9-6.1" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    room: `<svg viewBox="0 0 24 24" aria-hidden="true">${gold}<g fill="none" stroke="#2a1a00" stroke-width="1.5" stroke-linecap="round"><rect x="9.9" y="5.6" width="4.2" height="7.8" rx="2.1" fill="#2a1a00"/><path d="M7.6 11.6a4.4 4.4 0 0 0 8.8 0M12 16v2.4"/></g></svg>`,
+    call: `<svg viewBox="0 0 24 24" aria-hidden="true">${gold}<path transform="translate(5.4 5.4) scale(.55)" fill="#2a1a00" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>`,
+  };
   const CART = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.4l2.3 11h10l2.3-8H6.3"/><circle cx="9.3" cy="19.4" r="1.5"/><circle cx="16.6" cy="19.4" r="1.5"/></svg>';
 
   const css = document.createElement("style");
@@ -69,10 +82,11 @@
   .pp-box{display:grid;gap:14px;color:var(--ink)}
   #lt-shop .pp-box{color:#f6efe0}
   .pp-top{display:grid;justify-items:center;text-align:center;gap:4px}
-  .pp-top svg{width:84px;height:84px;filter:drop-shadow(0 10px 22px rgba(245,201,90,.35))}
+  .pp-top > svg{width:84px;height:84px;filter:drop-shadow(0 10px 22px rgba(245,201,90,.35))}
   .pp-top h2{margin:0;font-size:1.35rem;font-weight:900}.pp-top p{margin:0;opacity:.8;font-size:.9rem;line-height:1.6}
   .pp-top .pp-on{padding:3px 12px;border-radius:999px;background:rgba(34,197,94,.15);color:#4ade80;font-weight:800;font-size:.84rem}
-  .pp-ben{margin:0;padding:0;list-style:none;display:grid;gap:7px;font-weight:600;font-size:.93rem}
+  .pp-top > svg.blue{filter:drop-shadow(0 10px 22px rgba(29,155,240,.4))}
+  .pp-name{display:inline-flex;align-items:center;gap:4px;margin-top:8px;padding:8px 18px;border-radius:999px;background:rgba(127,127,127,.14);font-weight:800;font-size:1.05rem}
   .pp-plans{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
   .pp-plans button{position:relative;display:grid;gap:2px;padding:18px 6px 13px;border-radius:20px;border:1.5px solid rgba(245,201,90,.25);background:rgba(255,255,255,.05);color:inherit;font:inherit;text-align:center;cursor:pointer}
   .pp-plans button[aria-pressed="true"]{border-color:#f5c95a;background:rgba(245,201,90,.15)}
@@ -94,7 +108,7 @@
   // when the new day starts, on this phone's clock (00:00 UTC)
   const newDay = () => { const d = new Date(); d.setUTCHours(24, 0, 0, 0); return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }); };
 
-  /* ---------- ✔️ who is Pro (gold badge) ---------- */
+  /* ---------- ✔️ who bought the blue tick (app.js draws it) ---------- */
   try { window.PRO_IDS = new Set(JSON.parse(localStorage.getItem("pro_ids") || "[]")); } catch { window.PRO_IDS = new Set(); }
   async function loadPro() {
     if (typeof sb === "undefined" || !sb || !me) return void setTimeout(loadPro, 1500);
@@ -160,11 +174,11 @@
     document.querySelectorAll("#video-grid .vtile[data-pid]").forEach((s) => { const l = s.querySelector(".vlabel"); if (l) chip(s.dataset.pid, l); });
   }
 
-  function note(msg) {
+  function note(msg, kind) {
     document.getElementById("pp-note")?.remove();
     const el = document.createElement("div"); el.id = "pp-note"; el.setAttribute("role", "status");
-    el.innerHTML = `<span>${esc(msg)}</span><button type="button" data-a="pro">⭐ Pro</button><button type="button" data-a="x" aria-label="${esc(t("pp_close"))}">✕</button>`;
-    el.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; el.remove(); if (b.dataset.a === "pro") open(); });
+    el.innerHTML = `<span>${esc(msg)}</span><button type="button" data-a="buy">∞ ${esc(t("rc_noLimit"))}</button><button type="button" data-a="x" aria-label="${esc(t("pp_close"))}">✕</button>`;
+    el.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; el.remove(); if (b.dataset.a === "buy") open(kind); });
     document.body.appendChild(el);
     setTimeout(() => el.remove(), 20000);
   }
@@ -176,7 +190,7 @@
       try { await lk?.localParticipant.setMicrophoneEnabled(false); } catch {}
       setTimeout(() => (window._selfMuting = false), 800);
       document.getElementById("pp-note")?.remove();
-      open(t("pp_over", { h: newDay() }));
+      open("room", t("pp_over", { h: newDay() }));
       if (lk && !amHost()) document.getElementById("stage-down-btn")?.click();   // back to the listeners; the host keeps the room
       renderPeople();
     } finally { setTimeout(() => { stopping = false; }, 2500); }
@@ -199,7 +213,7 @@
       unsent += dt;
       if (v.left <= WARN && v.left > 0) {
         let seen = ""; try { seen = localStorage.getItem("pp_warn") || ""; } catch {}
-        if (seen !== today()) { try { localStorage.setItem("pp_warn", today()); } catch {} note(t("pp_warn")); }
+        if (seen !== today()) { try { localStorage.setItem("pp_warn", today()); } catch {} note(t("pp_warn"), "room"); }
       }
       if (v.left <= 0) { send(); timeUp(); }
     }
@@ -214,38 +228,40 @@
     const mic = e.target.closest?.("#mic-btn"), up = e.target.closest?.("#hand-btn, [data-seat]");
     if (!(mic && !lk.localParticipant.isMicrophoneEnabled) && !(up && !amHost())) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    open(t("pp_over", { h: newDay() }));
+    open("room", t("pp_over", { h: newDay() }));
   }, true);
 
-  /* ---------- ⭐ the Pro page (in the shop, and as a sheet) ---------- */
-  function html(sub, sheet) {
-    return `<div class="pp-box"><div class="pp-top">${big()}<h2>${esc(t("pp_title"))}</h2><p>${esc(sub || t("pp_sub"))}</p><span class="pp-on" hidden></span></div>
-      <ul class="pp-ben"><li>${esc(t("pp_b1"))}</li><li>${esc(t("pp_b2"))}</li><li>${window.PRO_SVG} ${esc(t("pp_b3"))}</li></ul>
-      <div class="pp-plans"><button type="button" data-plan="pro_month" aria-pressed="false"><span>${esc(t("pp_month"))}</span><b>${fmt(PRICE.pro_month)} 🪙</b><small>${esc(t("pp_days"))}</small></button>
-        <button type="button" data-plan="pro_year" aria-pressed="true"><em>${esc(t("pp_free2"))}</em><span>${esc(t("pp_year"))}</span><b>${fmt(PRICE.pro_year)} 🪙</b><small>${esc(t("pp_instead", { n: fmt(PRICE.pro_month * 12) }))}</small></button></div>
-      <button type="button" class="pp-buy">${esc(t("pp_buy", { n: fmt(PRICE.pro_year) }))}</button>
+  /* ---------- one page for each thing: kind = "badge" | "room" | "call" (in the shop, and as a sheet) ---------- */
+  function html(kind, sub, sheet) {
+    const [m, y] = PRICE[kind];
+    // ✔️ shows how it will look: my own name with the tick
+    const name = kind === "badge" ? `<span class="pp-name" dir="auto">${esc((typeof profile !== "undefined" && profile?.name) || t("guest"))}${VF_SVG}</span>` : "";
+    return `<div class="pp-box"><div class="pp-top">${big(kind)}<h2>${esc(t(`pp_${kind}_t`))}</h2><p>${esc(sub || t(`pp_${kind}_s`))}</p>${name}<span class="pp-on" hidden></span></div>
+      <div class="pp-plans"><button type="button" data-plan="month" aria-pressed="false"><span>${esc(t("pp_month"))}</span><b>${fmt(m)} 🪙</b><small>${esc(t("pp_days"))}</small></button>
+        <button type="button" data-plan="year" aria-pressed="true"><em>${esc(t("pp_free2"))}</em><span>${esc(t("pp_year"))}</span><b>${fmt(y)} 🪙</b><small>${esc(t("pp_instead", { n: fmt(m * 12) }))}</small></button></div>
+      <button type="button" class="pp-buy">${esc(t("pp_buy", { n: fmt(y) }))}</button>
       ${sheet ? `<button type="button" class="pp-no">${esc(t("pp_later"))}</button>` : ""}</div>`;
   }
-  async function until(box) {
+  async function until(box, kind) {
     try {
-      const { data } = await sb.rpc("rc_status"); const s = row(data);
-      const d = s?.o_premium_until && new Date(s.o_premium_until), on = box.querySelector(".pp-on");
+      const { data } = await sb.rpc("my_passes"); const s = row(data);
+      const v = s?.["o_" + kind], d = v && new Date(v), on = box.querySelector(".pp-on");
       if (on && d && d > new Date()) { on.textContent = t("pp_until", { d: d.toLocaleDateString("en-GB") }); on.hidden = false; }
     } catch {}
   }
-  function wire(box) {
-    let plan = "pro_year";
+  function wire(box, kind) {
+    let plan = "year";
     const buyBtn = box.querySelector(".pp-buy");
     box.querySelectorAll("[data-plan]").forEach((b) => b.addEventListener("click", () => {
       plan = b.dataset.plan;
       box.querySelectorAll("[data-plan]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-      buyBtn.textContent = t("pp_buy", { n: fmt(PRICE[plan]) });
+      buyBtn.textContent = t("pp_buy", { n: fmt(PRICE[kind][plan === "year" ? 1 : 0]) });
     }));
     box.querySelector(".pp-no")?.addEventListener("click", closeSheet);
     buyBtn.addEventListener("click", async () => {
       buyBtn.disabled = true;
       try {
-        const { data, error } = await sb.rpc("rc_buy", { p_what: plan });
+        const { data, error } = await sb.rpc("rc_buy", { p_what: `${kind}_${plan}` });
         const r = row(data);
         if (error) return toast(t("error") + error.message);
         if (r?.o_status === "no_coins") {
@@ -255,34 +271,32 @@
           return;
         }
         if (r?.o_status !== "ok") return toast(t("error") + (r?.o_status || ""));
-        bought(r.o_coins, box);
+        bought(r.o_coins, box, kind);
       } finally { buyBtn.disabled = false; }
     });
-    until(box);
+    until(box, kind);
   }
-  function bought(coins, box) {
+  function bought(coins, box, kind) {
     toast(t("pp_ok"));
-    if (me) { window.PRO_IDS.add(me.id); left.set(me.id, { left: FULL, pro: true }); }
-    unsent = 0;
+    if (kind === "badge") { if (me) window.PRO_IDS.add(me.id); loadPro(); }
+    else if (kind === "room") { if (me) left.set(me.id, { left: FULL, pro: true }); unsent = 0; }
+    else { window.rcNowPro?.(); window.MePlus?.refreshBadge(); }   // 📞 a call that is running keeps going
     try { if (typeof W !== "undefined" && W.wallet && coins != null) W.wallet.coins = Number(coins); } catch {}
     const bal = document.querySelector("#lt-shop .sh-bal b"); if (bal && coins != null) bal.textContent = fmt(coins);
-    if (box.closest("#lt-shop")) until(box); else closeSheet();
+    if (box.closest("#lt-shop")) until(box, kind); else closeSheet();
     if (typeof lk !== "undefined" && lk) renderPeople();
-    window.rcNowPro?.();                 // 📞 a call that is running keeps going
-    window.MePlus?.refreshBadge();
-    loadPro();
   }
-  function open(sub) {
-    openSheet(html(sub, true));
-    wire(document.querySelector("#sheet-body .pp-box"));
+  function open(kind, sub) {
+    openSheet(html(kind, sub, true));
+    wire(document.querySelector("#sheet-body .pp-box"), kind);
   }
-  // 🛍️ the shop's "Pro" tab
-  function render(box) { if (!box) return; box.innerHTML = html("", false); wire(box.querySelector(".pp-box")); }
+  // 🛍️ the shop's tabs ✔️ · 🎙️ · 📞
+  function render(box, kind) { if (!box) return; box.innerHTML = html(kind, "", false); wire(box.querySelector(".pp-box"), kind); }
 
-  /* ---------- 🛒 the basket in the live room (the 📞 page has its own, random-call.js) ---------- */
-  const cartBtn = (label) => `<button type="button" class="pp-cart" data-ppcart aria-label="${esc(t("pp_cart"))}">${CART}${label ? `<span>${esc(t("pp_cart"))}</span>` : ""}</button>`;
+  /* ---------- 🛒 the basket in the live room and on the 📞 page (random-call.js): opens what belongs there ---------- */
+  const cartBtn = (label) => `<button type="button" class="pp-cart" data-ppcart="${label ? "call" : "room"}" aria-label="${esc(t("pp_cart"))}">${CART}${label ? `<span>${esc(t("pp_cart"))}</span>` : ""}</button>`;
   document.getElementById("room-share")?.insertAdjacentHTML("beforebegin", cartBtn(false));
-  document.addEventListener("click", (e) => { if (e.target.closest?.("[data-ppcart]")) { if (window.Shop) Shop.open("pro"); else open(); } });
+  document.addEventListener("click", (e) => { const b = e.target.closest?.("[data-ppcart]"); if (!b) return; if (window.Shop) Shop.open(b.dataset.ppcart); else open(b.dataset.ppcart); });
 
   window.ProPass = { open, render, paint, note, cartBtn };
 })();
