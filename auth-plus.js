@@ -45,7 +45,35 @@
   const isIOSApp = (() => { try { return !!window.Capacitor?.isNativePlatform?.() && window.Capacitor.getPlatform() === "ios"; } catch { return false; } })();
   const showApple = () => !!window.AppleLogin?.available;
   const isNativeApp = (() => { try { return !!window.Capacitor?.isNativePlatform?.(); } catch { return false; } })();
-  const showGoogle = () => GOOGLE_ON && !isIOSApp && !isNativeApp;   // Google sign-in would leave the app for a browser page (iPhone + Android apps: email / Apple instead)
+  const isAndroidApp = isNativeApp && !isIOSApp;
+  // website + Android app (Google opens in a secure Chrome tab and comes back into the app); iPhone app: Apple / email
+  const showGoogle = () => GOOGLE_ON && !isIOSApp;
+  const APP_RETURN = "com.learntogether.live://login-callback";   // also in Supabase → Authentication → URL Configuration → Redirect URLs
+  const plug = (name) => { const C = window.Capacitor; return C?.Plugins?.[name] || (typeof C?.registerPlugin === "function" ? C.registerPlugin(name) : null); };
+  if (isAndroidApp) {
+    // back from Google: the Chrome tab opens com.learntogether.live://login-callback#access_token=… → sign in here
+    try {
+      plug("App")?.addListener("appUrlOpen", async ({ url } = {}) => {
+        if (!url || !url.startsWith(APP_RETURN)) return;
+        try { await plug("Browser")?.close(); } catch {}
+        const u = new URL(url.replace(APP_RETURN, "https://x/cb"));
+        const p = new URLSearchParams(u.hash.slice(1) || u.search.slice(1));
+        try {
+          if (p.get("access_token") && p.get("refresh_token")) {
+            const { error } = await sb.auth.setSession({ access_token: p.get("access_token"), refresh_token: p.get("refresh_token") });
+            if (error) throw error;
+          } else if (p.get("code")) {
+            const { error } = await sb.auth.exchangeCodeForSession(p.get("code"));
+            if (error) throw error;
+          } else if (p.get("error_description") || p.get("error")) {
+            const msg = p.get("error_description") || p.get("error");
+            if (/blocked|banned/i.test(msg)) { try { showBlocked(); } catch { toast(msg); } } else toast(t("ap_fail") + msg);
+          }
+        } catch (err) { toast(t("ap_fail") + (err?.message || err)); }
+        const gb = document.getElementById("ap-google"); if (gb) gb.disabled = false;
+      });
+    } catch (e) { console.warn("google return", e); }
+  }
 
   const css = document.createElement("style");
   css.textContent = `
@@ -258,9 +286,19 @@
   });
   // ---------- G Google (leaves the page and comes back signed in) ----------
   $("ap-google")?.addEventListener("click", async (e) => {
-    e.currentTarget.disabled = true;
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    if (isAndroidApp) {
+      // Android app: Google's page in a secure Chrome tab (Google refuses sign-in inside an app's own web view)
+      const { data, error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: APP_RETURN, skipBrowserRedirect: true } });
+      if (error || !data?.url) { btn.disabled = false; toast(t("ap_fail") + (error?.message || "")); return; }
+      try { await plug("Browser").open({ url: data.url }); }
+      catch (err) { btn.disabled = false; toast(t("ap_fail") + (err?.message || err)); }
+      setTimeout(() => { btn.disabled = false; }, 4000);   // closed the tab without signing in → the button works again
+      return;
+    }
     const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
-    if (error) { e.currentTarget.disabled = false; toast(t("ap_fail") + error.message); }
+    if (error) { btn.disabled = false; toast(t("ap_fail") + error.message); }
   });
 
   // ---------- ✉️ email + 6-digit code ----------
