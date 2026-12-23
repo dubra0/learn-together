@@ -47,7 +47,9 @@
   const isNativeApp = (() => { try { return !!window.Capacitor?.isNativePlatform?.(); } catch { return false; } })();
   const isAndroidApp = isNativeApp && !isIOSApp;
   // website + Android app (Google opens in a secure Chrome tab and comes back into the app); iPhone app: Apple / email
-  const showGoogle = () => GOOGLE_ON && !isIOSApp;
+  // an Android build without the Browser plugin can't open Google's page: no Google button there
+  const hasBrowser = () => { const C = window.Capacitor; return !!(C?.PluginHeaders?.some((h) => h.name === "Browser") || C?.Plugins?.Browser); };
+  const showGoogle = () => GOOGLE_ON && !isIOSApp && (!isAndroidApp || hasBrowser());
   const APP_RETURN = "com.learntogether.live://login-callback";   // also in Supabase → Authentication → URL Configuration → Redirect URLs
   const plug = (name) => { const C = window.Capacitor; return C?.Plugins?.[name] || (typeof C?.registerPlugin === "function" ? C.registerPlugin(name) : null); };
   if (isAndroidApp) {
