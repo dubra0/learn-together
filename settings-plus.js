@@ -28,10 +28,23 @@
   try { for (const [l, o] of Object.entries(S2)) if (I18N[l]) Object.assign(I18N[l], o); } catch {}
 
   const S3 = {
-    en: { sp_via: "Signed in with {how}", sp_byEmail: "email code", sp_hidden: "Hidden email" },
-    ckb: { sp_via: "چوویتە ژوورەوە بە {how}", sp_byEmail: "کۆدی ئیمەیڵ", sp_hidden: "ئیمەیڵی شاراوە" },
-    ar: { sp_via: "سجّلت الدخول عبر {how}", sp_byEmail: "رمز البريد", sp_hidden: "بريد مخفي" },
+    en: { sp_via: "Signed in with {how}", sp_byEmail: "email code", sp_hidden: "Hidden email", ce_btn: "Change",
+      ce_title: "Change email", ce_now: "Now:", ce_new: "New email", ce_info: "Your account, coins and friends stay the same. Only the email changes.", ce_send: "Send code", ce_have: "I already have the code",
+      ce_codeNew: "Enter the code we sent to your NEW email:", ce_codeOld: "One more step. Enter the code we sent to your OLD email:", ce_ok: "Confirm", ce_spam: "No code? Look in your Spam folder.",
+      ce_bad: "That email doesn't look right. Example: you@gmail.com", ce_same: "This is already your email.", ce_taken: "This email already belongs to another account.", ce_wait: "Too many tries. Please wait a minute and try again.",
+      ce_wrong: "That code is wrong or expired.", ce_done: "✅ Email changed", ce_old: "The old Google account is still connected. Please write to support.", ce_fail: "Something went wrong: " },
+    ckb: { sp_via: "چوویتە ژوورەوە بە {how}", sp_byEmail: "کۆدی ئیمەیڵ", sp_hidden: "ئیمەیڵی شاراوە", ce_btn: "گۆڕین",
+      ce_title: "گۆڕینی ئیمەیڵ", ce_now: "ئێستا:", ce_new: "ئیمەیڵی نوێ", ce_info: "ئەکاونت و کۆین و هاوڕێکانت وەک خۆیان دەمێننەوە. تەنها ئیمەیڵەکە دەگۆڕێت.", ce_send: "ناردنی کۆد", ce_have: "کۆدەکەم پێ گەیشتووە",
+      ce_codeNew: "ئەو کۆدە بنووسە کە ناردمان بۆ ئیمەیڵە نوێیەکەت:", ce_codeOld: "یەک هەنگاوی تر. ئەو کۆدە بنووسە کە ناردمان بۆ ئیمەیڵە کۆنەکەت:", ce_ok: "پشتڕاستکردنەوە", ce_spam: "کۆدەکەت نەگەیشت؟ سەیری بەشی Spam بکە.",
+      ce_bad: "ئیمەیڵەکە دروست نییە. بۆ نموونە: you@gmail.com", ce_same: "ئەمە ئێستا ئیمەیڵی خۆتە.", ce_taken: "ئەم ئیمەیڵە هی ئەکاونتێکی ترە.", ce_wait: "هەوڵی زۆرت دا. تکایە یەک خولەک چاوەڕێ بکە.",
+      ce_wrong: "کۆدەکە هەڵەیە یان کاتی بەسەرچووە.", ce_done: "✅ ئیمەیڵەکە گۆڕدرا", ce_old: "ئەکاونتە کۆنەکەی Google هێشتا بەستراوە. تکایە بۆ پشتگیری بنووسە.", ce_fail: "هەڵەیەک ڕوویدا: " },
+    ar: { sp_via: "سجّلت الدخول عبر {how}", sp_byEmail: "رمز البريد", sp_hidden: "بريد مخفي", ce_btn: "تغيير",
+      ce_title: "تغيير البريد", ce_now: "الآن:", ce_new: "البريد الجديد", ce_info: "حسابك وعملاتك وأصدقاؤك يبقون كما هم. البريد فقط يتغير.", ce_send: "إرسال الرمز", ce_have: "لدي الرمز",
+      ce_codeNew: "أدخل الرمز الذي أرسلناه إلى بريدك الجديد:", ce_codeOld: "خطوة أخيرة. أدخل الرمز الذي أرسلناه إلى بريدك القديم:", ce_ok: "تأكيد", ce_spam: "لم يصل الرمز؟ تحقق من مجلد Spam.",
+      ce_bad: "البريد غير صحيح. مثال: you@gmail.com", ce_same: "هذا بريدك الحالي.", ce_taken: "هذا البريد مرتبط بحساب آخر.", ce_wait: "محاولات كثيرة. انتظر دقيقة ثم حاول مجدداً.",
+      ce_wrong: "الرمز خاطئ أو منتهي.", ce_done: "✅ تم تغيير البريد", ce_old: "حساب Google القديم ما زال مرتبطاً. يرجى مراسلة الدعم.", ce_fail: "حدث خطأ: " },
   };
+  try { I18N.en.st_account = "My account"; I18N.ckb.st_account = "ئەکاونتەکەم"; I18N.ar.st_account = "حسابي"; } catch {}
   try { for (const l of Object.keys(I18N)) Object.assign(I18N[l], S3[l] || S3.en); } catch {}
 
   const css = document.createElement("style");
@@ -39,7 +52,12 @@
   .sp-acc{display:flex;align-items:center;gap:12px;margin:4px 8px 10px;padding:12px 14px;border-radius:16px;background:rgba(226,182,90,.14);border:1.5px solid rgba(226,182,90,.6);color:inherit}
   .sp-acc i{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;background:#fff;font-style:normal;font-size:1.2rem}
   .sp-acc svg{width:22px;height:22px}
-  .sp-acc div{min-width:0;display:grid;gap:2px;text-align:start}
+  .sp-acc button{flex:none;border:0;border-radius:999px;padding:9px 14px;font:inherit;font-size:.82rem;font-weight:800;cursor:pointer;background:linear-gradient(180deg,#f7d98b,#d9a441);color:#2a1a00}
+  .ce{display:grid;gap:12px}.ce p{margin:0;line-height:1.7}.ce bdi{font-weight:800;overflow-wrap:anywhere}
+  .ce input{width:100%;box-sizing:border-box;direction:ltr;text-align:left;border:1.5px solid rgba(226,182,90,.6);border-radius:16px;padding:14px;font:inherit;font-size:1rem;background:#fffaf0!important;color:#241a0a!important}
+  .ce input.code{text-align:center;font-size:1.5rem;font-weight:900;letter-spacing:.35em}
+  .ce .err{min-height:1.3em;color:#ff7d86;font-size:.86rem;font-weight:700}
+  .sp-acc div{flex:1;min-width:0;display:grid;gap:2px;text-align:start}
   .sp-acc b{font-size:.98rem;font-weight:800;color:inherit;overflow-wrap:anywhere;text-align:start}
   .sp-acc span{font-size:.82rem;color:inherit;opacity:.8}
   .sp-theme{display:flex;gap:6px;margin-inline-start:auto}
@@ -109,7 +127,7 @@
       const mail = u.email && !hidden ? u.email : last?.identity_data?.email && !hidden ? last.identity_data.email : t("sp_hidden");
       const name = { google: "Google", apple: "Apple", email: t("sp_byEmail") }[how] || how;
       const icon = how === "google" ? GOOGLE : how === "apple" ? "🍏" : "✉️";
-      return `<div class="sp-acc" id="sp-acc"><i>${icon}</i><div><b dir="auto">${esc(mail)}</b><span>${esc(t("sp_via", { how: name }))}</span></div></div>`;
+      return `<div class="sp-acc" id="sp-acc"><i>${icon}</i><div><b><bdi>${esc(mail)}</bdi></b><span>${esc(t("sp_via", { how: name }))}</span></div><button type="button" id="sp-mail">${esc(t("ce_btn"))}</button></div>`;
     },
     // the rows added to ⚙️ Settings (each one goes into its own section)
     themeHtml() {
@@ -157,6 +175,79 @@
       }
     },
   };
+
+  /* ---------- ✉️ move my account to another email (Gmail or any other) ----------
+     The new email gets a code; with Supabase's "Secure email change" ON the old email gets one too, so someone
+     holding my phone can't take the account. Supabase → Emails → "Change email address" must show {{ .Token }}. */
+  document.addEventListener("click", (e) => { if (e.target.closest?.("#sp-mail")) openChangeEmail(); });
+  const freshMe = async () => { const { data, error } = await sb.auth.getUser(); if (error) throw error; if (data?.user) me = data.user; return me; };
+  const errText = (err) => {
+    const m = `${err?.code || ""} ${err?.message || err}`;
+    return /email_exists|already.*(registered|exists)/i.test(m) ? t("ce_taken") : /otp_expired|expired|invalid.*(token|otp)|token.*invalid/i.test(m) ? t("ce_wrong")
+      : /rate|too many|seconds/i.test(m) ? t("ce_wait") : /email_address_invalid|validate email/i.test(m) ? t("ce_bad") : t("ce_fail") + (err?.message || err);
+  };
+  function openChangeEmail() {
+    const old = me?.email || "";
+    openSheet(`<h1>✉️ ${esc(t("ce_title"))}</h1><form class="ce" id="ce" novalidate>
+      ${old ? `<p>${esc(t("ce_now"))} <bdi>${esc(old)}</bdi></p>` : ""}
+      <input id="ce-em" type="email" inputmode="email" autocomplete="email" placeholder="you@gmail.com" aria-label="${esc(t("ce_new"))}" value="${esc(me?.new_email || "")}">
+      <p class="muted small">${esc(t("ce_info"))}</p><p class="err" role="alert"></p>
+      <button class="btn block" type="submit">${esc(t("ce_send"))}</button>
+      ${me?.new_email ? `<button class="btn line block" type="button" id="ce-have">${esc(t("ce_have"))}</button>` : ""}</form>`);
+    const f = document.getElementById("ce"), err = f.querySelector(".err"), inp = document.getElementById("ce-em");
+    document.getElementById("ce-have")?.addEventListener("click", () => askCode(me.new_email, old, false));
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const v = inp.value.trim().toLowerCase(), b = f.querySelector("[type=submit]");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { err.textContent = t("ce_bad"); return; }
+      if (v === old.toLowerCase()) { err.textContent = t("ce_same"); return; }
+      b.disabled = true; err.textContent = "";
+      try {
+        const { data, error } = await sb.auth.updateUser({ email: v });
+        if (error) throw error;
+        if (data?.user) me = data.user;
+        if (f.isConnected) askCode(v, old, false);
+      } catch (x) { err.textContent = errText(x); }
+      b.disabled = false;
+    });
+  }
+  // the code of the new email, then (when Supabase asks for both) the code of the old one
+  function askCode(next, old, second) {
+    openSheet(`<h1>🔐 ${esc(t("ce_title"))}</h1><form class="ce" id="ce" novalidate>
+      <p>${esc(t(second ? "ce_codeOld" : "ce_codeNew"))}<br><bdi>${esc(second ? old : next)}</bdi></p>
+      <input class="code" id="ce-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="${esc(t("ce_ok"))}">
+      <p class="err" role="alert"></p>
+      <button class="btn block" type="submit">${esc(t("ce_ok"))}</button>
+      <p class="muted small">💡 ${esc(t("ce_spam"))}</p></form>`);
+    const f = document.getElementById("ce"), err = f.querySelector(".err"), inp = document.getElementById("ce-code");
+    setTimeout(() => inp.focus(), 60);
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const b = f.querySelector("[type=submit]"), token = inp.value.replace(/[٠-٩۰-۹]/g, (c) => c.charCodeAt(0) & 15).replace(/\D/g, "");
+      if (token.length !== 6) { err.textContent = t("ce_wrong"); return; }
+      b.disabled = true; err.textContent = "";
+      try {
+        const { error } = await sb.auth.verifyOtp({ email: second ? old : next, token, type: "email_change" });
+        if (error) throw error;
+        await freshMe();
+        if ((me.email || "").toLowerCase() === next) await emailChanged(next, f.isConnected);
+        else if (!second && old) { if (f.isConnected) askCode(next, old, true); }
+        else throw new Error("not_changed");
+      } catch (x) { err.textContent = errText(x); }
+      b.disabled = false;
+    });
+  }
+  async function emailChanged(next, close) {
+    // the old Gmail must not open this account any more
+    let left = false;
+    for (const i of (me.identities || []).filter((x) => x.provider === "google" && (x.identity_data?.email || "").toLowerCase() !== next)) {
+      try { const { error } = await sb.auth.unlinkIdentity(i); if (error) throw error; } catch (x) { left = true; console.warn("unlink", x); }
+    }
+    try { await freshMe(); } catch {}
+    if (close) closeSheet();
+    const card = document.getElementById("sp-acc"); if (card) card.outerHTML = SettingsPlus.accountHtml();
+    toast(left ? t("ce_old") : t("ce_done"));
+  }
 
   async function openBlocked() {
     openSheet(`<h1>${esc(t("sp_blocked"))}</h1><div id="sp-bl"><div class="empty">…</div></div>`);
