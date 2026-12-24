@@ -39,6 +39,9 @@
   Object.assign(W2.en, { rl_t_c: "Cities", rl_t_g: "Pink", rl_t_n: "Nature", rl_t_o: "Colours" });
   Object.assign(W2.ckb, { rl_t_c: "شارەکان", rl_t_g: "کچانە", rl_t_n: "سروشت", rl_t_o: "ڕەنگەکان" });
   Object.assign(W2.ar, { rl_t_c: "المدن", rl_t_g: "وردي", rl_t_n: "الطبيعة", rl_t_o: "الألوان" });
+  Object.assign(W2.en, { rl_gal: "From gallery", rl_my: "My photo", rl_upl: "Preparing the photo…" });
+  Object.assign(W2.ckb, { rl_gal: "لە گەلەری", rl_my: "وێنەی خۆم", rl_upl: "وێنەکە ئامادە دەکرێت…" });
+  Object.assign(W2.ar, { rl_gal: "من المعرض", rl_my: "صورتي", rl_upl: "جارٍ تجهيز الصورة…" });
   for (const [id, , en, ckb, ar] of SCENES) { W2.en["rl_" + id] = en; W2.ckb["rl_" + id] = ckb; W2.ar["rl_" + id] = ar; }
   try { for (const [l, o] of Object.entries(W2)) if (I18N[l]) Object.assign(I18N[l], o); } catch {}
 
@@ -60,12 +63,50 @@
   const scenes = () => window.RoomScenes ? Promise.resolve(window.RoomScenes) : (loading ||= new Promise((ok) => { const s = document.createElement("script"); s.src = "room-scenes.js"; s.onload = () => ok(window.RoomScenes || null); s.onerror = () => { loading = null; s.remove(); ok(null); }; document.head.appendChild(s); }));
   // little pictures for the picker: drawn once on this phone, then remembered
   let pics = {}; try { pics = JSON.parse(localStorage.getItem("lt-rl-pics1") || "{}") || {}; } catch {}
-  const byId = (id) => LOOKS.find((x) => x.id === id) || null;
+  // 📷 the host's own photo: its id is "p:<user>/rb-<time>.jpg", a file in the person's own folder of the public "avatars"
+  // storage. Only that exact shape is accepted, so nobody can make the other phones open some other address.
+  const PHOTO = /^p:([0-9a-f-]{36}\/rb-\d{10,16}\.jpg)$/, local = {};   // local: the photo as it is on this phone (no download needed)
+  const photoUrl = (id) => local[id] || sb.storage.from("avatars").getPublicUrl(id.slice(2)).data.publicUrl;
+  const byId = (id) => LOOKS.find((x) => x.id === id) || (PHOTO.test(id || "") ? { id, price: 0, css: "linear-gradient(180deg,#2b2140,#120d1c)", photo: photoUrl(id) } : null);
   const JADE_CSS = "radial-gradient(110% 55% at 50% 0%,#17473c 0%,#0f231e 45%,#050c0a 100%)";
   const owned = new Set(LOOKS.filter((l) => !l.price).map((l) => l.id));
-  let ownedLoaded = false, shown = null;
+  let ownedLoaded = false, shown = null, sendingPhoto = false;
+  // the photo this person chose last ("" = none yet)
+  function mine() {
+    let id = ""; try { id = localStorage.getItem("lt-my-bg") || ""; } catch {}
+    if (!me || !PHOTO.test(id) || !id.startsWith(`p:${me.id}/`)) return "";
+    owned.add(id); return id;
+  }
+  // open the phone's gallery; done(id) runs when the photo is ready to use
+  function fromGallery(done) {
+    if (sendingPhoto) return toast(t("rl_upl"));
+    document.getElementById("rl-file")?.remove();
+    const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.id = "rl-file"; inp.hidden = true;
+    inp.addEventListener("change", async () => {
+      const f = inp.files?.[0]; inp.remove(); if (!f || !me) return;
+      sendingPhoto = true; toast(t("rl_upl"));
+      try {
+        const blob = await shrinkPhoto(f, 1200, false), name = `rb-${Date.now()}.jpg`, id = `p:${me.id}/${name}`, box = sb.storage.from("avatars");
+        const up = await box.upload(id.slice(2), blob, { contentType: "image/jpeg", cacheControl: "31536000" });
+        if (up.error) throw up.error;
+        const before = mine(); if (before) owned.delete(before);
+        local[id] = URL.createObjectURL(blob);
+        try { localStorage.setItem("lt-my-bg", id); } catch {}
+        mine(); done(id);
+        // older photos that none of my rooms uses any more are removed
+        const keep = new Set([id, ...Object.values(roomLooks())].map((x) => String(x).split("/")[1]));
+        box.list(me.id, { limit: 100, search: "rb-" }).then(({ data }) => {
+          const old = (data || []).filter((x) => /^rb-\d+\.jpg$/.test(x.name) && !keep.has(x.name)).map((x) => `${me.id}/${x.name}`);
+          if (old.length) return box.remove(old);
+        }).catch(() => {});
+      } catch (err) { console.error(err); toast(t("photoFail") + (err?.message || err)); }
+      finally { sendingPhoto = false; }
+    });
+    document.body.appendChild(inp); inp.click();
+  }
 
   function fxHtml(look, scale = 1) {
+    if (look.photo) return `<img class="rl-photo" alt="" src="${esc(look.photo)}" onerror="this.remove()">`;
     let s = "";
     const r = (a, b) => a + Math.random() * (b - a);
     (look.glow || []).forEach((c, i) => { s += `<span class="rl-glow" style="background:${c};width:${55 * scale}vw;height:${55 * scale}vw;max-width:${420 * scale}px;max-height:${420 * scale}px;left:${r(-10, 55)}%;top:${r(5, 55)}%;animation-delay:${-i * 2}s"></span>`; });
@@ -86,7 +127,8 @@
     scr.style.background = look.css || "";
     window.RoomScenes?.stop();
     layer.innerHTML = look.css ? fxHtml(look) : "";
-    layer.classList.toggle("scene", !!look.scene);
+    layer.classList.toggle("scene", !!look.scene || !!look.photo);
+    layer.classList.toggle("photo", !!look.photo);
     scr.classList.toggle("rl-on", !!look.css);
     if (look.scene) scenes().then((s) => { if (s && shown === look.id && layer.isConnected) s.start(layer, look.id); });
   }
@@ -124,7 +166,8 @@
     toast(t("rl_bought", { name: t("rl_" + id) }));
     return { ok, coins: r.o_coins };
   }
-  const savePics = () => { try { localStorage.setItem("lt-rl-pics1", JSON.stringify(pics)); } catch {} };
+  const GAL_ICON = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><circle cx="8.500" cy="9.500" r="1.600"/><path d="m4 18 5.500-5 3.500 3 3-2.500 5 4"/></svg>';
+  const savePics =() => { try { localStorage.setItem("lt-rl-pics1", JSON.stringify(pics)); } catch {} };
 
   async function loadOwned() {
     if (ownedLoaded || !sb || !me) return;
@@ -138,7 +181,7 @@
     if (!amHost()) return;
     document.getElementById("rl-sheet")?.remove();
     const active = (lk?.localParticipant?.attributes?.bg) || "jade";
-    let picked = active, coins = null, tab = active === "jade" || !byId(active) ? "c" : tabOf(byId(active)), pos = 0, busy = false;
+    let picked = active, coins = null, tab = active === "jade" || !byId(active) || byId(active).photo ? "c" : tabOf(byId(active)), pos = 0, busy = false;
     const sh = document.createElement("div"); sh.id = "rl-sheet";
     sh.innerHTML = `<div class="rl-back"></div><div class="rl-panel" role="dialog" aria-label="${esc(t("rl_title"))}"></div>`;
     document.getElementById("screen-room").appendChild(sh);
@@ -160,9 +203,10 @@
     };
     const draw = () => {
       pos = panel.querySelector(".rl-grid")?.scrollTop || 0;
-      const look = byId(picked), have = owned.has(picked), cur = (lk?.localParticipant?.attributes?.bg) || "jade";
+      const my = mine(), look = byId(picked), have = !!look.photo || owned.has(picked), cur = (lk?.localParticipant?.attributes?.bg) || "jade";
       panel.innerHTML = `<div class="rl-grab"></div>
         <h2>${esc(t("rl_title"))} <span>${coins == null ? "" : "🪙 " + Number(coins).toLocaleString("en-US")}</span></h2>
+        <div class="rl-own"><button type="button" data-gal>${GAL_ICON}<span>${esc(t("rl_gal"))}</span></button>${my ? `<button type="button" data-l="${my}" aria-pressed="${my === picked}"><img alt="" src="${esc(byId(my).photo)}"><span>${esc(t("rl_my"))}${my === cur ? " ✓" : ""}</span></button>` : ""}</div>
         <div class="rl-tabs">${["c", "g", "n", "o"].map((k) => `<button type="button" data-t="${k}" aria-pressed="${k === tab}">${esc(t("rl_t_" + k))}</button>`).join("")}</div>
         <div class="rl-grid">${LOOKS.filter((l) => tabOf(l) === tab).map((l) => `<button type="button" class="rl-bg" data-l="${l.id}" aria-pressed="${l.id === picked}">
           <span class="rl-th" style="background:${l.css || JADE_CSS}">${l.scene ? `<img class="rl-pic" alt="" ${pics[l.id] ? `src="${pics[l.id]}"` : "hidden"}>` : fxHtml(l, .22)}
@@ -176,6 +220,7 @@
       panel.querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.t; draw(); panel.querySelector(".rl-grid").scrollTop = 0; }));
       if (tab !== "o") fill();
       panel.querySelectorAll("[data-l]").forEach((b) => b.addEventListener("click", () => { picked = b.dataset.l; apply(picked); draw(); }));
+      panel.querySelector("[data-gal]").addEventListener("click", () => fromGallery((id) => { if (!sh.isConnected) return; picked = id; apply(id); draw(); }));
       panel.querySelector(".rl-act").addEventListener("click", async (e) => {
         const btn = e.currentTarget; btn.disabled = true;
         if (!owned.has(picked)) {
@@ -201,6 +246,12 @@
 #screen-room > .rl-fx{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0}
 .rl-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .rl-fx.scene::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,4,20,.34),rgba(6,4,20,.06) 30%,rgba(6,4,20,.1) 60%,rgba(6,4,20,.42))}
+.rl-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.rl-fx.photo::after{background:linear-gradient(180deg,rgba(6,4,20,.55),rgba(6,4,20,.24) 30%,rgba(6,4,20,.28) 60%,rgba(6,4,20,.62))}
+.rl-own{display:flex;gap:8px}
+.rl-own button{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:9px;min-height:52px;padding:4px 10px;border:0;border-radius:14px;background:#17302a;box-shadow:inset 0 0 0 1.5px #ffd76a66;color:#eaf6f2;font:inherit;font-size:14px;font-weight:800;cursor:pointer}
+.rl-own svg{color:#ffd76a;flex:none}.rl-own img{width:40px;height:40px;border-radius:10px;object-fit:cover;flex:none}
+.rl-own button[aria-pressed="true"]{box-shadow:inset 0 0 0 2.5px #2fd1b3}
 .rl-pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}.rl-pic[hidden]{display:none}
 .rl-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .rl-tabs button{border:0;border-radius:12px;min-height:44px;padding:0 4px;background:#17302a;color:#eaf6f2;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
@@ -241,5 +292,5 @@
 @media (prefers-reduced-motion:reduce){.rl-star,.rl-flake,.rl-bubble,.rl-glow,#rl-sheet .rl-panel{animation:none!important}}`;
   document.head.appendChild(css);
 
-  window.RoomLooks = { openPicker, apply, sync, reset, open, refresh, remember, buy, loadOwned, scenes, byId, owned, pics, savePics, fxHtml, list: LOOKS, jade: JADE_CSS };   // the second half is for room-create.js
+  window.RoomLooks = { openPicker, apply, sync, reset, open, refresh, remember, buy, loadOwned, scenes, byId, owned, pics, savePics, fxHtml, list: LOOKS, jade: JADE_CSS, mine, fromGallery, galIcon: GAL_ICON };   // the second half is for room-create.js
 })();

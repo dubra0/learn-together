@@ -61,6 +61,8 @@
 
   /* ---------- drawing ---------- */
   const size = () => { const x = $("rc-title"); x.classList.toggle("long", x.value.length > 18); x.style.height = "auto"; if (x.scrollHeight) x.style.height = x.scrollHeight + "px"; };
+  // 📷 the person's own photo, once they chose one
+  const myTile = () => { const id = L.mine(); return id ? `<button type="button" role="radio" class="rc-sc" data-my data-v="${id}"><span class="rc-th"><img alt="" src="${esc(L.byId(id).photo)}"></span>${esc(t("rl_my"))}</button>` : ""; };
   function build() {
     $("rc-back").setAttribute("aria-label", t("cancel")); $("rc-top").textContent = t("createTitle");
     $("rc-title").placeholder = t("rc_name"); $("rc-title").setAttribute("aria-label", t("roomTitle"));
@@ -70,7 +72,7 @@
     const a = L.list.filter((x) => x.scene && !x.price), b = L.list.filter((x) => x.price && x.scene), mix = [];
     ["n_sunset", "g_sakura", "n_moon", "g_sea", "n_dawn", "g_clouds"].reverse().forEach((id) => { const i = a.findIndex((x) => x.id === id); if (i >= 0) a.unshift(a.splice(i, 1)[0]); });
     while (a.length || b.length) { if (a.length) mix.push(a.shift()); if (b.length) mix.push(b.shift()); }
-    $("rc-scenes").innerHTML = [...mix, ...L.list.filter((x) => !x.scene)].map((l) => `<button type="button" role="radio" class="rc-sc" data-v="${l.id}"><span class="rc-th" style="background:${l.css || L.jade}">${l.scene ? (L.pics[l.id] ? `<img alt="" src="${L.pics[l.id]}">` : "") : L.fxHtml(l, .18)}${l.price ? `<em data-p="${l.id}"><s class="rc-coin"></s>${num(l.price)}</em>` : ""}</span>${esc(plain(t("rl_" + l.id)).replace(/\s*👑$/, ""))}</button>`).join("");
+    $("rc-scenes").innerHTML = `<button type="button" class="rc-sc" id="rc-gal"><span class="rc-th rc-plus">${L.galIcon}</span>${esc(t("rl_gal"))}</button>${myTile()}` + [...mix, ...L.list.filter((x) => !x.scene)].map((l) => `<button type="button" role="radio" class="rc-sc" data-v="${l.id}"><span class="rc-th" style="background:${l.css || L.jade}">${l.scene ? (L.pics[l.id] ? `<img alt="" src="${L.pics[l.id]}">` : "") : L.fxHtml(l, .18)}${l.price ? `<em data-p="${l.id}"><s class="rc-coin"></s>${num(l.price)}</em>` : ""}</span>${esc(plain(t("rl_" + l.id)).replace(/\s*👑$/, ""))}</button>`).join("");
     $("rc-langs").innerHTML = Object.keys(LANGS).map((k) => `<button type="button" role="radio" class="rc-lg" data-v="${k}"><b>${GLYPH[k] || esc(own(k).slice(0, 2))}</b><span dir="auto">${esc(own(k).replace(/\s*\(.*\)/, ""))}</span></button>`).join("");
     $("rc-levels").innerHTML = Object.entries(LEVEL_CODES).map(([k, c]) => `<button type="button" role="radio" data-v="${k}"><b>${esc(plain(t(k)))}</b><small>${c}</small></button>`).join("");
   }
@@ -82,7 +84,7 @@
     if (shown === S.look) return; const first = !shown, l = look(), h = $("rc-scene"); shown = S.look;
     const put = () => {
       if (!opened || shown !== l.id) return;
-      h.style.background = l.css || L.jade; h.querySelectorAll(".rl-star,.rl-glow,.rl-flake,.rl-bubble").forEach((x) => x.remove());
+      h.style.background = l.css || L.jade; h.querySelectorAll(".rl-star,.rl-glow,.rl-flake,.rl-bubble,.rl-photo").forEach((x) => x.remove());
       if (l.scene) L.scenes().then((s) => { if (s && opened && shown === l.id) s.start(h, l.id); });
       else { if (h.querySelector("canvas")) window.RoomScenes?.stop(); if (l.css) h.insertAdjacentHTML("beforeend", L.fxHtml(l, .5)); }
       h.style.opacity = 1;
@@ -143,6 +145,14 @@
   /* ---------- choices ---------- */
   for (const [id, key] of [["rc-scenes", "look"], ["rc-langs", "lang"], ["rc-levels", "level"]]) $(id).addEventListener("click", (e) => {
     const b = e.target.closest("[data-v]"); if (!b) return; S[key] = b.dataset.v; b.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); draw();
+  });
+  $("rc-scenes").addEventListener("click", (e) => {
+    if (!e.target.closest("#rc-gal")) return;
+    L.fromGallery((id) => {
+      if (!opened) return;
+      $("rc-scenes").querySelector("[data-my]")?.remove(); $("rc-gal").insertAdjacentHTML("afterend", myTile());
+      S.look = id; draw(); $("rc-gal").scrollIntoView({ inline: "center", block: "nearest" });
+    });
   });
   $("rc-title").addEventListener("input", () => { const x = $("rc-title"); if (/\n/.test(x.value)) x.value = x.value.replace(/\n/g, " "); S.title = x.value; size(); $("rc-ideas").hidden = !!S.title.trim(); });
   $("rc-title").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("rc-title").blur(); } });
@@ -222,6 +232,7 @@
 #rc-room{position:relative;flex:1 1 0;min-height:290px;display:flex;flex-direction:column;overflow:hidden;isolation:isolate}
 #rc-scene{position:absolute;inset:0;z-index:-1;overflow:hidden;transition:opacity .25s}
 #rc-scene::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,6,24,.46),rgba(14,6,24,.12) 46%,rgba(14,6,24,.05) 62%,rgba(14,6,24,.66))}
+#rc-scene:has(.rl-photo)::after{background:linear-gradient(180deg,rgba(14,6,24,.6),rgba(14,6,24,.4) 50%,rgba(14,6,24,.3) 66%,rgba(14,6,24,.7))}
 #rc header{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 0}
 #rc-top{flex:1;font-size:17px;font-weight:800;text-shadow:0 1px 8px #0008}
 #rc .rc-round{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(20,8,30,.5)}
@@ -252,6 +263,8 @@
 .rc-sc{flex:0 0 auto;min-width:78px!important;white-space:nowrap;display:grid;gap:4px;justify-items:center;font-size:13px;line-height:1.35;color:var(--rmut)!important}
 .rc-th{position:relative;display:block;width:78px;height:98px;border-radius:16px;overflow:hidden}
 .rc-th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.rc-plus{display:grid!important;place-items:center;background:var(--rup);box-shadow:inset 0 0 0 1.5px var(--rgold);color:var(--rgold)}
+.rc-plus svg{width:32px;height:32px}
 .rc-th .rl-glow{filter:blur(12px)}
 .rc-sc em{position:absolute;inset:auto 4px 4px;display:flex;align-items:center;justify-content:center;gap:4px;height:23px;border-radius:12px;background:rgba(18,7,28,.8);color:#fff;font-style:normal;font-weight:800;font-size:13px;line-height:1}
 .rc-sc em .rc-coin{width:11px;height:11px}
