@@ -143,16 +143,13 @@
   async function decorateProfile(root, p, isMe) {
     if (!p?.id) return;
     const top = root.querySelector(".pf2-top");
-    if (top && !top.querySelector(".pf2-link")) {
+    if (top && !isMe && !top.querySelector(".pf2-link")) {   // not on my own page: the owner wanted it gone from there
       const b = document.createElement("button"); b.type = "button"; b.className = "glass pf2-link"; b.setAttribute("aria-label", t("mp_link")); b.textContent = "🔗";
       b.addEventListener("click", (e) => { e.stopPropagation(); shareLink(p.id, p.name); });
-      if (isMe) top.querySelector(".pf2-tl")?.appendChild(b);
-      else {
-        // someone else: [←]  ……  [🔗][⋯]
-        const more = top.querySelector('[data-act="more"]');
-        const wrap = document.createElement("span"); wrap.className = "pf2-tl";
-        if (more) { more.before(wrap); wrap.append(b, more); } else { top.appendChild(wrap); wrap.appendChild(b); }
-      }
+      // someone else: [←]  ……  [🔗][⋯]
+      const more = top.querySelector('[data-act="more"]');
+      const wrap = document.createElement("span"); wrap.className = "pf2-tl";
+      if (more) { more.before(wrap); wrap.append(b, more); } else { top.appendChild(wrap); wrap.appendChild(b); }
     }
     const [vip, bd] = await Promise.all([
       sb.rpc("vip_of", { p_ids: [p.id] }).then((r) => (r.data || []).length > 0, () => false),
