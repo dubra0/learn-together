@@ -765,6 +765,7 @@ $("#create-form").addEventListener("submit", async (e) => {
   const { data, error } = await sb.from("rooms").insert(row).select().single();
   btn.disabled = false;
   if (error) { console.error(error); return toast(t("createFail") + error.message); }
+  window.RoomCreate?.made(data);   // 🏙️ the scene chosen on the page goes with this room
   if (pw) { if (!(await RoomsPlus.lock(data.id, pw))) return; data.locked = true; } // 🔒
   if (startsAt) { goMain("rooms", true); toast(t("scheduled"), t("share"), () => shareRoom(data)); }
   else { joinRoom(data, data.join_code || pw || undefined); window.Push?.notify("live", { roomId: data.id }); } // 🔔 tell my followers
@@ -1843,7 +1844,8 @@ async function joinRoom(row, code) {
   if ($("#bg-btn")) $("#bg-btn").hidden = true;
   prePaintRoom(row);   // ⚡ the host's photo + name are there at once (not an empty screen while connecting)
   show("screen-room");
-  keepAwake(true);     // 🔆 the screen never goes dark while in a live
+  window.RoomLooks?.open?.();   // 🏙️ my own room: its scene is there at once
+  keepAwake(true);   // 🔆 the screen never goes dark while in a live
 
   // ⚡ the entry ticket, the host's microphone and the line to the voice server all start at the same moment
   const tokP = roomToken(row.id, currentCode); // often already asked for when the finger touched the live
