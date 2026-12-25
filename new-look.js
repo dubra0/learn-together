@@ -40,15 +40,21 @@
     const room = document.getElementById("screen-room");
     return document.hidden || (room && !room.hidden) || document.getElementById("screen-main")?.classList.contains("feed-mode");
   }
+  // 🔋 the dust drifts very slowly, so 15 pictures a second look the same as 60–120 and spare the battery
+  // (each one also made the phone blur every glass card again); while it is not seen it only looks twice a second
+  const next = (ms) => { raf = setTimeout(() => requestAnimationFrame(frame), ms); };
+  let last = 0;
   function frame(tm) {
-    raf = requestAnimationFrame(frame);
-    if (busy()) { if (cv.style.visibility !== "hidden") { cx.clearRect(0, 0, w, h); cv.style.visibility = "hidden"; } return; }
+    if (!raf) return;   // stopped meanwhile
+    if (busy()) { if (cv.style.visibility !== "hidden") { cx.clearRect(0, 0, w, h); cv.style.visibility = "hidden"; } last = 0; return next(500); }
+    next(60);
+    const k = last ? Math.min(8, (tm - last) / 16.7) : 1; last = tm;   // the same speed on every phone
     cv.style.visibility = "";
     cx.clearRect(0, 0, w, h);
     const light = root.getAttribute("data-theme") === "light" || (!root.getAttribute("data-theme") && matchMedia("(prefers-color-scheme: light)").matches);
     cx.fillStyle = light ? "#c48a2a" : "#f5c95a";
     for (const p of P) {
-      p.y -= p.v; p.x += Math.sin(tm / 2200 + p.a) * .18;
+      p.y -= p.v * k; p.x += Math.sin(tm / 2200 + p.a) * .18 * k;
       if (p.y < -4) { p.y = h + 4; p.x = Math.random() * w; }
       cx.globalAlpha = (light ? .25 : .3) + .3 * Math.sin(tm / 800 + p.a);
       cx.beginPath(); cx.arc(p.x, p.y, p.s, 0, 6.3); cx.fill();
@@ -57,9 +63,9 @@
   function startDust() {
     if (quiet() || raf) return;
     if (!cv) { cv = document.createElement("canvas"); cv.id = "nl-dust"; cv.setAttribute("aria-hidden", "true"); document.body.appendChild(cv); cx = cv.getContext("2d"); addEventListener("resize", size); }
-    size(); raf = requestAnimationFrame(frame);
+    size(); next(0);
   }
-  function stopDust() { cancelAnimationFrame(raf); raf = 0; if (cx) cx.clearRect(0, 0, w, h); }
+  function stopDust() { clearTimeout(raf); raf = 0; if (cx) cx.clearRect(0, 0, w, h); }
 
   function set(v) {
     try { localStorage.setItem("lt_look", v); } catch {}

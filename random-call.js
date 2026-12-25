@@ -67,75 +67,75 @@
   .rc-card b{display:block;font-weight:900}
   .rc-card span{display:block;color:var(--muted);font-size:.82rem}
   .rc-card .go{margin-inline-start:auto;font-weight:900;color:var(--brand);font-size:1.2rem}
-  #rc{position:fixed;inset:0;z-index:44;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;overflow:hidden}
-  #rc .rc-v{flex:1;overflow-y:auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;max-width:560px;width:100%;margin:0 auto}
-  #rc .rc-v[hidden]{display:none}
+  #rcall{position:fixed;inset:0;z-index:44;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;overflow:hidden}
+  #rcall .rc-v{flex:1;overflow-y:auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;max-width:560px;width:100%;margin:0 auto}
+  #rcall .rc-v[hidden]{display:none}
   #rc-start > *{flex-shrink:0}
-  #rc .dark{background:var(--stage);color:#eef7f3}
-  #rc .rc-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
-  #rc .rc-top h2{margin:0;font-size:1.3rem;font-weight:900}
-  #rc .x{width:42px;height:42px;border-radius:14px;border:1px solid var(--line);background:var(--card);cursor:pointer;color:var(--ink);font-size:1.1rem}
-  #rc .pill{border-radius:999px;padding:5px 12px;font-weight:800;font-size:.82rem;background:var(--soft);color:var(--brand)}
-  #rc .hero{background:var(--stage);color:#eef7f3;border-radius:28px;padding:24px 18px;text-align:center;
+  #rcall .dark{background:var(--stage);color:#eef7f3}
+  #rcall .rc-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  #rcall .rc-top h2{margin:0;font-size:1.3rem;font-weight:900}
+  #rcall .x{width:42px;height:42px;border-radius:14px;border:1px solid var(--line);background:var(--card);cursor:pointer;color:var(--ink);font-size:1.1rem}
+  #rcall .pill{border-radius:999px;padding:5px 12px;font-weight:800;font-size:.82rem;background:var(--soft);color:var(--brand)}
+  #rcall .hero{background:var(--stage);color:#eef7f3;border-radius:28px;padding:24px 18px;text-align:center;
     background-image:radial-gradient(90% 120% at 100% 0%,rgba(47,209,179,.4),transparent 60%),radial-gradient(70% 90% at 0% 100%,rgba(255,178,63,.32),transparent 60%)}
-  #rc .hero .g{font-size:3.2rem;line-height:1}
-  #rc .hero h3{margin:10px 0 4px;font-size:1.3rem;font-weight:900}
-  #rc .hero p{margin:0;opacity:.8;font-size:.9rem}
-  #rc .online{display:inline-flex;align-items:center;gap:8px;margin-top:14px;background:rgba(255,255,255,.1);border-radius:999px;padding:6px 14px;font-weight:800;font-variant-numeric:tabular-nums}
-  #rc .online::before{content:"";width:9px;height:9px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.25)}
-  #rc .big{font-size:1.15rem;padding:18px;border-radius:22px}
-  #rc .plans,#rc .buyrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  #rc .plan{border-radius:20px;padding:14px;border:1.5px solid var(--line);background:var(--card);display:grid;gap:3px;align-content:start}
-  #rc .plan b{font-weight:900} #rc .plan .n{font-size:1.4rem;font-weight:900} #rc .plan span{color:var(--muted);font-size:.78rem}
-  #rc .plan.pro{border-color:var(--amber);background:var(--amber-soft)}
-  #rc .today{display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;font-weight:800;font-size:.85rem;color:var(--muted)}
-  #rc .today .tr{display:flex;justify-content:space-between;align-items:center;gap:10px}
-  #rc .today .tr b{color:var(--brand);font-size:1.05rem}
-  #rc .today .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
-  #rc .today .bar i{display:block;height:100%;background:var(--brand);border-radius:99px}
-  #rc .btn.amber{background:var(--amber);color:#3a2400}
-  #rc .buyrow .btn{padding:12px 6px;font-size:.86rem}
-  #rc .muted{color:var(--muted);font-size:.84rem;text-align:center}
-  #rc .rules{list-style:none;padding:0;margin:0;display:grid;gap:4px;color:var(--muted);font-size:.82rem}
-  #rc .radar{position:relative;width:220px;height:220px;display:grid;place-items:center;margin:auto auto 0}
-  #rc .radar i{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(47,209,179,.6);animation:rcring 2.4s ease-out infinite}
-  #rc .radar i:nth-child(2){animation-delay:.8s} #rc .radar i:nth-child(3){animation-delay:1.6s}
+  #rcall .hero .g{font-size:3.2rem;line-height:1}
+  #rcall .hero h3{margin:10px 0 4px;font-size:1.3rem;font-weight:900}
+  #rcall .hero p{margin:0;opacity:.8;font-size:.9rem}
+  #rcall .online{display:inline-flex;align-items:center;gap:8px;margin-top:14px;background:rgba(255,255,255,.1);border-radius:999px;padding:6px 14px;font-weight:800;font-variant-numeric:tabular-nums}
+  #rcall .online::before{content:"";width:9px;height:9px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.25)}
+  #rcall .big{font-size:1.15rem;padding:18px;border-radius:22px}
+  #rcall .plans,#rcall .buyrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #rcall .plan{border-radius:20px;padding:14px;border:1.5px solid var(--line);background:var(--card);display:grid;gap:3px;align-content:start}
+  #rcall .plan b{font-weight:900} #rcall .plan .n{font-size:1.4rem;font-weight:900} #rcall .plan span{color:var(--muted);font-size:.78rem}
+  #rcall .plan.pro{border-color:var(--amber);background:var(--amber-soft)}
+  #rcall .today{display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;font-weight:800;font-size:.85rem;color:var(--muted)}
+  #rcall .today .tr{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  #rcall .today .tr b{color:var(--brand);font-size:1.05rem}
+  #rcall .today .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+  #rcall .today .bar i{display:block;height:100%;background:var(--brand);border-radius:99px}
+  #rcall .btn.amber{background:var(--amber);color:#3a2400}
+  #rcall .buyrow .btn{padding:12px 6px;font-size:.86rem}
+  #rcall .muted{color:var(--muted);font-size:.84rem;text-align:center}
+  #rcall .rules{list-style:none;padding:0;margin:0;display:grid;gap:4px;color:var(--muted);font-size:.82rem}
+  #rcall .radar{position:relative;width:220px;height:220px;display:grid;place-items:center;margin:auto auto 0}
+  #rcall .radar i{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(47,209,179,.6);animation:rcring 2.4s ease-out infinite}
+  #rcall .radar i:nth-child(2){animation-delay:.8s} #rcall .radar i:nth-child(3){animation-delay:1.6s}
   @keyframes rcring{from{transform:scale(.35);opacity:1}to{transform:scale(1.1);opacity:0}}
-  #rc .radar .av{width:96px;height:96px;font-size:2.2rem;box-shadow:0 0 0 6px rgba(47,209,179,.25)}
-  #rc .flags{font-size:1.6rem;letter-spacing:6px;text-align:center}
-  #rc .ctr{text-align:center;font-weight:900;font-size:1.2rem}
-  #rc .call-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
-  #rc .glass{background:rgba(255,255,255,.1);color:#fff;border:0;border-radius:999px;padding:6px 12px;font-weight:800;cursor:pointer;font:inherit;font-weight:800;font-size:.85rem}
-  #rc .timer{font-weight:900;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.1);border-radius:999px;padding:5px 14px}
-  #rc .timer.low{background:#f0463c}
-  #rc .partner{display:grid;justify-items:center;gap:6px;text-align:center;margin-top:8px}
-  #rc .partner .ring3{position:relative;width:132px;height:132px;display:grid;place-items:center}
-  #rc .partner .ring3.talk::before{content:"";position:absolute;inset:-6px;border-radius:50%;border:3px solid #2fd1b3;animation:rctalk 1.1s ease-out infinite}
+  #rcall .radar .av{width:96px;height:96px;font-size:2.2rem;box-shadow:0 0 0 6px rgba(47,209,179,.25)}
+  #rcall .flags{font-size:1.6rem;letter-spacing:6px;text-align:center}
+  #rcall .ctr{text-align:center;font-weight:900;font-size:1.2rem}
+  #rcall .call-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  #rcall .glass{background:rgba(255,255,255,.1);color:#fff;border:0;border-radius:999px;padding:6px 12px;font-weight:800;cursor:pointer;font:inherit;font-weight:800;font-size:.85rem}
+  #rcall .timer{font-weight:900;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.1);border-radius:999px;padding:5px 14px}
+  #rcall .timer.low{background:#f0463c}
+  #rcall .partner{display:grid;justify-items:center;gap:6px;text-align:center;margin-top:8px}
+  #rcall .partner .ring3{position:relative;width:132px;height:132px;display:grid;place-items:center}
+  #rcall .partner .ring3.talk::before{content:"";position:absolute;inset:-6px;border-radius:50%;border:3px solid #2fd1b3;animation:rctalk 1.1s ease-out infinite}
   @keyframes rctalk{0%{transform:scale(.94);opacity:1}100%{transform:scale(1.15);opacity:0}}
-  #rc .partner .av{width:120px;height:120px;font-size:2.8rem}
-  #rc .partner b{font-size:1.3rem;font-weight:900}
-  #rc .partner span{opacity:.8;font-size:.88rem}
-  #rc .topic{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:14px;text-align:center}
-  #rc .topic small{color:#ffc164;font-weight:800}
-  #rc .topic .q{font-weight:800;font-size:1.05rem;margin-top:2px}
-  #rc .topic button{margin-top:8px;color:#7fe3cf;font-weight:800;font-size:.85rem;background:none;border:0;cursor:pointer;font:inherit;font-weight:800}
-  #rc .ctrls{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:auto}
-  #rc .c{display:grid;justify-items:center;gap:4px;font-size:.72rem;font-weight:700;background:none;border:0;color:#fff;cursor:pointer;font-family:inherit}
-  #rc .c .ic{width:58px;height:58px;border-radius:50%;background:rgba(255,255,255,.1);display:grid;place-items:center;font-size:1.4rem}
-  #rc .c.on .ic{background:var(--amber);color:#3a2400}
-  #rc .endrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  #rc .end{background:#f0463c;color:#fff;box-shadow:none}
-  #rc .nxt{background:rgba(255,255,255,.12);color:#fff;box-shadow:none}
-  #rc .done{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:18px;text-align:center;display:grid;justify-items:center;gap:6px}
-  #rc .done b{font-size:1.2rem;font-weight:900}
-  #rc .stars{display:flex;gap:6px;justify-content:center;font-size:1.8rem}
-  #rc .stars button{filter:grayscale(1);opacity:.45;background:none;border:0;cursor:pointer;font-size:inherit}
-  #rc .stars button.on{filter:none;opacity:1}
-  #rc .limit{border:1.5px solid var(--amber);background:var(--amber-soft);border-radius:20px;padding:14px;display:grid;gap:8px;text-align:center}
-  #rc .limit b{font-weight:900}
-  #rc .fly{position:absolute;left:50%;bottom:220px;font-size:3rem;pointer-events:none;animation:rcfly 2s ease-out forwards}
+  #rcall .partner .av{width:120px;height:120px;font-size:2.8rem}
+  #rcall .partner b{font-size:1.3rem;font-weight:900}
+  #rcall .partner span{opacity:.8;font-size:.88rem}
+  #rcall .topic{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:14px;text-align:center}
+  #rcall .topic small{color:#ffc164;font-weight:800}
+  #rcall .topic .q{font-weight:800;font-size:1.05rem;margin-top:2px}
+  #rcall .topic button{margin-top:8px;color:#7fe3cf;font-weight:800;font-size:.85rem;background:none;border:0;cursor:pointer;font:inherit;font-weight:800}
+  #rcall .ctrls{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:auto}
+  #rcall .c{display:grid;justify-items:center;gap:4px;font-size:.72rem;font-weight:700;background:none;border:0;color:#fff;cursor:pointer;font-family:inherit}
+  #rcall .c .ic{width:58px;height:58px;border-radius:50%;background:rgba(255,255,255,.1);display:grid;place-items:center;font-size:1.4rem}
+  #rcall .c.on .ic{background:var(--amber);color:#3a2400}
+  #rcall .endrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #rcall .end{background:#f0463c;color:#fff;box-shadow:none}
+  #rcall .nxt{background:rgba(255,255,255,.12);color:#fff;box-shadow:none}
+  #rcall .done{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:18px;text-align:center;display:grid;justify-items:center;gap:6px}
+  #rcall .done b{font-size:1.2rem;font-weight:900}
+  #rcall .stars{display:flex;gap:6px;justify-content:center;font-size:1.8rem}
+  #rcall .stars button{filter:grayscale(1);opacity:.45;background:none;border:0;cursor:pointer;font-size:inherit}
+  #rcall .stars button.on{filter:none;opacity:1}
+  #rcall .limit{border:1.5px solid var(--amber);background:var(--amber-soft);border-radius:20px;padding:14px;display:grid;gap:8px;text-align:center}
+  #rcall .limit b{font-weight:900}
+  #rcall .fly{position:absolute;left:50%;bottom:220px;font-size:3rem;pointer-events:none;animation:rcfly 2s ease-out forwards}
   @keyframes rcfly{0%{transform:translate(-50%,0) scale(.4);opacity:0}15%{opacity:1;transform:translate(-50%,-40px) scale(1.2)}100%{transform:translate(-50%,-300px);opacity:0}}
-  @media (prefers-reduced-motion: reduce){#rc *{animation:none!important}}`;
+  @media (prefers-reduced-motion: reduce){#rcall *{animation:none!important}}`;
   document.head.appendChild(css);
 })();
 
@@ -168,10 +168,10 @@ async function rcFillCard(box) {
 }
 
 function rcEl() {
-  let el = document.getElementById("rc");
+  let el = document.getElementById("rcall");
   if (el) return el;
   el = document.createElement("div");
-  el.id = "rc";
+  el.id = "rcall";   // (not "rc": that is the "New room" page, room-create.js — with the same name one broke the other)
   el.innerHTML = `
   <div class="rc-v" id="rc-start">
     <div class="rc-top"><button type="button" class="x" id="rc-close" aria-label="close">✕</button><h2>${esc(t("rc_title"))}</h2>${window.ProPass?.cartBtn(true) || ""}</div>
@@ -276,10 +276,10 @@ async function openRandomCall() {
   await rcLoadStatus();
 }
 async function closeRandomCall() {
-  rcStopSearch();
+  rcStopSearch(); rcDropMic();
   if (RC.room) await rcEndCall("me");
-  try { sb.rpc("rc_leave"); } catch {}
-  document.getElementById("rc")?.remove();
+  try { sb.rpc("rc_leave").then(() => {}, () => {}); } catch {}
+  document.getElementById("rcall")?.remove();
   window.MePlus?.refreshBadge();
 }
 
@@ -287,7 +287,8 @@ async function rcLoadStatus() {
   const { data, error } = await sb.rpc("rc_status");
   if (error) { console.warn(error); return; }
   RC.st = Array.isArray(data) ? data[0] : data;
-  const s = RC.st || {}, el = rcEl();
+  const s = RC.st || {}, el = document.getElementById("rcall");
+  if (!el) return;   // closed before the answer came: never open the page again by itself
   const pro = s.o_premium_until && new Date(s.o_premium_until) > new Date();
   el.querySelector("#rc-online").textContent = t("rc_online", { n: rcFmt(Math.max(1, s.o_online || 0)) });
   el.querySelector("#rc-plan").textContent = pro ? t("rc_proOn", { d: new Date(s.o_premium_until).toLocaleDateString(uiLang, { day: "numeric", month: "short" }) }) : t("rc_free");
@@ -345,6 +346,7 @@ async function rcSearch() {
     await rcLoadStatus();
     if (!RC.st?.o_adult) { const ok = await rcAskAdult(); if (!ok) return; RC.st && (RC.st.o_adult = true); }
   }
+  if (!document.getElementById("rcall")) return;   // the page was closed meanwhile
   rcView("search");
   rcPrepMic();   // ⚡ the microphone is opened while we look for someone, so the voice starts the moment you are matched
   let f = 0; clearInterval(RC.flagT);
@@ -381,7 +383,9 @@ async function rcConnect(roomId, partnerId) {
   // ⚡ the partner's name/photo is shown from memory at once if known; the call never waits for it
   const cached = typeof profileCache !== "undefined" ? profileCache.get(partnerId) : null;
   RC.pProf = cached || (typeof getProfile === "function" ? await Promise.race([getProfile(partnerId).catch(() => null), new Promise((r) => setTimeout(r, 400))]) : null) || { id: partnerId, name: t("guest") };
-  const el = rcEl();
+  const el = document.getElementById("rcall");
+  const gone = () => !el || !el.isConnected;   // the page was closed while the call was being made
+  if (gone()) { rcDropMic(); sb.rpc("rc_leave").then(() => {}, () => {}); return; }
   el.querySelector("#rc-pav").innerHTML = avHtml(RC.pProf.name, RC.pProf.avatar_url, "lg");
   el.querySelector("#rc-pname").textContent = `${RC.pProf.name || t("guest")} ${flag(RC.pProf.country) || ""}`.trim();
   el.querySelector("#rc-psub").innerHTML = `${typeof lvHtml === "function" ? lvHtml(RC.pProf) : ""} ${esc((LANGS[RC.pProf.native_lang] || "").toString())}`;
@@ -395,6 +399,7 @@ async function rcConnect(roomId, partnerId) {
 
   try {
     const { data, error } = await tokenP;
+    if (gone()) { rcDropMic(); return; }
     if (error || !data?.token) {
       let code = ""; try { code = (await error?.context?.json())?.error; } catch {}
       if (code === "limit") return rcShowDone(null, 0, "day");
@@ -433,7 +438,8 @@ async function rcConnect(roomId, partnerId) {
     RC.timer = setInterval(rcTick, 1000);
     rcPaintTimer();
   } catch (err) {
-    console.warn(err); toast(t("rc_fail") + (err?.message || err));
+    if (gone()) { await rcEndCall("quiet"); return; }
+    console.warn(err); toast(t("rc_fail")+ (err?.message || err));
     await rcEndCall("quiet"); rcView("start"); rcLoadStatus();
   }
 }
@@ -446,7 +452,7 @@ function rcPaintTimer() {
 // ⭐ became Pro in the middle of a call: it simply goes on (called by pro.js)
 window.rcNowPro = () => {
   if (RC.room) { RC.pro = true; RC.left = RC.callLeft = RC_NOLIMIT; rcPaintTimer(); }
-  else if (document.getElementById("rc")) { rcLoadStatus(); if (!document.getElementById("rc-done")?.hidden) rcView("start"); }
+  else if (document.getElementById("rcall")) { rcLoadStatus(); if (!document.getElementById("rc-done")?.hidden) rcView("start"); }
 };
 function rcTick() {
   if (!RC.room) return;

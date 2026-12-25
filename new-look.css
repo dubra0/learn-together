@@ -133,7 +133,8 @@ html.nl #screen-settings.st-night .appbar .icon-btn,html.nl #screen-dm > .appbar
 html.nl .st-night .sp-theme,html.nl .st-night .st-lang select{background:color-mix(in srgb,var(--bg) 60%,transparent)}
 html.nl #screen-dm > .appbar,html.nl #screen-dm .dm-bottom{background:color-mix(in srgb,var(--bg) 78%,transparent);border-color:var(--line)}
 html.nl #screen-dm .dm-form input{background:color-mix(in srgb,var(--bg) 60%,transparent);border-color:var(--line)}
-html.nl #screen-dm .dmsg .b{background:var(--card);border-color:var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+/* (no blur on the bubbles: up to 300 of them, too heavy for a phone, and nothing sharp is behind them) */
+html.nl #screen-dm .dmsg .b{background:var(--card);border-color:var(--line)}
 html.nl #screen-dm .dmsg.mine .b,html.nl #screen-dm .dm-rec:not(.rec),html.nl #screen-dm .dm-send{background:var(--grad);color:#2a1a00}
 html.nl .appbar{background:color-mix(in srgb,var(--bg) 78%,transparent);border-color:var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 

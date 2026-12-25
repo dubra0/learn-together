@@ -1143,6 +1143,11 @@ async function loadPfExtras(root) {
       : sb.from("rooms").select("id,title,language,starts_at,last_seen").eq("host_id", p.id).eq("is_live", true).order("created_at", { ascending: false }).limit(3),
   ]);
   if (root._p !== p) return;
+  if (posts.error) {   // 📶 no internet: what is already on the screen stays (and stays saved); nothing there yet → say why
+    const box = root.querySelector(".pf-content");
+    if (!hit && box) { root.querySelectorAll(".pf2-stats [data-n]").forEach((b) => { b.textContent = "–"; }); showNetFail(box, posts.error, () => { box.innerHTML = `<div class="empty">…</div>`; loadPfExtras(root); }); }
+    return;
+  }
   const fresh = posts.data || [];
   const same = hit && pfKey(hit.c, hit.posts) === pfKey(c, fresh);
   const entry = { id: p.id, c, posts: fresh };
@@ -1437,13 +1442,16 @@ async function openProfilePage(id) {
 }
 async function renderProfilePage() {
   const id = pfId;
-  const [prof, canMsg] = await Promise.all([
+  const [prof, canMsg] = navigator.onLine === false ? [{ error: { message: "offline" } }, false] : await Promise.all([
     sb.from("profiles").select(PROFILE_COLS + ",photos").eq("id", id).maybeSingle(),
     sb.rpc("can_message", { p_other: id }).then((r) => r.data === true, () => false),
   ]);
   if (pfId !== id) return;
   let p = prof.data;
-  if (prof.error) p = (await sb.from("profiles").select(PROFILE_COLS).eq("id", id).maybeSingle()).data;
+  if (prof.error && isNetError(prof.error)) {   // 📶 no internet: the profile as seen last time, or a clear message
+    p = profileCache.get(id);
+    if (!p) return showNetFail($("#pf-body"), prof.error, () => openProfilePage(id));
+  } else if (prof.error) p = (await sb.from("profiles").select(PROFILE_COLS).eq("id", id).maybeSingle()).data;
   if (!p) { $("#pf-body").innerHTML = `<div class="empty">—</div>`; return; }
   profileCache.set(id, p);
   $("#pf-title").textContent = p.name;
@@ -3110,14 +3118,26 @@ $("#top-chat").addEventListener("click", openInbox);
 $("#dm-back").addEventListener("click", () => { stopRecording(true); window.ChatPlus?.close(); openInbox(); });
 $("#dm-who").addEventListener("click", () => { if (dmWith) openProfile(dmWith.id); });
 
+// ⚡ making a date writer is slow, so each one is made once and used for every message
+const dateWriters = new Map();
+function dateWriter(kind) {
+  const k = uiLang + kind;
+  if (!dateWriters.has(k)) dateWriters.set(k, new Intl.DateTimeFormat(uiLang, kind === "time" ? { hour: "2-digit", minute: "2-digit" }
+    : kind === "day" ? { weekday: "short", day: "numeric", month: "short" } : { day: "numeric", month: "short" }));
+  return dateWriters.get(k);
+}
 const shortTime = (iso) => {
   const d = new Date(iso), now = new Date();
-  try {
-    return d.toDateString() === now.toDateString()
-      ? new Intl.DateTimeFormat(uiLang, { hour: "2-digit", minute: "2-digit" }).format(d)
-      : new Intl.DateTimeFormat(uiLang, { day: "numeric", month: "short" }).format(d);
-  } catch { return d.toLocaleString(); }
+  try { return dateWriter(d.toDateString() === now.toDateString() ? "time" : "date").format(d); } catch { return d.toLocaleString(); }
 };
+/* 📶 something could not be loaded: say why, with a "try again" button; it also tries again by itself when the internet is back */
+const isNetError = (error) => navigator.onLine === false || /failed to fetch|load failed|networkerror|network request|fetch failed/i.test(error?.message || "");
+function showNetFail(box, error, again) {
+  const off = isNetError(error);
+  box.innerHTML = `<div class="empty"><span class="big">${off ? "📶" : "⚠️"}</span>${esc(t(off ? "netOff" : "netErr"))}<br><br><button type="button" class="btn sm" data-netretry>${esc(t("netRetry"))}</button></div>`;
+  box.querySelector("[data-netretry]").addEventListener("click", (e) => { e.stopPropagation(); again(); }, { once: true });
+}
+window.addEventListener("online", () => document.querySelectorAll("[data-netretry]").forEach((b) => { if (b.getClientRects().length) b.click(); }));
 
 // all chats live in their own tab now
 function openInbox() { goMain("chats"); }
@@ -3206,29 +3226,39 @@ async function fillInbox(box, quiet) {
   if (q) box.querySelectorAll("[data-dm]").forEach((el) => { const p = profileCache.get(el.dataset.dm); el.hidden = !(p?.name || "").toLowerCase().includes(q); });
 }
 
+let dmOpenN = 0;   // which opening is the newest: a slow answer for the chat before must never land in this one
 async function openDm(otherId) {
   if (lk) return toast(t("leave"));
-  dmWith = (await getProfile(otherId)) || { id: otherId, name: t("guest") };
+  const n = ++dmOpenN;
+  // a person already in the chat list opens at once, without asking for the profile first
+  const known = profileCache.get(otherId) || inboxCacheGet()?.find((c) => c.id === otherId)?.p;
+  const who = known ? { ...known, id: otherId } : (await getProfile(otherId)) || { id: otherId, name: t("guest") };
+  if (n !== dmOpenN) return;
+  dmWith = who;
   $("#dm-who").innerHTML = `${avHtml(dmWith.name, dmWith.avatar_url, "sm")}<span dir="auto">${esc(dmWith.name)}${vfId(dmWith.id)} ${flag(dmWith.country)}</span>`;
   $("#dm-list").innerHTML = `<div class="empty">…</div>`;
   $("#dm-input").value = "";
   show("screen-dm");
   window.ChatPlus?.open(otherId); // 🟢 online / typing… / 🔇
   window.Extras?.dmOpen(otherId); // ⏱️ 🎨 🎁
-  const [can, msgs] = await Promise.all([
+  const [can, msgs] = navigator.onLine === false ? [{}, { error: { message: "offline" } }] : await Promise.all([   // the phone knows there is no internet: say it at once
     sb.rpc("can_message", { p_other: otherId }),
     sb.from("messages").select("*")
       .or(`and(sender.eq.${me.id},receiver.eq.${otherId}),and(sender.eq.${otherId},receiver.eq.${me.id})`)
       .order("created_at", { ascending: false }).limit(300),   // the NEWEST 300 (before: the oldest 300, so a long chat hid its new messages)
   ]);
-  msgs.data?.reverse();
+  if (n !== dmOpenN) return;   // another chat was opened meanwhile
   dmCanSend = can.data === true;
-  $("#dm-locked").hidden = dmCanSend; $("#dm-locked").textContent = t("mutualOnly");
   $("#dm-form").hidden = !dmCanSend;
-  $("#dm-list").innerHTML = "";
+  if (msgs.error) { $("#dm-locked").hidden = true; $("#dm-form").hidden = true; return showNetFail($("#dm-list"), msgs.error, () => openDm(otherId)); }
+  msgs.data?.reverse();
+  $("#dm-locked").hidden = dmCanSend; $("#dm-locked").textContent = can.error ? t(isNetError(can.error) ? "netOff" : "netErr") : t("mutualOnly");
+  // ⚡ all messages are made first and put on the screen together, with one scroll at the end (before: a scroll after each one)
   lastDay = "";
-  (msgs.data || []).forEach(appendDm);
-  if (!(msgs.data || []).length) $("#dm-list").innerHTML = `<div class="empty"><span class="big">👋</span>${esc(t("noMessages"))}</div>`;
+  const all = document.createDocumentFragment();
+  (msgs.data || []).forEach((m) => all.append(...dmBubble(m)));
+  $("#dm-list").replaceChildren(all);
+  if (!(msgs.data || []).length) $("#dm-list").innerHTML =`<div class="empty"><span class="big">👋</span>${esc(t("noMessages"))}</div>`;
   window.ChatPlus?.loaded(msgs.data || []);
   scrollDm();
   markRead(otherId);
@@ -3239,15 +3269,21 @@ async function markRead(otherId) {
 }
 function scrollDm() { const b = $("#dm-body"); b.scrollTop = b.scrollHeight; }
 let lastDay = "";
-function appendDm(m) {
+function appendDm(m) {   // one new message at the bottom
   const list = $("#dm-list");
   list.querySelector(".empty")?.remove();
+  list.append(...dmBubble(m));
+  scrollDm();
+}
+// the parts of one message: a day line (when a new day starts) + the bubble
+function dmBubble(m) {
+  const parts = [];
   const day = new Date(m.created_at).toDateString();
   if (day !== lastDay) {
     lastDay = day;
     const sep = document.createElement("div"); sep.className = "day-sep";
-    try { sep.textContent = new Intl.DateTimeFormat(uiLang, { weekday: "short", day: "numeric", month: "short" }).format(new Date(m.created_at)); } catch { sep.textContent = day; }
-    list.appendChild(sep);
+    try { sep.textContent = dateWriter("day").format(new Date(m.created_at)); } catch { sep.textContent = day; }
+    parts.push(sep);
   }
   const mine = m.sender === me.id;
   const div = document.createElement("div");
@@ -3281,8 +3317,8 @@ function appendDm(m) {
   }
   window.ChatPlus?.decorate(div, m, mine); // ↩️ reply quote, 😍 reactions, hold for the menu
   window.Extras?.decorate(div, m, mine);   // ↩️ swipe to reply, ⏱️ disappearing
-  list.appendChild(div);
-  scrollDm();
+  parts.push(div);
+  return parts;
 }
 function dmActions(text) {
   openSheet(`<div class="muted small" dir="auto" style="margin-bottom:8px">${esc(text)}</div>
@@ -3300,10 +3336,11 @@ $("#dm-form").addEventListener("submit", async (e) => {
   const text = $("#dm-input").value.trim().slice(0, 1000);
   if (!text) return;
   $("#dm-input").value = "";
-  const { data, error } = await sb.from("messages").insert({ receiver: dmWith.id, body: text, ...(window.ChatPlus?.sendExtra() || {}), ...(window.Extras?.sendExtra() || {}) }).select().single();
-  if (error) { $("#dm-input").value = text; return toast(/row-level|policy/i.test(error.message) ? t("mutualOnly") : t("error") + error.message); }
-  appendDm(data);
-  window.Push?.notify("dm", { target: dmWith.id }); // 🔔
+  const to = dmWith.id;   // (another chat may be open when the answer comes)
+  const { data, error } = await sb.from("messages").insert({ receiver: to, body: text, ...(window.ChatPlus?.sendExtra() || {}), ...(window.Extras?.sendExtra() || {}) }).select().single();
+  if (error) { if (dmWith?.id === to) $("#dm-input").value = text; return toast(/row-level|policy/i.test(error.message) ? t("mutualOnly") : t("error") + error.message); }
+  if (dmWith?.id === to) appendDm(data);
+  window.Push?.notify("dm", { target: to }); // 🔔
 });
 
 /* ---- 📷 photos in the chat: made smaller on the phone (fast to send and to open), kept private ---- */
@@ -3331,16 +3368,17 @@ $("#dm-photo-file").addEventListener("change", async (e) => {
   if (!/^image\//.test(file.type || "image/")) return toast(t("error"));
   const btn = $("#dm-photo"); btn.disabled = true; btn.textContent = "⏳";
   let path = null;
+  const to = dmWith.id;   // the photo goes to THIS person, also when another chat is opened while it uploads
   try {
     const blob = await shrinkPhoto(file, 1280, false);
     const id = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random().toString(16).slice(2, 10);
     path = `${me.id}/dm-${id}.jpg`;
     const up = await sb.storage.from("dm-photos").upload(path, blob, { contentType: "image/jpeg", cacheControl: "86400" });
     if (up.error) throw up.error;
-    const { data, error } = await sb.from("messages").insert({ receiver: dmWith.id, body: `[img:${path}]`, ...(window.ChatPlus?.sendExtra() || {}), ...(window.Extras?.sendExtra() || {}) }).select().single();
+    const { data, error } = await sb.from("messages").insert({ receiver: to, body: `[img:${path}]`, ...(dmWith?.id === to ? { ...(window.ChatPlus?.sendExtra() || {}), ...(window.Extras?.sendExtra() || {}) } : {}) }).select().single();
     if (error) throw error;
-    appendDm(data);
-    window.Push?.notify("dm", { target: dmWith.id }); // 🔔
+    if (dmWith?.id === to) appendDm(data);
+    window.Push?.notify("dm", { target: to }); // 🔔
   } catch (err) {
     if (path) sb.storage.from("dm-photos").remove([path]).catch(() => {});
     toast(/bucket|not found/i.test(err?.message || "") ? t("error") + "update-55" : t("error") + (err?.message || err));
@@ -3359,6 +3397,7 @@ $("#dm-rec").addEventListener("click", async () => {
   if (rec) return stopRecording(false);
   if (!dmWith || !dmCanSend) return toast(t("mutualOnly"));
   if (!window.MediaRecorder || !navigator.mediaDevices?.getUserMedia) return toast(t("browserUnsupported"));
+  const to = dmWith.id;   // the voice message goes to the person whose chat was open when recording began
   try { recStream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return toast(t("micDenied")); }
   const type = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].find((x) => MediaRecorder.isTypeSupported(x)) || "";
   rec = new MediaRecorder(recStream, type ? { mimeType: type } : undefined);
@@ -3372,21 +3411,21 @@ $("#dm-rec").addEventListener("click", async () => {
     rec = null; recUi();
     if (recCancel) return;
     if (secs < 1) return toast(t("recordTooShort"));
-    await sendVoice(new Blob(recChunks, { type: mime }), mime, Math.min(secs, 120));
+    await sendVoice(new Blob(recChunks, { type: mime }), mime, Math.min(secs, 120), to);
   };
   rec.start(); recStart = Date.now(); recUi();
   recTimer = setInterval(() => { recUi(); if (Date.now() - recStart > 60000) stopRecording(false); }, 500);
 });
-async function sendVoice(blob, mime, secs) {
+async function sendVoice(blob, mime, secs, to = dmWith.id) {
   const ext = mime.includes("mp4") ? "m4a" : mime.includes("ogg") ? "ogg" : mime.includes("mpeg") ? "mp3" : "webm";
   const id = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random().toString(16).slice(2);
   const path = `${me.id}/${id}.${ext}`;
   const up = await sb.storage.from("voice-notes").upload(path, blob, { contentType: mime });
   if (up.error) return toast(t("error") + up.error.message);
-  const { data, error } = await sb.from("messages").insert({ receiver: dmWith.id, audio_path: path, audio_secs: secs, ...(window.ChatPlus?.sendExtra() || {}) }).select().single();
+  const { data, error } = await sb.from("messages").insert({ receiver: to, audio_path: path, audio_secs: secs, ...(dmWith?.id === to ? window.ChatPlus?.sendExtra() || {} : {}) }).select().single();
   if (error) { sb.storage.from("voice-notes").remove([path]); return toast(t("error") + error.message); }
-  appendDm(data);
-  window.Push?.notify("dm", { target: dmWith.id }); // 🔔
+  if (dmWith?.id === to) appendDm(data);
+  window.Push?.notify("dm", { target: to }); // 🔔
 }
 
 /* =====================================================================

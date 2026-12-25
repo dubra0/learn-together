@@ -195,6 +195,18 @@ const I18N_V2 = {
 };
 for (const [l, o] of Object.entries(I18N_V2)) Object.assign(I18N[l], o);
 
+/* ---------- 📶 no internet: said clearly, with a button to try again ---------- */
+for (const [l, a, b, c] of [
+  ["en", "No internet. Check your connection.", "Couldn't load. Please try again.", "Try again"],
+  ["ar", "لا يوجد إنترنت. تحقّق من اتصالك.", "تعذّر التحميل. حاول مرة أخرى.", "إعادة المحاولة"],
+  ["ckb", "ئینتەرنێت نییە. هێڵەکەت بپشکنە.", "بار نەبوو. تکایە دووبارە هەوڵ بدەرەوە.", "دووبارە هەوڵ بدەرەوە"],
+  ["tr", "İnternet yok. Bağlantını kontrol et.", "Yüklenemedi. Lütfen tekrar dene.", "Tekrar dene"],
+  ["fa", "اینترنت نیست. اتصال خود را بررسی کنید.", "بارگذاری نشد. دوباره تلاش کنید.", "تلاش دوباره"],
+  ["de", "Kein Internet. Prüfe deine Verbindung.", "Laden fehlgeschlagen. Bitte versuche es erneut.", "Erneut versuchen"],
+  ["fr", "Pas d'internet. Vérifie ta connexion.", "Chargement impossible. Réessaie.", "Réessayer"],
+  ["es", "Sin internet. Revisa tu conexión.", "No se pudo cargar. Inténtalo de nuevo.", "Reintentar"],
+]) if (I18N[l]) Object.assign(I18N[l], { netOff: a, netErr: b, netRetry: c });
+
 /* ---------- v3 (Pro) strings ---------- */
 const I18N_V3 = {
   en: {

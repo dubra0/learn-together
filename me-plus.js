@@ -17,12 +17,12 @@
 
   const css = document.createElement("style");
   css.textContent = `
-  #rc .mp-box{display:grid;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px}
-  #rc .mp-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  #rc .mp-row > span{font-weight:800;font-size:.82rem;color:var(--muted);min-width:64px}
-  #rc .mp-row button{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-weight:800;font-size:.82rem;cursor:pointer}
-  #rc .mp-row button.on{border-color:var(--brand);background:var(--soft);color:var(--brand)}
-  #rc .mp-row button.lock::after{content:" ⭐";font-size:.7rem}
+  #rcall .mp-box{display:grid;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px}
+  #rcall .mp-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  #rcall .mp-row > span{font-weight:800;font-size:.82rem;color:var(--muted);min-width:64px}
+  #rcall .mp-row button{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-weight:800;font-size:.82rem;cursor:pointer}
+  #rcall .mp-row button.on{border-color:var(--brand);background:var(--soft);color:var(--brand)}
+  #rcall .mp-row button.lock::after{content:" ⭐";font-size:.7rem}
   .tabbar .callbtn .mins{position:absolute;top:-24px;inset-inline-end:calc(50% - 34px);min-width:20px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:999px;
     background:#fff;color:#0b8f7a;font-size:.66rem;font-weight:900;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.25);z-index:2;font-variant-numeric:tabular-nums}
   .tabbar .callbtn .mins.low{background:#ef4444;color:#fff}
