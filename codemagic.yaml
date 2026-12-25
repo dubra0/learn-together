@@ -34,7 +34,7 @@ workflows:
           mkdir -p native/www
           rsync -a --delete \
             --exclude native --exclude native-android --exclude codemagic.yaml --exclude '.git*' --exclude '*.md' \
-            --exclude admin.html --exclude admin-wallet.html --exclude demo.html \
+            --exclude admin.html --exclude admin-wallet.html --exclude demo.html --exclude /frames --exclude jewel-frames-3d.js \
             ./ native/www/
           # the public RevenueCat key the app uses for Apple purchases (not a secret)
           echo "window.LT_NATIVE = { revenuecatKey: '${REVENUECAT_IOS_KEY}' };" > native/www/native-config.js
@@ -225,7 +225,7 @@ workflows:
           mkdir -p native-android/www
           rsync -a --delete \
             --exclude native --exclude native-android --exclude codemagic.yaml --exclude '.git*' --exclude '*.md' \
-            --exclude admin.html --exclude admin-wallet.html --exclude demo.html --exclude admin-support.html \
+            --exclude admin.html --exclude admin-wallet.html --exclude demo.html --exclude admin-support.html --exclude /frames --exclude jewel-frames-3d.js \
             ./ native-android/www/
           # no Apple purchases on Android: coins can't be bought here (Google's rule: only Google Play Billing)
           echo "window.LT_NATIVE = {};" > native-android/www/native-config.js

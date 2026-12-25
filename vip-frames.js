@@ -87,6 +87,7 @@
   const myTurn = () => { const before = turn; let done; turn = new Promise((r) => (done = r)); return before.then(() => () => setTimeout(done, 60)); };
   const asks = new Map();   // code → everyone who asked for it ("is it still needed?"): the shop may be closed and opened again meanwhile
   function thumb(code, wanted) {
+    if (isJewel(code)) return Promise.resolve(pic(code));   // 💎 a finished file
     if (!thumbUrl.has(code)) asks.set(code, [...(asks.get(code) || []), wanted || (() => true)]);
     if (!thumbs.has(code)) thumbs.set(code, (async () => {
       try { const box = await caches.open(SHEET_BOX); const r = await box.match("/vft/" + code); if (r) return URL.createObjectURL(await r.blob()); } catch {}
@@ -94,7 +95,7 @@
       try {
         const ask = asks.get(code) || []; asks.delete(code);
         if (ask.length && !ask.some((f) => f())) throw new Error("closed");
-        const E = await (isJewel(code) ? jewelEngine() : engine()); s = await E.thumb(code);
+        const E = await engine(); s = await E.thumb(code);
       } finally { next(); }
       try { const box = await caches.open(SHEET_BOX); await box.put("/vft/" + code, new Response(s.blob, { headers: { "Content-Type": s.blob.type || "image/png" } })); } catch {}
       return s.url;
@@ -103,60 +104,97 @@
   }
   const still = (url) => `<b class="vf-still" style="background-image:url(${url})"></b>`;
 
-  /* ---------- 💎 the jewel frames: 81 finished pictures (4.5 s), shown one after the other on a small canvas ---------- */
-  let jewelPromise = null;
-  function jewelEngine() {
-    if (!jewelPromise) jewelPromise = import("./jewel-frames-3d.js").then(() => window.JewelFrames3D).catch((e) => { jewelPromise = null; throw e; });
-    return jewelPromise;
+  /* ---------- 💎 the jewel frames: finished files, nothing is drawn in 3D on the phone ----------
+     frame-pics/xlion.webp   a still picture, seen at once
+     frames/xlion.mp4        the movement in high quality (profile page, shop); frames/xlion-s.mp4 a small one for lists
+     A video has no transparency of its own: the colours are in its upper half, the transparency in its lower half,
+     and a small hidden canvas puts the two together. Videos are saved on the phone after the first time. */
+  const HOME = location.hostname === "localhost" && !location.port ? "https://dubra0.github.io/learn-together/" : "";   // inside the phone apps the videos come from our site
+  const FILE_BOX = "vip-frames-files-1", BIG = 640, SMALL = 240, MAX_SMALL = 6;   // at most 6 small videos move at the same time
+  const pic = (code) => "frame-pics/" + code.split(":")[0] + ".webp";
+  try { caches.open(SHEET_BOX).then(async (b) => { for (const r of await b.keys()) if (/\/vft?\/x/.test(r.url)) b.delete(r); }).catch(() => {}); } catch {}   // the blurry ones of the first version
+  const files = new Map();   // file name → promise of its address in memory
+  function file(name) {
+    if (!files.has(name)) files.set(name, (async () => {
+      let box = null, r = null;
+      try { box = await caches.open(FILE_BOX); r = await box.match("/" + name); } catch {}
+      if (!r) {
+        r = await fetch(HOME + name);
+        if (!r.ok || !/video/.test(r.headers.get("content-type") || "")) throw new Error(name + " " + r.status);
+        try { await box?.put("/" + name, r.clone()); } catch {}
+      }
+      return URL.createObjectURL(new Blob([await r.blob()], { type: "video/mp4" }));
+    })().catch((e) => { setTimeout(() => files.delete(name), 8000); throw e; }));   // a weak moment of the internet: asked again a little later
+    return files.get(name);
   }
-  const COLS = 9, PICS = 81, SECS = 4.5, BIG = 288, SMALL = 168;   // big = profile page and shop, small = lists
-  const films = new Map();   // "xlion:0" / "xlion:0-s" → { p: promise, img, used }
-  function film(code, big, wanted) {
-    const key = code + (big ? "" : "-s"), px = big ? BIG : SMALL;
-    if (films.has(key)) films.get(key).wants.push(wanted || (() => true));
-    else {
-      const f = { used: performance.now(), img: null, wants: [wanted || (() => true)] };   // wants: "is it still needed?" — a frame nobody waits for any more is not finished
-      f.p = (async () => {
-        let blob = null;
-        try { const r = await (await caches.open(SHEET_BOX)).match("/vf/" + key); if (r) blob = await r.blob(); } catch {}
-        if (!blob) {
-          await thumb(code).catch(() => {});   // its still picture first (quick), so there is something to see meanwhile
-          blob = (await (await jewelEngine()).sheet(code, px, () => f.wants.some((w) => w()))).blob;
-          try { await (await caches.open(SHEET_BOX)).put("/vf/" + key, new Response(blob, { headers: { "Content-Type": blob.type || "image/png" } })); } catch {}
-        }
-        f.img = await createImageBitmap(blob); f.used = performance.now(); return f;
-      })();
-      f.p.catch(() => films.delete(key));
-      films.set(key, f);
-    }
-    return films.get(key).p;
+  const videoName = (code, big) => "frames/" + code.split(":")[0] + (big ? "" : "-s") + ".mp4";
+  let gl = null, glCv = null, glDead = false, glLast = null, nest = null;
+  function glStart() {
+    if (gl || glDead) return !!gl;
+    glCv = document.createElement("canvas"); glCv.width = glCv.height = BIG;
+    gl = glCv.getContext("webgl", { alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false });
+    if (!gl) { glDead = true; return false; }
+    glCv.addEventListener("webglcontextlost", () => { gl = null; });
+    const sh = (type, s) => { const o = gl.createShader(type); gl.shaderSource(o, s); gl.compileShader(o); return o; }, p = gl.createProgram();
+    gl.attachShader(p, sh(gl.VERTEX_SHADER, "attribute vec2 q;varying vec2 u;void main(){u=q*.5+.5;gl_Position=vec4(q,0.,1.);}"));
+    gl.attachShader(p, sh(gl.FRAGMENT_SHADER, "precision mediump float;varying vec2 u;uniform sampler2D s;void main(){vec3 c=texture2D(s,vec2(u.x,min(.5-u.y*.5,.4985))).rgb;float a=smoothstep(.012,1.,texture2D(s,vec2(u.x,max(1.-u.y*.5,.5015))).g);gl_FragColor=vec4(min(c,vec3(a)),a);}"));
+    gl.bindAttribLocation(p, 0, "q"); gl.linkProgram(p); gl.useProgram(p);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    return true;
   }
+  const films = new Map();   // "xlion:0" / "xlion:0-s" → { v: video, big, used, t }
+  function film(code, big) {
+    const key = code + (big ? "" : "-s"); let f = films.get(key); if (f) return f;
+    if (!big && [...films.values()].filter((x) => !x.big).length >= MAX_SMALL) return null;   // it keeps its still picture until another one is free
+    if (big) for (const x of [...films.values()]) if (x.big && performance.now() - x.used > 1500) drop(x);   // looking at many frames in the shop: the ones before are let go
+    const v = document.createElement("video"); v.muted = v.defaultMuted = v.loop = v.playsInline = true; v.setAttribute("playsinline", ""); v.setAttribute("muted", ""); v.preload = "auto"; v.disableRemotePlayback = true;
+    if (!nest?.isConnected) { nest = document.createElement("div"); nest.className = "vf-nest"; nest.setAttribute("aria-hidden", "true"); document.body.appendChild(nest); }   // iPhones only play a video that is in the page
+    nest.appendChild(v);
+    f = { v, big, key, used: performance.now(), t: -1, ask: 0, go: false }; films.set(key, f);
+    try { v.requestVideoFrameCallback?.(() => { f.go = true; }); } catch {}
+    file(videoName(code, big)).then((u) => { if (films.get(key) === f) v.src = u; }).catch((e) => { console.warn(e); setTimeout(() => drop(f), 8000); });
+    return f;
+  }
+  function drop(f) { if (films.get(f.key) === f) films.delete(f.key); f.v.pause(); f.v.removeAttribute("src"); f.v.load(); f.v.remove(); }
   const players = new Set(); let playRaf = 0;
   const calm = window.matchMedia ? matchMedia("(prefers-reduced-motion:reduce)") : { matches: false };
   const seenIo = window.IntersectionObserver ? new IntersectionObserver((l) => l.forEach((e) => { if (e.target._p) e.target._p.seen = e.isIntersecting; })) : null;
   function playLoop(now) {
     playRaf = 0;
-    const n = calm.matches ? 9 : Math.floor(now / 1000 * PICS / SECS) % PICS;
+    const now2 = performance.now(), show = new Map();   // film → the places on the screen where it is seen
     for (const p of [...players]) {
       if (!p.cv.isConnected) { players.delete(p); seenIo?.unobserve(p.cv); continue; }
-      p.f.used = now;
-      if (!p.seen || p.n === n) continue;
-      p.n = n; const s = p.cv.width; p.x.clearRect(0, 0, s, s); p.x.drawImage(p.f.img, (n % COLS) * s, Math.floor(n / COLS) * s, s, s, 0, 0, s, s);
+      if (!p.seen) continue;
+      const f = film(p.code, p.big); if (!f) continue;
+      f.used = now2; show.has(f) ? show.get(f).push(p) : show.set(f, [p]);
     }
-    if (players.size) playRaf = requestAnimationFrame(playLoop);
+    for (const f of films.values()) if (!show.has(f) && !f.v.paused) f.v.pause();
+    for (const [f, list] of show) {
+      const v = f.v; if (!v.src || v.readyState < 2) continue;
+      if (v.paused && now2 - f.ask > 1500) { f.ask = now2; v.play()?.catch(() => {}); }
+      if (!f.go && v.currentTime < .12) continue;   // its first picture is not really there yet (an iPhone saving its battery may say no: then the picture stands still)
+      if (v.currentTime === f.t && list.every((p) => p.on)) continue;
+      if (!glStart()) continue;
+      try {
+        if (glLast !== f) { glLast = f; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array(4)); }   // never a moment of somebody else's frame
+        const s = v.videoWidth; gl.viewport(0, 0, s, s); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        for (const p of list) { const w = p.cv.width; p.x.clearRect(0, 0, w, w); p.x.drawImage(glCv, 0, BIG - s, s, s, 0, 0, w, w); if (!p.on) { p.on = true; p.cv.previousElementSibling?.remove(); } }
+        f.t = v.currentTime;
+      } catch (e) { console.warn(e); }
+    }
+    if (players.size) playRaf = requestAnimationFrame(playLoop); else for (const f of films.values()) f.v.pause();
   }
-  // pictures nobody looks at any more leave the memory (they stay saved on the phone)
-  setInterval(() => { const now = performance.now(), busy = new Set([...players].map((p) => p.f)); for (const [k, f] of films) if (f.img && !busy.has(f) && now - f.used > 20000) { films.delete(k); f.img.close(); } }, 10000);
+  // videos nobody looks at any more leave the memory (they stay saved on the phone)
+  setInterval(() => { const now = performance.now(); for (const f of [...films.values()]) if (now - f.used > (f.big ? 20000 : 4000)) drop(f); }, 2000);
   function playJewel(ov, code, big) {
-    const here = () => ov.isConnected && ov.dataset.code === code;
-    const p0 = film(code, big, here);
-    if (!ov.firstChild && !films.get(code + (big ? "" : "-s"))?.img) thumb(code).then((u) => { if (here() && !ov.firstChild) ov.innerHTML = still(u); }).catch(() => {});
-    p0.then((f) => {
-      if (!ov.isConnected || ov.dataset.code !== code || !f.img.width) return;
-      const cv = document.createElement("canvas"); cv.width = cv.height = big ? BIG : SMALL;
-      const p = { cv, x: cv.getContext("2d"), f, n: -1, seen: true }; cv._p = p;
-      ov.replaceChildren(cv); players.add(p); seenIo?.observe(cv); if (!playRaf) playRaf = requestAnimationFrame(playLoop);
-    }).catch((e) => { console.warn(e); if (ov.dataset.code === code && !ov.firstChild) ov.remove(); });
+    ov.innerHTML = still(pic(code));   // at once
+    if (calm.matches) return;
+    const cv = document.createElement("canvas"); cv.width = cv.height = Math.min(big ? BIG : SMALL, Math.max(48, Math.round((ov.offsetWidth || 100) * Math.min(3, devicePixelRatio || 1))));
+    const p = { cv, x: cv.getContext("2d"), code, big, on: false, seen: !seenIo }; cv._p = p;
+    ov.appendChild(cv); players.add(p); seenIo?.observe(cv); if (!playRaf) playRaf = requestAnimationFrame(playLoop);
   }
 
   /* ---------- who wears what (batched, cached 2 min) ---------- */
@@ -295,7 +333,8 @@
     if (!ownedLoaded) loadMine();
     let pick = (myFrame && byId(myFrame.split(":")[0])) ? myFrame : "xskull:0", coins = null;
     const card = (d) => `<button type="button" class="vf-card" data-d="${d.id}" aria-label="${esc(d.jewel ? L3(d.ckb, d.en, d.ar) : "VIP " + (d.lv || ""))}">
-      <span class="vf-logo"></span>${owned.has(d.id) ? `<span class="vf-own">✓</span>` : ""}</button>`;
+      <span class="vf-logo"></span><small class="vf-price"></small>${owned.has(d.id) ? `<span class="vf-own">✓</span>` : ""}</button>`;
+    const prices = () => el.querySelectorAll(".vf-card").forEach((b) => { const id = b.dataset.d; b.querySelector(".vf-price").textContent = owned.has(id) ? L3("✓ هی تۆیە", "✓ Yours", "✓ لك") : "🪙 " + byId(id).price.toLocaleString("en-US"); });
     const part = (title, list) => `<h3>${esc(title)}</h3><div class="vf-grid">${list.map(card).join("")}</div>`;
     const el = document.createElement("div"); el.id = "vf-shop";
     el.innerHTML = `<div class="vf-back"></div><div class="vf-panel" role="dialog" aria-label="${esc(t("vf_title"))}">
@@ -344,7 +383,7 @@
     function draw(pop) {
       const [d, c] = pick.split(":"), info = byId(d), have = owned.has(d), wearing = myFrame === pick;
       overlay(stageHost, stageAv, pick, true);
-      el.querySelectorAll(".vf-card").forEach((b) => b.classList.toggle("on", b.dataset.d === d));
+      el.querySelectorAll(".vf-card").forEach((b) => b.classList.toggle("on", b.dataset.d === d)); prices();
       const cols = el.querySelector(".vf-cols");
       el.querySelector(".vf-name").textContent = info.jewel ? L3(info.ckb, info.en, info.ar) : "";
       el.querySelector(".vf-colbox").hidden = !!info.jewel;   // a jewel frame has one colour of its own
@@ -394,6 +433,7 @@
   css.textContent = `
 .vfx{position:absolute;pointer-events:none;overflow:hidden;z-index:3}
 .vf-still{position:absolute;inset:0;background-size:100% 100%;background-repeat:no-repeat}
+.vfx .vf-still+canvas{background:none}
 .vfx canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .vfx i,.vf-logo i{position:absolute;inset:0 auto 0 0;height:100%;background-size:100% 100%;background-repeat:no-repeat;animation:vfxplay 2s infinite}
 @keyframes vfxplay{to{transform:translateX(-100%)}}
@@ -428,6 +468,11 @@
 .vf-cols.pop .vf-col{animation:vfpop .5s cubic-bezier(.2,1.6,.4,1) both;animation-delay:calc(var(--i)*50ms)}
 @keyframes vfpop{from{opacity:0;transform:scale(.3)}}
 .vf-logo{position:absolute;inset:4px;overflow:hidden;border-radius:10px}
+.vf-card{aspect-ratio:auto;display:block;padding:0 0 9px;color:inherit;font:inherit}
+.vf-card .vf-logo{position:relative;inset:auto;display:block;width:100%;aspect-ratio:1}
+.vf-price{display:block;text-align:center;font-size:13px;line-height:1.3;font-weight:900;color:#ffb23f}
+.vf-nest{position:fixed;left:0;bottom:0;width:2px;height:2px;overflow:hidden;opacity:.01;pointer-events:none;z-index:-1}
+.vf-nest video{position:absolute;width:2px;height:2px}
 .vf-col:not(.ready)::after,.vf-card:not(.ready)::after{content:"";position:absolute;inset:38%;border-radius:50%;border:2px solid #3a2e14;border-top-color:#f5c95a;animation:vfspin .9s linear infinite}
 @keyframes vfspin{to{transform:rotate(360deg)}}
 .vf-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -444,7 +489,7 @@
       loadMine(); schedule();
       // ⚡ the 3D engine is NOT loaded at start any more. Only my own frame is prepared once (quietly, when the phone is idle);
       // after that it comes from the phone's storage, so the engine is needed only for a frame never seen before.
-      const warm = () => { if (isJewel(myFrame)) film(myFrame, true).catch(() => {}); else if (myFrame) sheet(myFrame).then((s) => readyUrl.set(myFrame, s.url)).catch(() => {}); };
+      const warm = () => { if (isJewel(myFrame)) file(videoName(myFrame, true)).catch(() => {}); else if (myFrame) sheet(myFrame).then((s) => readyUrl.set(myFrame, s.url)).catch(() => {}); };
       setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(warm, { timeout: 4000 }) : warm()), 1500);
     } else if (tries++ < 120) setTimeout(wait, 1000);
   })();

@@ -174,21 +174,33 @@
 
   /* ---------- one small hidden canvas draws for everybody ---------- */
   let gl = null, cv = null, progs = {}, dead = false;
-  const PX = 280;
+  const PX = 280, TOP = 560;   // 280 = in a live, up to 560 = the large one in the shop
+  let par = null;   // most phones can prepare a design in the background; then nothing on the screen stops
   function start() {
     if (gl || dead) return !!gl;
-    cv = document.createElement("canvas"); cv.width = cv.height = PX;
+    cv = document.createElement("canvas"); cv.width = cv.height = TOP;
     gl = cv.getContext("webgl", { alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false });
     if (!gl) { dead = true; return false; }
+    par = gl.getExtension("KHR_parallel_shader_compile");
     cv.addEventListener("webglcontextlost", () => { gl = null; progs = {}; });
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     return true;
   }
+  // starts preparing a design; true = it can be drawn now
+  function ready(id) {
+    if (!start()) return false;
+    const g = progs[id] || begin(id);
+    return !!g.t || !par || gl.getProgramParameter(g.p, par.COMPLETION_STATUS_KHR);
+  }
   function program(id) {
-    if (progs[id]) return progs[id];
-    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(id + ": " + gl.getShaderInfoLog(s)); return s; };
+    const g = progs[id] || begin(id); if (g.t) return g;
+    if (!gl.getProgramParameter(g.p, gl.LINK_STATUS)) throw new Error(id + ": " + gl.getProgramInfoLog(g.p) + g.f.map((s) => gl.getShaderInfoLog(s)).join(" "));
+    return Object.assign(g, { t: gl.getUniformLocation(g.p, "t"), v: gl.getUniformLocation(g.p, "v"), O: gl.getUniformLocation(g.p, "O") });
+  }
+  function begin(id) {
+    const f = [], sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); f.push(s); return s; };
     const p = gl.createProgram();
     gl.attachShader(p, sh(gl.VERTEX_SHADER, `attribute vec2 q;varying vec2 u;void main(){u=q;gl_Position=vec4(q,0.,1.);}`));
     gl.attachShader(p, sh(gl.FRAGMENT_SHADER, COMMON + FX[id] + `
@@ -196,14 +208,13 @@
       for(int i=0;i<5;i++){float k=float(i),T=t*(.8+.12*k)+k*.37,K=floor(T),f=sin(fract(T)*3.14159),A=h1(K*7.+k*3.)*TAU;o+=vec4(flash(rot(.35)*(p-vec2(cos(A),sin(A))*(1.05+.24*h1(K+k*9.))),.2)*f*f*f*(.55+.5*v));}
       gl_FragColor=clamp(o,0.,1.)*smoothstep(${SPAN.toFixed(2)},${(SPAN * .84).toFixed(2)},r)*smoothstep(.82,.94,r)*O;}`));
     gl.bindAttribLocation(p, 0, "q"); gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(id + ": " + gl.getProgramInfoLog(p));
-    return (progs[id] = { p, t: gl.getUniformLocation(p, "t"), v: gl.getUniformLocation(p, "v"), O: gl.getUniformLocation(p, "O") });
+    return (progs[id] = { p, f });
   }
   function paint(out, id, time, loud, shown) {
     if (!start()) return;
     const g = program(id); gl.useProgram(g.p); gl.uniform1f(g.t, time % 900); gl.uniform1f(g.v, loud); gl.uniform1f(g.O, shown);
-    gl.viewport(0, 0, PX, PX); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    const x = out._x || (out._x = out.getContext("2d")); x.clearRect(0, 0, out.width, out.height); x.drawImage(cv, 0, 0, out.width, out.height);
+    const s = Math.min(TOP, out.width); gl.viewport(0, 0, s, s); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const x = out._x || (out._x = out.getContext("2d")); x.clearRect(0, 0, out.width, out.height); x.drawImage(cv, 0, TOP - s, s, s, 0, 0, out.width, out.height);
   }
 
   /* ---------- everything that is moving now ---------- */
@@ -220,8 +231,9 @@
         s.loud += ((want == null ? 0 : want) - s.loud) * Math.min(1, dt * (want > s.loud ? 14 : 6));
         if (want == null && s.shown < .02) { s.end?.(); live.delete(s); continue; }
         if (s.seen === false) continue;
-        if (!progs[s.id]) { if (fresh) continue; fresh = true; }   // only one new design is prepared per picture, so the shop does not freeze
-        try { paint(s.cv, s.id, (calm.matches ? 3 : now / 1000) + s.off, calm.matches ? .5 : s.loud, s.shown); } catch (e) { console.warn(e); live.delete(s); s.end?.(); }
+        if (!ready(s.id) || (!progs[s.id].t && fresh)) continue;   // still being prepared: its still picture is seen meanwhile
+        if (!progs[s.id].t) fresh = true;
+        try { paint(s.cv, s.id, (calm.matches ? 3 : now / 1000) + s.off, calm.matches ? .5 : s.loud, s.shown); if (!s.on) { s.on = true; s.first?.(); } } catch (e) { console.warn(e); live.delete(s); s.end?.(); }
       }
     }
     if (live.size) raf = requestAnimationFrame(loop);
@@ -230,9 +242,11 @@
   // a voice for the shop: words, breaths and pauses
   const pretend = (o) => { const x = performance.now() / 1000 + o * 3.7; return .3 + .6 * Math.max(0, Math.sin(x * 2.3) * .5 + .5) * (.55 + .45 * Math.sin(x * 9)) ; };
   const io = window.IntersectionObserver ? new IntersectionObserver((l) => l.forEach((e) => { if (e.target._s) e.target._s.seen = e.isIntersecting; })) : null;
+  const pic = (id) => `frame-pics/talk${id}.webp`;   // a finished still picture of each design, seen at once
   function preview(canvas, id, o = 0) {
     canvas._s && live.delete(canvas._s);
-    canvas._s = play({ cv: canvas, id, seen: io ? false : undefined, level: () => pretend(o) }); io?.unobserve(canvas); io?.observe(canvas); return canvas._s;   // drawn only while it is on the screen
+    canvas._x?.clearRect(0, 0, canvas.width, canvas.height); canvas.style.backgroundImage = `url(${pic(id)})`;
+    canvas._s = play({ cv: canvas, id, seen: io ? false : undefined, first: () => { canvas.style.backgroundImage = ""; }, level: () => pretend(o) }); io?.unobserve(canvas); io?.observe(canvas); return canvas._s;   // drawn only while it is on the screen
   }
 
   /* ---------- who wears what (asked together, kept 2 minutes) ---------- */
@@ -259,10 +273,12 @@
       const ring = s.querySelector(".ring2"); if (!ring) return;
       let c = ring.querySelector(":scope > .tbg");
       if (!bg || (c && c.dataset.bg !== bg)) { c?.remove(); s.classList.remove("has-tbg"); c = null; if (!bg) return; }
-      if (s.classList.contains("has-video") || !s.classList.contains("speaking") || c) return;
-      c = document.createElement("canvas"); c.className = "tbg"; c.dataset.bg = bg; c.width = c.height = Math.min(PX, Math.round((ring.offsetWidth || 60) * SPAN * Math.min(2, devicePixelRatio || 1)));
+      if (!progs[bg]) try { ready(bg); } catch {}   // prepared quietly while they are still silent
+      if (s.classList.contains("has-video") ||!s.classList.contains("speaking") || c) return;
+      c = document.createElement("canvas"); c.className = "tbg"; c.dataset.bg = bg; c.width = c.height = Math.min(PX, Math.round((ring.offsetWidth || 60) * SPAN * Math.min(3, devicePixelRatio || 1)));
+      if (!progs[bg]?.t) c.style.background = `url(${pic(bg)}) center/100% 100% no-repeat`;
       ring.prepend(c); s.classList.add("has-tbg");
-      play({ cv: c, id: bg, level: () => {
+      play({ cv: c, id: bg, first: () => { c.style.background = ""; }, level: () => {
         if (!s.classList.contains("speaking")) return null;
         let q = .12; try { q = findParticipant(id)?.audioLevel ?? .12; } catch {}
         return Math.min(.85, .14 + Math.sqrt(q) * 1.15);
@@ -287,12 +303,12 @@
   async function render(box, onCoins) {
     let pick = mine || BGS[0].id, coins = null;
     const photo = (cls) => avHtml(profile?.name, profile?.avatar_url, cls);
-    box.innerHTML = `<div class="tb-stage"><span class="tb-host big"><canvas width="${PX}" height="${PX}"></canvas>${photo("lg")}</span><b class="tb-name"></b></div>
+    box.innerHTML = `<div class="tb-stage"><span class="tb-host big"><canvas width="${TOP}" height="${TOP}"></canvas>${photo("lg")}</span><b class="tb-name"></b></div>
       <div class="vf-acts"></div>
-      <div class="tb-grid">${BGS.map((b) => `<button type="button" class="tb-card" data-b="${b.id}"><span class="tb-host"><canvas width="180" height="180"></canvas>${photo("md")}</span><b>${esc(name(b))}</b><small></small></button>`).join("")}</div>
+      <div class="tb-grid">${BGS.map((b) => `<button type="button" class="tb-card" data-b="${b.id}"><span class="tb-host"><img class="tb-pic" alt="" loading="lazy" decoding="async" src="${pic(b.id)}">${photo("md")}</span><b>${esc(name(b))}</b><small></small></button>`).join("")}</div>
       <p class="vf-hint">${esc(L3("کاتێک لەسەر مایک قسە دەکەیت، ئەم باکگراوندە لە پشت وێنەکەت دەجووڵێت، و هەموو ژوورەکە دەیبینن. یەک جار بیکڕە، بۆ هەمیشە هی تۆیە.", "While you talk at the mic, this background moves behind your photo and everyone in the live sees it. Buy it once and it is yours.", "أثناء حديثك على المايك تتحرك هذه الخلفية خلف صورتك ويراها كل من في الغرفة. اشترها مرة واحدة وتبقى لك."))}</p>`;
     const big = box.querySelector(".tb-host.big canvas");
-    box.querySelectorAll(".tb-card").forEach((c, i) => { preview(c.querySelector("canvas"), c.dataset.b, i + 1); c.addEventListener("click", () => { pick = c.dataset.b; draw(); box.querySelector(".tb-stage").scrollIntoView({ block: "center", behavior: "smooth" }); }); });
+    box.querySelectorAll(".tb-card").forEach((c) => { c.addEventListener("click", () => { pick = c.dataset.b; draw(); box.querySelector(".tb-stage").scrollIntoView({ block: "center", behavior: "smooth" }); }); });
     let shown = "";
     function draw() {
       const b = byId(pick), have = owned.has(pick), on = mine === pick, poor = coins != null && coins < b.price;
@@ -339,7 +355,8 @@
 .tb-stage{display:grid;justify-items:center;gap:4px;padding:42px 0 14px;border-radius:20px;overflow:hidden;background:radial-gradient(circle at 50% 42%,#33203f,#120a1c 75%)}
 .tb-host{position:relative;isolation:isolate;display:grid;place-items:center;width:56px;height:56px;margin:auto}
 .tb-host.big{width:112px;height:112px;margin-bottom:36px}
-.tb-host canvas{position:absolute;left:50%;top:50%;width:${SPAN * 100}%;height:${SPAN * 100}%;transform:translate(-50%,-50%);z-index:-1;max-width:none}
+.tb-host canvas{background:center/100% 100% no-repeat}
+.tb-host canvas,.tb-pic{position:absolute;left:50%;top:50%;width:${SPAN * 100}%;height:${SPAN * 100}%;transform:translate(-50%,-50%);z-index:-1;max-width:none}
 .tb-host .av{width:100%!important;height:100%!important;margin:0!important}
 .tb-name{font-size:17px;font-weight:900;color:#f5d98a}
 .tb-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
