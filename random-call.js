@@ -284,9 +284,13 @@ async function closeRandomCall() {
 }
 
 async function rcLoadStatus() {
+  if (RC.st) rcPaintStatus();   // ⚡ the numbers from last time at once, the fresh ones a moment later
   const { data, error } = await sb.rpc("rc_status");
   if (error) { console.warn(error); return; }
   RC.st = Array.isArray(data) ? data[0] : data;
+  rcPaintStatus();
+}
+function rcPaintStatus() {
   const s = RC.st || {}, el = document.getElementById("rcall");
   if (!el) return;   // closed before the answer came: never open the page again by itself
   const pro = s.o_premium_until && new Date(s.o_premium_until) > new Date();

@@ -249,16 +249,26 @@
       const who = e.target.closest("[data-person]");
       if (who) openProfile(who.dataset.person);
     });
-    const { data } = await sb.from("post_comments").select("*").eq("post_id", postId).order("created_at", { ascending: false }).limit(300);   // the newest 300
-    rows = (data || []).reverse().filter((c) => !blocked.has(c.user_id));
-    const missing = [...new Set(rows.map((c) => c.user_id))].filter((id) => !profileCache.has(id));
-    if (missing.length) { const r = await sb.from("profiles").select(PROFILE_COLS).in("id", missing); (r.data || []).forEach((p) => profileCache.set(p.id, p)); }
-    if (rows.length) {
-      const r = await sb.from("comment_likes").select("comment_id").eq("user_id", me.id).in("comment_id", rows.map((c) => c.id));
-      (r.data || []).forEach((x) => cLiked.add(x.comment_id));
-    }
+    // ⚡ comments opened before show at once; the newest ones come in quietly behind them
+    const hit = cmSaved.get(postId);
+    if (hit) { rows = hit.filter((c) => !blocked.has(c.user_id)); draw(); }
+    const { data, error } = await sb.from("post_comments").select("*").eq("post_id", postId).order("created_at", { ascending: false }).limit(300);   // the newest 300
+    if (error && hit) return;
+    const got = (data || []).reverse().filter((c) => !blocked.has(c.user_id));
+    const missing = [...new Set(got.map((c) => c.user_id))].filter((id) => !profileCache.has(id));
+    // the people and my ❤️ are asked for at the same time (before: one after the other)
+    const [who, liked] = await Promise.all([
+      missing.length ? sb.from("profiles").select(PROFILE_COLS).in("id", missing) : {},
+      got.length ? sb.from("comment_likes").select("comment_id").eq("user_id", me.id).in("comment_id", got.map((c) => c.id)) : {},
+    ]);
+    (who.data || []).forEach((p) => profileCache.set(p.id, p));
+    (liked.data || []).forEach((x) => cLiked.add(x.comment_id));
+    rows = got;
+    cmSaved.delete(postId); cmSaved.set(postId, rows);
+    if (cmSaved.size > 30) cmSaved.delete(cmSaved.keys().next().value);
     draw();
   }
+  const cmSaved = new Map();   // post → its comments (only in memory)
 
   async function postsByIds(ids) {
     if (!ids.length) return [];

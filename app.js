@@ -513,6 +513,7 @@ function renderTab(force) {
   if (!force && at && $("#tab-" + currentTab).childElementCount && currentTab !== "me") {
     if (currentTab === "rooms") { loadRooms(); warmVoice(); } // the live list changes often: refresh it in place
     else if (currentTab === "chats" && Date.now() - at > 20e3 && $("#inbox-list")) { tabShownAt.chats = Date.now(); fillInbox($("#inbox-list"), true); }
+    else if (currentTab === "ranking" && rankMode === "xp" && Date.now() - at > 5 * 60e3) { tabShownAt.ranking = Date.now(); renderRankingTab(); }   // (before: the table stayed old until the app was closed)
     return;
   }
   tabShownAt[currentTab] = Date.now();
@@ -594,14 +595,19 @@ function roomsCacheGet() {
 }
 async function fetchRoomRows() {
   const f = roomFilter, lv = roomLevel;
-  await syncClock();
-  // lives whose host's app is gone don't take one of the 100 places (planned lives stay)
-  const old = new Date(srvNow() - LIVE_GONE).toISOString(), nowIso = new Date(srvNow()).toISOString();
-  let q = sb.from("rooms").select("*").eq("is_live", true).or(`last_seen.is.null,last_seen.gt."${old}",starts_at.gt."${nowIso}"`)
-    .order("created_at", { ascending: false }).limit(100);
-  if (f) q = q.eq("language", f);
-  if (lv) q = q.eq("level", lv);
-  const res = await q;
+  const ask = () => {
+    // lives whose host's app is gone don't take one of the 100 places (planned lives stay)
+    const old = new Date(srvNow() - LIVE_GONE).toISOString(), nowIso = new Date(srvNow()).toISOString();
+    let q = sb.from("rooms").select("*").eq("is_live", true).or(`last_seen.is.null,last_seen.gt."${old}",starts_at.gt."${nowIso}"`)
+      .order("created_at", { ascending: false }).limit(100);
+    if (f) q = q.eq("language", f);
+    if (lv) q = q.eq("level", lv);
+    return q;
+  };
+  // ⚡ the list and the server's clock are asked for together; only a phone whose clock is wrong has to ask again
+  const was = clockSkew;
+  let [res] = await Promise.all([ask(), syncClock()]);
+  if (Math.abs(clockSkew - was) > 60e3) res = await ask();
   if (!res.error && !f && !lv) { try { localStorage.setItem(ROOMS_CACHE, JSON.stringify({ at: Date.now(), rows: (res.data || []).slice(0, 40) })); } catch {} }
   return res;
 }
@@ -838,6 +844,10 @@ async function renderPartnersTab() {
   box.innerHTML = html;
   box.querySelector("#go-edit")?.addEventListener("click", openEditProfile);
 
+  // ⚡ the partners and the people I follow are asked for at the same time, and each list opens a person as soon as it shows
+  box.onclick = (e) => { const el = e.target.closest("[data-person]"); if (el) openProfile(el.dataset.person); };
+  const ids = [...following];
+  const followP = ids.length ? sb.from("profiles").select(PROFILE_COLS).in("id", ids.slice(0, 100)).then((r) => r, () => ({})) : {};
   if (profile?.native_lang && learning.length) {
     const { data } = await sb.from("profiles")
       .select(PROFILE_COLS)
@@ -849,14 +859,9 @@ async function renderPartnersTab() {
     list.sort((a, b) => (typeof fitScore === "function" ? fitScore(b) - fitScore(a) : 0));
     if ($("#partner-list")) $("#partner-list").innerHTML = list.length ? list.map(typeof partnerCard === "function" ? partnerCard : personRow).join("") : `<div class="empty"><span class="big">🌱</span>${esc(t("noPartners"))}</div>`;
   }
-  const ids = [...following];
-  let fl = [];
-  if (ids.length) {
-    const { data } = await sb.from("profiles").select(PROFILE_COLS).in("id", ids.slice(0, 100));
-    fl = data || []; fl.forEach((p) => profileCache.set(p.id, p));
-  }
+  const fl = (await followP).data || [];
+  fl.forEach((p) => profileCache.set(p.id, p));
   if ($("#following-list")) $("#following-list").innerHTML = fl.length ? fl.map(personRow).join("") : `<div class="empty">${esc(t("noFollowing"))}</div>`;
-  box.querySelectorAll("[data-person]").forEach((el) => el.addEventListener("click", () => openProfile(el.dataset.person)));
 }
 function langsLine(p) {
   const native = p.native_lang ? `${t("speaks")}: ${(LANGS[p.native_lang] || p.native_lang)}` : "";
@@ -883,14 +888,8 @@ async function renderRankingTab() {
   }
   box.innerHTML = `<h1>${esc(t("rankingTitle"))}</h1>${seg}<div id="my-rank"></div><div id="rank-list"><div class="empty">…</div></div>`;
   box.querySelectorAll("[data-rm]").forEach((b) => b.addEventListener("click", () => { rankMode = b.dataset.rm; renderRankingTab(); }));
-  const [top, above] = await Promise.all([
-    sb.from("profiles").select(PROFILE_COLS).eq("banned", false).order("xp", { ascending: false }).limit(50),
-    sb.from("profiles").select("id", { count: "exact", head: true }).eq("banned", false).gt("xp", profile?.xp || 0),
-  ]);
-  const rows = top.data || [];
-  rows.forEach((p) => profileCache.set(p.id, p));
-  if (!$("#rank-list")) return;
-  const myN = (above.count || 0) + 1;
+  // ⚡ the table from last time shows at once, the fresh one replaces it a moment later (only if something changed)
+  const paint = (rows, myN) => {
   // top 3 on a podium, the rest in a list, and my own place pinned at the bottom
   $("#my-rank").innerHTML = typeof podiumHtml === "function" ? podiumHtml(rows.slice(0, 3), (p) => `⭐ ${p.xp || 0}`) : "";
   const rest = typeof podiumHtml === "function" ? rows.slice(3) : rows;
@@ -902,7 +901,22 @@ async function renderRankingTab() {
     `<div class="rank-mine" data-person="${esc(me.id)}"><span class="n">${myN}</span>${avHtml(profile?.name, profile?.avatar_url, "sm")}
       <div class="t"><span dir="auto">${esc(t("you"))} · ${esc(profile?.name || "")}</span><small>🔥 ${profile?.streak || 0}</small></div><span class="x">⭐ ${profile?.xp || 0}</span></div>`;
   box.querySelectorAll("[data-person]").forEach((el) => el.addEventListener("click", () => openProfile(el.dataset.person)));
+  };
+  let old = null;
+  try { const o = JSON.parse(localStorage.getItem(RANK_CACHE) || "null"); if (o && o.me === me.id && Date.now() - o.at < 7 * 864e5 && o.rows?.length) old = o; } catch {}
+  if (old) paint(old.rows, old.n);
+  const [top, above] = await Promise.all([
+    sb.from("profiles").select(PROFILE_COLS).eq("banned", false).order("xp", { ascending: false }).limit(50),
+    sb.from("profiles").select("id", { count: "exact", head: true }).eq("banned", false).gt("xp", profile?.xp || 0),
+  ]);
+  if (!$("#rank-list")) return;   // (the 👑 gifts table was opened meanwhile)
+  if (top.error) { if (!old) showNetFail($("#rank-list"), top.error, renderRankingTab); return; }
+  const rows = (top.data || []).map((p) => { profileCache.set(p.id, p); return { id: p.id, name: p.name, avatar_url: p.avatar_url, country: p.country, xp: p.xp, streak: p.streak, minutes: p.minutes }; });
+  const myN = (above.count || 0) + 1;
+  if (!old || old.n !== myN || JSON.stringify(old.rows) !== JSON.stringify(rows)) paint(rows, myN);
+  try { localStorage.setItem(RANK_CACHE, JSON.stringify({ at: Date.now(), me: me.id, n: myN, rows })); } catch {}
 }
+const RANK_CACHE = "rank_cache_v1";
 function badgesHtml(p) {
   const list = [
     { ic: "🌱", k: "b10", got: (p.minutes || 0) >= 10 },
@@ -1367,10 +1381,12 @@ function openSettings() {
 async function followPeople(id, kind) {
   const col = kind === "followers" ? "follower" : "followee";
   const other = kind === "followers" ? "followee" : "follower";
-  const { data } = await sb.from("follows").select(`${col}, created_at`).eq(other, id).order("created_at", { ascending: false }).limit(300);
+  const { data, error } = await sb.from("follows").select(`${col}, created_at`).eq(other, id).order("created_at", { ascending: false }).limit(300);
+  if (error) throw error;
   const links = (data || []).filter((r) => !blocked.has(r[col]));
   if (!links.length) return [];
   const r = await sb.from("profiles").select(PROFILE_COLS).in("id", links.map((l) => l[col]));
+  if (r.error) throw r.error;
   const byId = new Map((r.data || []).map((p) => [p.id, p]));
   (r.data || []).forEach((p) => profileCache.set(p.id, p));
   return links.filter((l) => byId.has(l[col])).map((l) => ({ p: byId.get(l[col]), at: l.created_at }));
@@ -1383,24 +1399,36 @@ async function openFollowsPage(id, kind) {
   closeSheet();
   const cur = visibleScreen();
   if (cur !== "screen-follows") fwPrev = cur;
-  fwUser = id; fwKind = kind || "followers";
-  const p = id === me.id ? profile : await getProfile(id);
-  $("#fw-title").textContent = p?.name || "";
+  fwUser = id; fwKind = kind || "followers"; fwSeen = Number(store.get("followersSeen") || 0);
+  $("#fw-title").textContent = (id === me.id ? profile : profileCache.get(id))?.name || "";
   $("#fw-list").innerHTML = `<div class="empty">…</div>`;
   show("screen-follows");
   renderFollowsPage();
+  if (id !== me.id && !profileCache.has(id)) getProfile(id).then((p) => { if (fwUser === id) $("#fw-title").textContent = p?.name || ""; }, () => {});
 }
+// ⚡ lists opened before show at once; the fresh ones replace them quietly (asked again only after 15 s)
+const fwSaved = new Map();
+let fwSeen = 0;
 function openFollowList(id, kind) { return openFollowsPage(id, kind); }
 async function renderFollowsPage() {
-  const id = fwUser, kind = fwKind;
-  const [fers, fing] = await Promise.all([followPeople(id, "followers"), followPeople(id, "following")]);
-  if (fwUser !== id || fwKind !== kind) return;
+  const id = fwUser, hit = fwSaved.get(id);
+  if (hit) { paintFollows(id, hit); if (Date.now() - hit.at < 15e3) return; }
+  let fers, fing;
+  try { [fers, fing] = await Promise.all([followPeople(id, "followers"), followPeople(id, "following")]); }
+  catch (e) { if (!hit && fwUser === id) showNetFail($("#fw-list"), e, renderFollowsPage); return; }
+  const now = { at: Date.now(), fers, fing };
+  fwSaved.delete(id); fwSaved.set(id, now);
+  if (fwSaved.size > 10) fwSaved.delete(fwSaved.keys().next().value);
+  if (fwUser === id) paintFollows(id, now);
+}
+function paintFollows(id, { fers, fing }) {
+  const kind = fwKind;
   const ferIds = new Set(fers.map((x) => x.p.id));
   const friends = fing.filter((x) => ferIds.has(x.p.id));
   const labels = { following: `${t("followingTitle")} ${fing.length}`, followers: `${t("followers")} ${fers.length}`, friends: `${t("friendsTab")} ${friends.length}` };
   document.querySelectorAll("#fw-seg [data-k]").forEach((b) => { b.textContent = labels[b.dataset.k]; b.classList.toggle("on", b.dataset.k === kind); });
   const list = kind === "followers" ? fers : kind === "following" ? fing : friends;
-  const seen = Number(store.get("followersSeen") || 0);
+  const seen = fwSeen;
   const mineFollowers = id === me.id && kind === "followers";
   $("#fw-list").innerHTML = list.length ? list.map((x) => fwRow(x, mineFollowers && new Date(x.at).getTime() > seen)).join("")
     : `<div class="empty"><span class="big">👥</span>—</div>`;
@@ -1441,24 +1469,36 @@ async function openProfilePage(id) {
   await renderProfilePage();
 }
 async function renderProfilePage() {
-  const id = pfId;
-  const [prof, canMsg] = navigator.onLine === false ? [{ error: { message: "offline" } }, false] : await Promise.all([
+  const id = pfId, root = $("#pf-body");
+  // ⚡ someone the phone already knows (from the feed, a list, a chat…) shows at once; it is drawn again only if something changed
+  let shown = "";
+  const paint = (p, can) => {
+    const html = profileCardHtml(p, { isMe: false, canMsg: can });
+    if (html === shown) return;
+    shown = html;
+    $("#pf-title").textContent = p.name;
+    root.innerHTML = html;
+    wireProfileCard(root, p, false, renderProfilePage);
+  };
+  const known = profileCache.get(id);
+  if (known && known.created_at) paint(known, pfCanMsg.has(id) ? pfCanMsg.get(id) : following.has(id) && myFollowers.has(id));
+  const [prof, canMsg] =navigator.onLine === false ? [{ error: { message: "offline" } }, false] : await Promise.all([
     sb.from("profiles").select(PROFILE_COLS + ",photos").eq("id", id).maybeSingle(),
     sb.rpc("can_message", { p_other: id }).then((r) => r.data === true, () => false),
   ]);
   if (pfId !== id) return;
   let p = prof.data;
   if (prof.error && isNetError(prof.error)) {   // 📶 no internet: the profile as seen last time, or a clear message
+    if (shown) return;
     p = profileCache.get(id);
     if (!p) return showNetFail($("#pf-body"), prof.error, () => openProfilePage(id));
   } else if (prof.error) p = (await sb.from("profiles").select(PROFILE_COLS).eq("id", id).maybeSingle()).data;
   if (!p) { $("#pf-body").innerHTML = `<div class="empty">—</div>`; return; }
-  profileCache.set(id, p);
-  $("#pf-title").textContent = p.name;
-  $("#pf-body").innerHTML = profileCardHtml(p, { isMe: false, canMsg });
-  wireProfileCard($("#pf-body"), p, false, renderProfilePage);
+  profileCache.set(id, p); pfCanMsg.set(id, canMsg);
+  paint(p, canMsg);
   window.Visitors?.log(id); // 👁️ they will see I visited
 }
+const pfCanMsg = new Map();   // may I write to this person? (the last answer)
 $("#pf-back").addEventListener("click", () => {
   if (pfPrev === "screen-inbox") openInbox();
   else if (pfPrev === "screen-dm" && dmWith) show("screen-dm");
@@ -1760,9 +1800,11 @@ async function toggleFollow(id) {
       }
     }
   }
+  fwSaved.forEach((v) => (v.at = 0)); pfCanMsg.delete(id);   // these lists changed: ask again next time
   if (currentTab === "partners" && !$("#screen-main").hidden) renderPartnersTab();
 }
 async function toggleBlock(id) {
+  fwSaved.clear(); pfCanMsg.delete(id);
   if (blocked.has(id)) { await sb.from("blocks").delete().eq("blocker", me.id).eq("blocked", id); blocked.delete(id); }
   else {
     const { error } = await sb.from("blocks").insert({ blocked: id });
@@ -2236,8 +2278,14 @@ function listenersSorted() { return allParticipants().filter((p) => !isSpeaker(p
 let rpTimer = 0, rpLast = 0;
 function renderPeople() {
   const big = !!lk && lk.remoteParticipants.size > 60;
-  if (!big) return renderPeopleNow();
   if (rpTimer) return;
+  if (!big) {
+    // a small live: at once, but a burst of events (someone talking, joining, muting…) is drawn together, at most 8 times a second
+    const rest = rpLast + 120 - performance.now();
+    if (rest <= 0) { rpLast = performance.now(); return renderPeopleNow(); }
+    rpTimer = setTimeout(() => { rpTimer = 0; rpLast = performance.now(); renderPeopleNow(); }, rest);
+    return;
+  }
   const wait = Math.max(0, rpLast + 300 - performance.now());
   rpTimer = setTimeout(() => requestAnimationFrame(() => { rpTimer = 0; rpLast = performance.now(); renderPeopleNow(); }), wait);
 }
@@ -3241,6 +3289,19 @@ async function openDm(otherId) {
   show("screen-dm");
   window.ChatPlus?.open(otherId); // 🟢 online / typing… / 🔇
   window.Extras?.dmOpen(otherId); // ⏱️ 🎨 🎁
+  // ⚡ a chat opened before shows its messages at once; the newest ones come in quietly behind them
+  dmFresh = [];
+  const hit = dmSaved.get(otherId);
+  const paint = (list) => {
+    lastDay = "";
+    // all messages are made first and put on the screen together, with one scroll at the end (before: a scroll after each one)
+    const all = document.createDocumentFragment();
+    list.forEach((m) => all.append(...dmBubble(m)));
+    $("#dm-list").replaceChildren(all);
+    if (!list.length) $("#dm-list").innerHTML = `<div class="empty"><span class="big">👋</span>${esc(t("noMessages"))}</div>`;
+  };
+  const form = (ok) => { dmCanSend = ok; $("#dm-form").hidden = !ok; };
+  if (hit) { form(hit.can); $("#dm-locked").hidden = hit.can; $("#dm-locked").textContent = t("mutualOnly"); paint(hit.list); scrollDm(); }
   const [can, msgs] = navigator.onLine === false ? [{}, { error: { message: "offline" } }] : await Promise.all([   // the phone knows there is no internet: say it at once
     sb.rpc("can_message", { p_other: otherId }),
     sb.from("messages").select("*")
@@ -3248,21 +3309,30 @@ async function openDm(otherId) {
       .order("created_at", { ascending: false }).limit(300),   // the NEWEST 300 (before: the oldest 300, so a long chat hid its new messages)
   ]);
   if (n !== dmOpenN) return;   // another chat was opened meanwhile
-  dmCanSend = can.data === true;
-  $("#dm-form").hidden = !dmCanSend;
+  if (hit && (msgs.error || can.error)) return;   // 📶 no internet: the messages from before stay on the screen
+  form(can.data === true);
   if (msgs.error) { $("#dm-locked").hidden = true; $("#dm-form").hidden = true; return showNetFail($("#dm-list"), msgs.error, () => openDm(otherId)); }
   msgs.data?.reverse();
   $("#dm-locked").hidden = dmCanSend; $("#dm-locked").textContent = can.error ? t(isNetError(can.error) ? "netOff" : "netErr") : t("mutualOnly");
-  // ⚡ all messages are made first and put on the screen together, with one scroll at the end (before: a scroll after each one)
-  lastDay = "";
-  const all = document.createDocumentFragment();
-  (msgs.data || []).forEach((m) => all.append(...dmBubble(m)));
-  $("#dm-list").replaceChildren(all);
-  if (!(msgs.data || []).length) $("#dm-list").innerHTML =`<div class="empty"><span class="big">👋</span>${esc(t("noMessages"))}</div>`;
-  window.ChatPlus?.loaded(msgs.data || []);
-  scrollDm();
+  // a message sent or received while the answer was on its way is kept too
+  const got = msgs.data || [], ids = new Set(got.map((m) => m.id)), list = [...got, ...dmFresh.filter((m) => !ids.has(m.id))];
+  const key = (l) => JSON.stringify(l.map((m) => [m.id, m.read_at, m.body]));
+  const box = $("#dm-body"), low = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  if (!hit || key(hit.list) !== key(list)) {
+    const at = box.scrollTop;
+    paint(list);
+    if (!hit || low) scrollDm(); else box.scrollTop = at;   // reading older messages: stay there
+  }
+  dmSaved.delete(otherId);
+  dmSaved.set(otherId, { can: dmCanSend, list: list.filter((m) => !m.vanish) });   // (⏱️ disappearing messages are never kept)
+  if (dmSaved.size > 20) dmSaved.delete(dmSaved.keys().next().value);
+  window.ChatPlus?.loaded(list);
   markRead(otherId);
 }
+// the chats opened since the app started — only in memory, nothing is written to the phone
+const dmSaved = new Map();
+let dmFresh = [];
+function dmForget(mid) { for (const c of dmSaved.values()) c.list = c.list.filter((m) => m.id !== Number(mid)); dmFresh = dmFresh.filter((m) => m.id !== Number(mid)); }
 async function markRead(otherId) {
   await sb.from("messages").update({ read_at: new Date().toISOString() }).eq("receiver", me.id).eq("sender", otherId).is("read_at", null);
   refreshUnread();
@@ -3274,6 +3344,9 @@ function appendDm(m) {   // one new message at the bottom
   list.querySelector(".empty")?.remove();
   list.append(...dmBubble(m));
   scrollDm();
+  dmFresh.push(m);
+  const c = dmWith && dmSaved.get(dmWith.id);
+  if (c && !m.vanish && !c.list.some((x) => x.id === m.id)) c.list = [...c.list, m];
 }
 // the parts of one message: a day line (when a new day starts) + the bubble
 function dmBubble(m) {
@@ -3682,6 +3755,7 @@ function allowSound() {
 ["pointerdown", "touchend", "keydown"].forEach((ev) => document.addEventListener(ev, allowSound, { capture: true, passive: true }));
 // play with sound if the phone lets us, otherwise silent (sound comes at the first touch)
 function playReel(v) {
+  if (v.closest("#tab-feed") && !feedOnTop()) { v.pause(); return Promise.resolve(); }   // 🔇 another page is over the feed
   if (v.dataset.fsrc) { v.src = v.dataset.fsrc; delete v.dataset.fsrc; }   // its memory was given back while it was far away
   v.muted = !!v.dataset.nosound;
   // silent only when the phone refuses sound — not when the video was just paused or changed to its other copy
@@ -3795,6 +3869,29 @@ function reelObserver() {
   return _reelObs;
 }
 function pauseReels() { document.querySelectorAll("#tab-feed video").forEach((v) => v.pause()); }
+/* 🔇 pages that open OVER the feed (📞 call, 🛒 shop, 🎧 support, a story, the post viewer, the editor …): the feed's video and its
+   sound stop the moment one opens, and go on when it closes (not a video the person paused with a tap) */
+const OVER_FEED = "body > :is(#rcall, #lt-shop, #lt-sup, #post-viewer, #st-view, #st-make, #pe, #vf-shop)";
+const feedOnTop = () => !document.hidden && currentTab === "feed" && !$("#screen-main").hidden && !$("#tab-feed").hidden && !document.querySelector(OVER_FEED);
+function resumeReel() {
+  if (!feedOnTop()) return;
+  const mid = innerHeight / 2;
+  for (const v of document.querySelectorAll("#tab-feed video.reel-video")) {
+    const r = v.getBoundingClientRect();
+    if (!r.height || r.top > mid || r.bottom < mid) continue;
+    if (v.paused && v.closest(".reel")?.querySelector(".reel-paused")?.hidden !== false) playReel(v);
+    return;
+  }
+}
+let feedWasOn = true;
+function feedSoundCheck() {
+  const on = !document.hidden && !document.querySelector(OVER_FEED);
+  if (on === feedWasOn) return;
+  feedWasOn = on;
+  if (on) resumeReel(); else pauseReels();
+}
+new MutationObserver(feedSoundCheck).observe(document.body, { childList: true });
+document.addEventListener("visibilitychange", feedSoundCheck);
 async function registerView(id) {
   if (!id || viewedSet.has(id)) return;
   viewedSet.add(id);
@@ -3928,15 +4025,14 @@ function showLiveHint() {
 }
 async function hydratePosts(posts) {
   const uids = [...new Set(posts.map((p) => p.user_id))].filter((id) => !profileCache.has(id));
-  if (uids.length) {
-    const r = await sb.from("profiles").select(PROFILE_COLS).in("id", uids);
-    (r.data || []).forEach((p) => profileCache.set(p.id, p));
-  }
   const ids = posts.map((p) => p.id);
-  if (ids.length) {
-    const r = await sb.from("post_likes").select("post_id").eq("user_id", me.id).in("post_id", ids);
-    (r.data || []).forEach((x) => likedSet.add(x.post_id));
-  }
+  // ⚡ the people and my likes are asked for at the same time (before: one after the other)
+  const [who, liked] = await Promise.all([
+    uids.length ? sb.from("profiles").select(PROFILE_COLS).in("id", uids) : {},
+    ids.length ? sb.from("post_likes").select("post_id").eq("user_id", me.id).in("post_id", ids) : {},
+  ]);
+  (who.data || []).forEach((p) => profileCache.set(p.id, p));
+  (liked.data || []).forEach((x) => likedSet.add(x.post_id));
   posts.forEach((p) => feedCache.set(p.id, p));
 }
 function likeBtnInner(post) { const on = likedSet.has(post.id); return `<span>${on ? "❤️" : "🤍"}</span><span>${post.like_count || 0}</span>`; }

@@ -62,7 +62,8 @@ html.nl.nl-nodust #nl-dust{display:none}
 /* ---------- glass cards with a fine gold edge ---------- */
 html.nl .card,html.nl .room-card,html.nl .row-item,html.nl .menu,html.nl .skc,html.nl .stats3 > div,html.nl .empty:not(.seat){
   background:var(--card);border:1px solid var(--line);
-  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+  /* (no blur: one on every card and row was the heaviest thing while scrolling, and only the soft background is behind them) */
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
 html.nl.lowend .card,html.nl.lowend .room-card,html.nl.lowend .row-item,html.nl.lowend .menu{background:color-mix(in srgb,var(--bg) 82%,#fff 6%)}
 html.nl .room-card:active,html.nl .row-item:active{transform:scale(.985)}
 html.nl .row-item.me{border-color:var(--gold);background:var(--soft)}
@@ -124,8 +125,7 @@ html.nl .seat .talk-eq i{background:#2a1a00}
 html.nl #screen-settings.st-night,html.nl #screen-dm,html.nl #screen-name,html.nl body > .screen:not(#screen-room){background:transparent}
 html.nl #screen-settings.st-night{--ink2:var(--ink);--mut2:var(--muted);--g:var(--gold);--g2:var(--goldl)}
 html.nl #screen-dm{--dink:var(--ink);--dmut:var(--muted);--dcard:var(--card);--g:var(--gold);--g2:var(--goldl)}
-html.nl .st-night .stc{background:var(--card);border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
-  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+html.nl .st-night .stc{background:var(--card);border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
 html.nl .st-night .stc::after{background:linear-gradient(135deg,var(--goldl),var(--gold));box-shadow:0 0 8px var(--gold)}
 html.nl .st-night .stc .menu > button,html.nl .st-night .stc .menu > a,html.nl .st-night .stc .menu > label,html.nl .st-night .stc .menu > .sp-row{border-top-color:var(--line)}
 html.nl #screen-settings.st-night .appbar .title{color:var(--ink)}

@@ -193,6 +193,7 @@
     const div = document.querySelector(`#dm-list .dmsg[data-mid="${mid}"]`);
     if (div) { div.classList.add("gone"); setTimeout(() => div.remove(), 220); }
     S.byId.delete(Number(mid));
+    if (typeof dmForget === "function") dmForget(mid);   // also out of the copy that opens the chat at once
   }
   function wireHeader() {
     const hd = document.querySelector("#screen-dm > .appbar"); if (!hd) return;
