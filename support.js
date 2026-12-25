@@ -110,10 +110,21 @@
     pageEl.querySelector(".sup-quick").addEventListener("click", (e) => { const b = e.target.closest("[data-q]"); if (!b) return; const i = document.getElementById("sp-in"); i.value = b.dataset.q + ": "; i.focus(); });
     listen();
     const list = document.getElementById("sp-list");
-    const { data } = await sb.from("support_messages").select("id,from_admin,body,created_at").eq("user_id", me.id).order("created_at", { ascending: true }).limit(300);
-    (data || []).forEach((m) => list.insertAdjacentHTML("beforeend", bubble(m)));
-    list.scrollTop = list.scrollHeight;
-    sb.rpc("support_seen").then(refreshDot, () => {});
+    const load = async () => {
+      const { data, error } = await sb.from("support_messages").select("id,from_admin,body,created_at").eq("user_id", me.id).order("created_at", { ascending: true }).limit(300);
+      if (!list.isConnected) return;
+      list.querySelector(".sup-fail")?.remove();
+      if (error) {   // the old messages could not come: say it, with "Try again" (writing still works)
+        const f = document.createElement("div"); f.className = "sup-fail"; list.appendChild(f);
+        return showNetFail(f, error, load);
+      }
+      const frag = document.createElement("div");
+      frag.innerHTML = (data || []).filter((m) => !list.querySelector(`[data-id="${m.id}"]`)).map(bubble).join("");
+      list.querySelector(".sup-hello").after(...frag.childNodes);
+      list.scrollTop = list.scrollHeight;
+      sb.rpc("support_seen").then(refreshDot, () => {});
+    };
+    load();
     const inp = document.getElementById("sp-in");
     inp.addEventListener("input", () => { inp.style.height = "auto"; inp.style.height = Math.min(120, inp.scrollHeight) + "px"; });
     inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); document.getElementById("sp-form").requestSubmit(); } });

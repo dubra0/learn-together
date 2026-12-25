@@ -286,8 +286,13 @@ async function closeRandomCall() {
 async function rcLoadStatus() {
   if (RC.st) rcPaintStatus();   // ⚡ the numbers from last time at once, the fresh ones a moment later
   const { data, error } = await sb.rpc("rc_status");
-  if (error) { console.warn(error); return; }
-  RC.st = Array.isArray(data) ? data[0] : data;
+  if (error) {
+    console.warn(error);
+    const o = document.querySelector("#rcall #rc-online");   // no numbers yet: a clear message instead of "…" for ever
+    if (o && !RC.st) showNetFail(o, error, () => { o.textContent = "…"; rcLoadStatus(); });
+    return;
+  }
+  RC.st =Array.isArray(data) ? data[0] : data;
   rcPaintStatus();
 }
 function rcPaintStatus() {

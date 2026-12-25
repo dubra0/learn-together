@@ -132,6 +132,13 @@ const I18N_W2 = {
     w_idAdd3: "أضف الصور الثلاث.", w_idSent: "📤 تم الإرسال. سندفع فور التحقق.", w_idUp: "جارٍ الرفع…", w_e_not_needed: "هذا الطلب لم يعد يحتاج هوية." },
 };
 for (const [l, o] of Object.entries(I18N_W2)) if (I18N[l]) Object.assign(I18N[l], o);
+// 📜 names in the history that were missing (they showed as "w_tx_purchase")
+for (const [l, a] of Object.entries({
+  en: ["Bought", "Gem chest", "Bought with Apple", "Apple refund", "Refund"], ckb: ["کڕین", "سندوقی ئەڵماس", "کڕین لە Apple", "گەڕاندنەوەی Apple", "گەڕاندنەوە"],
+  ar: ["شراء", "صندوق الجواهر", "شراء عبر Apple", "استرداد Apple", "استرداد"], tr: ["Satın alma", "Mücevher sandığı", "Apple ile alındı", "Apple iadesi", "İade"],
+  fa: ["خرید", "صندوق جواهر", "خرید با Apple", "بازگشت Apple", "بازگشت"], de: ["Gekauft", "Edelsteintruhe", "Mit Apple gekauft", "Apple-Erstattung", "Erstattung"],
+  fr: ["Achat", "Coffre de gemmes", "Acheté avec Apple", "Remboursement Apple", "Remboursement"], es: ["Compra", "Cofre de gemas", "Comprado con Apple", "Reembolso de Apple", "Reembolso"],
+})) if (I18N[l]) ["purchase", "red_packet", "apple", "apple_refund", "refund"].forEach((k, i) => { I18N[l]["w_tx_" + k] ??= a[i]; });
 
 /* ---------- styles for the wallet + premium gift panel ---------- */
 (() => {
@@ -186,6 +193,7 @@ const TIER_OF = (id) => (window.GiftFX?.tierOf(id)) || "small";
 async function loadWallet() {
   if (!sb || !me) return null;
   const { data, error } = await sb.rpc("get_wallet");
+  W.err = error || null;
   if (error) { console.warn("wallet", error); return null; }
   W.wallet = Array.isArray(data) ? data[0] : null;
   return W.wallet;
@@ -285,6 +293,7 @@ function paintCoins() {
 function sendPaidGift(targets) {
   const g = W.catalog.find((x) => x.id === W.chosen);
   if (!g || !W.target) return;
+  if (!W.wallet && W.err) { loadWallet().then(paintCoins); return toast(t("netErr")); }   // the balance isn't known yet
   if ((W.wallet?.coins || 0) < g.price) return toast(t("w_noCoins"));
   const to = W.target, room = currentRoom?.id || null;
   const toName = targets.find((x) => x.id === to)?.name || "";
@@ -385,13 +394,18 @@ let giftSub = null, roomSub = null, roomSubId = null;
 const seenGift = new Set();
 // ⚡ gifts already shown from the sender's live message: "sender|gift" → [{ n, at }]. When the server's copy
 // arrives (with the real count), only the part not shown yet is played, so nothing plays twice.
-const peerShown = new Map();
+const peerShown = new Map(), peerRate = new Map(), PEER_MAX = 1000;
 window.PeerGift = (p, msg) => {
   const g = W.catalog.find((x) => x.id === msg.g); if (!g || !p?.identity || p.identity === me?.id) return;
   if (!currentRoom) return;
-  const key = p.identity + "|" + g.id, now = Date.now();
+  // 🔒 this message comes from the sender's phone, not from the server. So only small gifts show at once, and at most
+  // 12 a second from one person; a big gift shows when the server says it was really paid (about 1–2 s later)
+  if (g.price >= PEER_MAX) return;
+  const at = Date.now(), r = peerRate.get(p.identity);
+  if (r && at - r.at < 1000) { if (++r.n > 12) return; } else peerRate.set(p.identity, { at, n: 1 });
+  const key = p.identity + "|" + g.id, now = at;
   const list = (peerShown.get(key) || []).filter((x) => now - x.at < 20000); list.push({ n: 1, at: now }); peerShown.set(key, list);
-  window.GiftFX?.play(g.id, p.name || "", typeof msg.to === "string" ? msg.to.slice(0, 60) : "", p.identity, { qty: 1, price: g.price });
+  window.GiftFX?.play(g.id, typeof pName === "function" ? pName(p) : p.name || "", typeof msg.to === "string" ? msg.to.slice(0, 60) : "", p.identity, { qty: 1, price: g.price });
 };
 function takeShown(key, qty) {
   const now = Date.now(), list = (peerShown.get(key) || []).filter((x) => now - x.at < 20000);
@@ -461,6 +475,11 @@ async function openWallet() {
     sb.from("withdrawals").select("*").order("created_at", { ascending: false }).limit(10),
     sb.from("wallet_settings").select("min_withdraw_usd").eq("id", 1).maybeSingle(),
   ]);
+  // 💰 the balance could not be loaded: never show "0 coins" (people would think their money is gone)
+  if (!W.wallet && W.err) {
+    openSheet(`<h1>💰 ${esc(t("w_wallet"))}</h1><div class="w-fail"></div>`);
+    return showNetFail(document.querySelector(".w-fail"), W.err, openWallet);
+  }
   const w = W.wallet || { coins: 0, diamonds: 0, held: 0, withdrawable: 0, usd_per_1000: 0.99, withdraw_fee: 0.03, min_withdraw: 5000, hold_days: 0, payout_methods: ["fib", "zaincash", "fastpay"] };
   const fee = Number(w.withdraw_fee) * 100;
   const minUsd = Number(st?.data?.min_withdraw_usd ?? 100);

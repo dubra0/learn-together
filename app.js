@@ -42,6 +42,11 @@ function avHtml(name, url, size = "sm") {
   return `<span class="av ${size}">${inner}</span>`;
 }
 function partMeta(p) { try { return JSON.parse(p.metadata || "{}"); } catch { return {}; } }
+// 🔒 the name and photo of somebody in a live: from their real profile when this phone knows it. (What their own phone
+// says in the live can be changed by them, so another person's name could be shown there.)
+const pKnown = (p) => (p?.identity ? (p.identity === me?.id ? profile : profileCache.get(p.identity)) : null) || null;
+const pName = (p) => pKnown(p)?.name || p?.name || t("guest");
+const pPhoto = (p) => { const k = pKnown(p); return k && "avatar_url" in k ? k.avatar_url : partMeta(p || {}).avatar; };
 
 /* ---------- interface language ---------- */
 function pickUiLang() {
@@ -617,7 +622,7 @@ async function loadRooms() {
   const seq = ++roomsSeq;
   const { data, error } = await fetchRoomRows();
   if (seq !== roomsSeq || !$("#live-list")) return;
-  if (error) { $("#live-list").innerHTML = `<div class="empty">${esc(t("loadFail"))}<br><small>${esc(error.message)}</small></div>`; return; }
+  if (error) { if (!$("#live-list [data-join]")) showNetFail($("#live-list"), error, () => { $("#live-list").innerHTML = `<div class="empty">…</div>`; loadRooms(); }); return; }
   paintRooms(data, false);
   // hosts whose profile isn't on this phone yet: get them, then show their real photo and name
   const need = [...new Set((data || []).map((r) => r.host_id))].filter((id) => id && !profileCache.has(id));
@@ -1494,6 +1499,8 @@ async function renderProfilePage() {
     p = profileCache.get(id);
     if (!p) return showNetFail($("#pf-body"), prof.error, () => openProfilePage(id));
   } else if (prof.error) p = (await sb.from("profiles").select(PROFILE_COLS).eq("id", id).maybeSingle()).data;
+  if (pfId !== id) return;
+  if (!p && prof.error) { if (!shown) showNetFail($("#pf-body"), prof.error, () => openProfilePage(id)); return; }   // the server had a problem: say it, with "Try again"
   if (!p) { $("#pf-body").innerHTML = `<div class="empty">—</div>`; return; }
   profileCache.set(id, p); pfCanMsg.set(id, canMsg);
   paint(p, canMsg);
@@ -1661,7 +1668,8 @@ async function openSaved() {
   show("screen-saved");
   const box = $("#saved-list");
   box.innerHTML = `<div class="empty">…</div>`;
-  const { data } = await sb.from("saved_words").select("*").order("created_at", { ascending: false }).limit(200);
+  const { data, error } = await sb.from("saved_words").select("*").order("created_at", { ascending: false }).limit(200);
+  if (error) return showNetFail(box, error, openSaved);
   const rows = data || [];
   box.innerHTML = rows.length ? rows.map((w) => `<div class="row-item" style="cursor:default">
       <div class="info"><div class="name" dir="auto" style="white-space:normal">${esc(w.text)}</div><div class="meta">${esc(new Date(w.created_at).toLocaleDateString(uiLang))}</div></div>
@@ -2015,7 +2023,7 @@ async function joinRoom(row, code) {
       .on(E.ParticipantAttributesChanged, (changed, p) => {
         // the host can accept straight from the alert
         if (amHost() && p !== room.localParticipant && changed.hand === "1") {
-          toast(t("handRaisedBy", { name: p.name || t("guest") }), t("allow"), () => setSpeaker(p.identity, true));
+          toast(t("handRaisedBy", { name: pName(p) }), t("allow"), () => setSpeaker(p.identity, true));
         }
         if ("topic" in changed) renderTopic();
         if ("battle" in changed) renderBattle();
@@ -2034,9 +2042,18 @@ async function joinRoom(row, code) {
         if (topic === "gift" && msg?.type === "pgift" && !blocked.has(p.identity)) window.PeerGift?.(p, msg);
         // 🎉 someone in the room went up a level (they tell the room after their gift went through)
         if (topic === "lv" && msg?.type === "levelup" && Number.isInteger(msg.lv) && msg.lv >= 2 && msg.lv <= 100 && !blocked.has(p.identity)) {
-          window.LevelFX?.levelup(p.name || t("guest"), msg.lv);
-          addSystem(t("lx_sys", { name: p.name || t("guest"), lv: msg.lv }));
-          if (typeof msg.coins === "number") refreshLevel(p.identity, msg.coins);   // their new level on the seats + profile at once
+          // 🔒 the server is asked for their real level first, so nobody can only pretend to go up
+          const id = p.identity, at = Date.now();
+          if (at - (lvAsked.get(id) || 0) > 5000) {
+            lvAsked.set(id, at);
+            sb.from("profiles").select("gift_coins").eq("id", id).maybeSingle().then(({ data }) => {
+              const coins = Number(data?.gift_coins || 0);
+              if (lk !== room || coinLevel(coins) < msg.lv) return;
+              window.LevelFX?.levelup(pName(p), msg.lv);
+              addSystem(t("lx_sys", { name: pName(p), lv: msg.lv }));
+              refreshLevel(id, coins);   // their new level on the seats + profile at once
+            }, () => {});
+          }
         }
         if (topic !== "control" || !msg) return;
         const fromHost = p.identity === currentRoom?.host_id;
@@ -2052,7 +2069,7 @@ async function joinRoom(row, code) {
           if (stageCount() >= MAX_STAGE) toast(t("stageFull")); else setSpeaker(p.identity, true);
         }
         if (msg.type === "leave_stage" && amHost() && p.identity !== currentRoom.host_id && isSpeaker(p)) setSpeaker(p.identity, false);
-        if (msg.type === "invite_decline" && amHost()) { pendingInvites.delete(p.identity); toast(t("inviteDeclined", { name: p.name || t("guest") })); }
+        if (msg.type === "invite_decline" && amHost()) { pendingInvites.delete(p.identity); toast(t("inviteDeclined", { name: pName(p) })); }
       })
       .on(E.Disconnected, (reason) => {
         if (lk !== room || !inside) return;   // (not in yet: the tries below take care of it)
@@ -2120,6 +2137,7 @@ async function joinRoom(row, code) {
 /* 📶 a live on weak internet: the voice always comes first. The camera starts with its smallest copy, and gets sharp by itself
    when the line has been good for 12 seconds. A line that turns bad goes back to the small copy at once. */
 const LK_CONNECT = { maxRetries: 3, websocketTimeout: 30000, peerConnectionTimeout: 30000 };
+const lvAsked = new Map();   // person → when their level was last checked
 let joinTurn = 0, liveWeak = false, liveGoodAt = 0;
 function capVideo(pub) {
   const Q = LivekitClient.VideoQuality;
@@ -2289,7 +2307,7 @@ function seatHtml(p, i) {
   }
   if (!p) return `<button type="button" class="seat empty" data-seat="${i}"><span class="ring2">${i === 0 ? "👑" : SEAT_SVG}</span><span class="nm">${i + 1}</span></button>`;
   const meta = partMeta(p), known = profileCache.get(p.identity);
-  const name = p.name || known?.name || t("guest");
+  const name = pName(p);
   const isHost = p.identity === currentRoom.host_id, isMe = p === lk.localParticipant;
   const speaking = p.isSpeaking && p.isMicrophoneEnabled;
   const hasVideo = !blocked.has(p.identity) && !!videoTrackOf(p);
@@ -2301,7 +2319,7 @@ function seatHtml(p, i) {
     <span class="nm" dir="auto">${esc(name)}${vfId(p.identity)}${isMe ? " " + esc(t("you")) : ""}</span></button>`;
 }
 function vtileHtml(p) {
-  const name = p.name || t("guest"), meta = partMeta(p);
+  const name = pName(p), meta = { ...partMeta(p), avatar: pPhoto(p) };
   const isHost = p.identity === currentRoom.host_id, isMe = p === lk.localParticipant;
   const hasVideo = !blocked.has(p.identity) && !!videoTrackOf(p);
   const speaking = p.isSpeaking && p.isMicrophoneEnabled;
@@ -2312,7 +2330,7 @@ function vtileHtml(p) {
     <span class="vlabel" dir="auto">${isHost ? "👑" : ""}${esc(name)}${vfId(p.identity)} ${flag(meta.country)}${isMe ? " " + esc(t("you")) : ""}${!p.isMicrophoneEnabled ? " 🔇" : ""}</span></div>`;
 }
 function audHtml(p) {
-  const name = p.name || t("guest"), meta = partMeta(p);
+  const name = pName(p), meta = { ...partMeta(p), avatar: pPhoto(p) };
   return `<button type="button" class="aud" data-pid="${esc(p.identity)}" ${blocked.has(p.identity) ? 'style="opacity:.4"' : ""}>
     ${avHtml(name, meta.avatar, "sm")}${handUp(p) ? '<span class="hand">✋</span>' : ""}${meta.country ? `<span class="fl">${flag(meta.country)}</span>` : ""}
     <span class="nm" dir="auto">${esc(name)}${vfId(p.identity)}</span></button>`;
@@ -2450,7 +2468,7 @@ function drawHandsSheet(list) {
   const box = document.getElementById("hands-sheet"); if (!box) return;
   const host = amHost();
   box.innerHTML = `<h1>${esc(hw("title"))} (${list.length})</h1>` + (list.length ? list.map((p, i) => {
-    const name = p.name || t("guest"), meta = partMeta(p);
+    const name = pName(p), meta = { ...partMeta(p), avatar: pPhoto(p) };
     return `<div class="row-item hand-row" data-hpid="${esc(p.identity)}"><span class="hand-n">${i + 1}</span>${avHtml(name, meta.avatar, "sm")}
       <div class="info"><div class="name" dir="auto">${esc(name)} ${flag(meta.country)}</div></div>
       ${host ? `<button type="button" class="btn sm" data-hallow="${esc(p.identity)}">${esc(hw("allow"))}</button><button type="button" class="btn ghost sm" data-hdown="${esc(p.identity)}" aria-label="lower">${esc(hw("down"))}</button>` : ""}</div>`;
@@ -2790,7 +2808,7 @@ function openVideoViewer(p) {
   const v = $("#vv-video");
   tr.attach(v);
   v.classList.toggle("mirror", p === lk.localParticipant && camFacing === "user");
-  $("#vv-name").textContent = `${p.name || t("guest")} ${flag(partMeta(p).country)}`;
+  $("#vv-name").textContent = `${pName(p)} ${flag(partMeta(p).country)}`;
   $("#video-viewer").hidden = false;
   v.play().catch(() => {});
 }
@@ -2809,7 +2827,7 @@ function onEmptySeat() {
 function openInvitePicker() {
   const list = listenersSorted();
   openSheet(`<h1>🎙️ ${esc(t("inviteToStage"))}</h1>` + (list.length ? list.map((p) => {
-    const name = p.name || t("guest"), meta = partMeta(p);
+    const name = pName(p), meta = { ...partMeta(p), avatar: pPhoto(p) };
     return `<div class="row-item" style="cursor:default">${avHtml(name, meta.avatar, "sm")}
       <div class="info"><div class="name" dir="auto">${esc(name)} ${flag(meta.country)} ${handUp(p) ? "✋" : ""}</div></div>
       <button type="button" class="btn sm" data-invite="${esc(p.identity)}">${esc(t("inviteBtn"))}</button></div>`;
@@ -2818,7 +2836,7 @@ function openInvitePicker() {
 function openAudienceSheet() {
   const list = listenersSorted();
   openSheet(`<h1>🎧 ${esc(t("listeners"))} (${list.length})</h1>` + list.map((p) => {
-    const name = p.name || t("guest"), meta = partMeta(p);
+    const name = pName(p), meta = { ...partMeta(p), avatar: pPhoto(p) };
     return `<div class="row-item" data-pid="${esc(p.identity)}">${avHtml(name, meta.avatar, "sm")}
       <div class="info"><div class="name" dir="auto">${esc(name)} ${flag(meta.country)} ${handUp(p) ? "✋" : ""}</div></div></div>`;
   }).join(""));
@@ -2849,7 +2867,7 @@ async function inviteToStage(identity) {
   toast(t("inviteSent"));
 }
 function showInvite(hostP) {
-  const name = hostP.name || t("guest");
+  const name = pName(hostP);
   openSheet(`<div class="invite-card"><div class="big">🎙️</div><h1>${esc(t("invitedYou", { name }))}</h1></div>
     <div class="actions"><button type="button" class="btn line" id="inv-no">${esc(t("decline"))}</button><button type="button" class="btn" id="inv-yes">${esc(t("accept"))}</button></div>`);
   $("#inv-yes").addEventListener("click", () => { closeSheet(); sendControl({ type: "invite_accept" }, [hostP.identity]); });
@@ -2954,8 +2972,8 @@ let joinQueue = [], joinTimer = 0;
 function noteJoin(p) {
   const small = !lk || lk.remoteParticipants.size <= 60;
   if (small || following.has(p.identity)) window.showEntranceFor?.(p.identity);   // entrance effects only where they can be seen
-  if (small) return addSystem(t("joined", { name: p.name || t("guest") }));
-  joinQueue.push(p.name || t("guest"));
+  if (small) return addSystem(t("joined", { name: pName(p) }));
+  joinQueue.push(pName(p));
   if (joinTimer) return;
   joinTimer = setTimeout(() => {
     joinTimer = 0;
@@ -2983,10 +3001,10 @@ function addChat(p, text, reply) {
     if (reply) reply = { ...reply, text: cleanText(reply.text) };
   }
   const mine = lk && p === lk.localParticipant, isHost = p.identity === currentRoom?.host_id;
-  const name = p.name || t("guest");
+  const name = pName(p);
   const div = document.createElement("div");
   div.className = `smsg ${mine ? "mine" : ""} ${isHost ? "host" : ""}`;
-  div.innerHTML = `${avHtml(name, partMeta(p).avatar, "xs")}<div class="bub">
+  div.innerHTML = `${avHtml(name, pPhoto(p), "xs")}<div class="bub">
     ${reply ? `<div class="quote" dir="auto">↩ ${esc(reply.name)}: ${esc(reply.text)}</div>` : ""}
     <span class="who" dir="auto">${isHost ? "👑 " : ""}${esc(name)}${vfId(p.identity)}</span><span dir="auto">${esc(text)}</span></div>`;
   div.querySelector(".bub").addEventListener("click", () => msgActions(name, text));
@@ -4419,7 +4437,7 @@ function battleInfo() {
   if (!raw) return null;
   try { return JSON.parse(raw); } catch { return null; }
 }
-function nameOf(id) { const p = findParticipant(id); return p?.name || profileCache.get(id)?.name || t("guest"); }
+function nameOf(id) { return pName(findParticipant(id) || { identity: id }); }
 
 /* --- host side --- */
 async function startBattle(opponentId) {
@@ -4532,8 +4550,8 @@ async function openBattlePicker() {
   const onStage = allParticipants().filter((p) => isSpeaker(p) && p.identity !== me.id);
   openSheet(`<h1>⚔️ ${esc(t("battleTitle"))}</h1>
     <div class="group-title" style="margin-top:4px">${esc(t("onStage"))}</div>
-    ${onStage.length ? onStage.map((p) => `<div class="row-item" style="cursor:default">${avHtml(p.name, partMeta(p).avatar, "sm")}
-      <div class="info"><div class="name" dir="auto">${esc(p.name || t("guest"))} ${flag(partMeta(p).country)}</div></div>
+    ${onStage.length ? onStage.map((p) => `<div class="row-item" style="cursor:default">${avHtml(pName(p), pPhoto(p), "sm")}
+      <div class="info"><div class="name" dir="auto">${esc(pName(p))} ${flag(partMeta(p).country)}</div></div>
       <button type="button" class="btn sm" data-bstart="${esc(p.identity)}">⚔️ ${esc(t("startBattle"))}</button></div>`).join("") : `<div class="muted small">—</div>`}
     <div class="group-title">${esc(t("otherLives"))}</div>
     <div id="bp-lives"><div class="empty">…</div></div>`);
@@ -4629,7 +4647,7 @@ function giftTargets() {
     if (me.id === b.a || me.id === b.b) return [];
     return [{ id: b.a, side: "a", name: nameOf(b.a) }, { id: b.b, side: "b", name: nameOf(b.b) }];
   }
-  return allParticipants().filter((p) => isSpeaker(p) && p.identity !== me.id).map((p) => ({ id: p.identity, name: p.name || t("guest") }));
+  return allParticipants().filter((p) => isSpeaker(p) && p.identity !== me.id).map((p) => ({ id: p.identity, name: pName(p) }));
 }
 function openGifts() {
   if (typeof openPaidGifts === "function") return openPaidGifts(); // only paid gifts now; the free list below is no longer shown
@@ -4677,7 +4695,7 @@ function onGiftReceived(p, msg, alreadyShown) {
     if (target.identity === hostBattle.a) hostBattle.sa += g.pts;
     else if (target.identity === hostBattle.b) hostBattle.sb += g.pts;
   }
-  const show = { type: "giftshow", g: g.id, from: p.identity, fromName: (p.name || "").slice(0, 40), fromAvatar: safeAvatar(partMeta(p).avatar), to: target.identity };
+  const show = { type: "giftshow", g: g.id, from: p.identity, fromName: pName(p).slice(0, 40), fromAvatar: safeAvatar(pPhoto(p)), to: target.identity };
   lk.localParticipant.publishData(enc(show), { reliable: true, topic: "battle" }).catch(() => {});
   if (!alreadyShown) showGift(show);
 }

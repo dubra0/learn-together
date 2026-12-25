@@ -66,10 +66,20 @@
   // ⚡ the small shop cards show a still picture (one frame), not a moving strip: the shop opened 25 strips at once before,
   // which was too heavy for iPhones (slow, and some never appeared)
   const thumbs = new Map(), thumbUrl = new Map();
-  function thumb(code) {
+  // ⚡ new pictures are drawn one by one with a short rest between them (the page can move), and not at all once the shop is closed
+  let turn = Promise.resolve();
+  const myTurn = () => { const before = turn; let done; turn = new Promise((r) => (done = r)); return before.then(() => () => setTimeout(done, 60)); };
+  const asks = new Map();   // code → everyone who asked for it ("is it still needed?"): the shop may be closed and opened again meanwhile
+  function thumb(code, wanted) {
+    if (!thumbUrl.has(code)) asks.set(code, [...(asks.get(code) || []), wanted || (() => true)]);
     if (!thumbs.has(code)) thumbs.set(code, (async () => {
       try { const box = await caches.open(SHEET_BOX); const r = await box.match("/vft/" + code); if (r) return URL.createObjectURL(await r.blob()); } catch {}
-      const E = await engine(); const s = await E.thumb(code);
+      const next = await myTurn(); let s;
+      try {
+        const ask = asks.get(code) || []; asks.delete(code);
+        if (ask.length && !ask.some((f) => f())) throw new Error("closed");
+        const E = await engine(); s = await E.thumb(code);
+      } finally { next(); }
       try { const box = await caches.open(SHEET_BOX); await box.put("/vft/" + code, new Response(s.blob, { headers: { "Content-Type": s.blob.type || "image/png" } })); } catch {}
       return s.url;
     })().then((u) => (thumbUrl.set(code, u), u)).catch((e) => { thumbs.delete(code); throw e; }));
@@ -227,9 +237,12 @@
     el.querySelector(".vf-grid").innerHTML = DESIGNS.map((d) => `<button type="button" class="vf-card" data-d="${d.id}" aria-label="VIP ${d.lv || ""}">
       <span class="vf-logo"></span>${owned.has(d.id) ? `<span class="vf-own">✓</span>` : ""}</button>`).join("");
     function fillGallery() {
+      const load = (b) => { const d = byId(b.dataset.d); thumb(d.id + ":" + d.def, () => b.isConnected).then((u) => { b.querySelector(".vf-logo").innerHTML = still(u); b.classList.add("ready"); }).catch(() => {}); };
+      // ⚡ a card gets its picture when it comes near the screen, not all 14 at once
+      const io = window.IntersectionObserver ? new IntersectionObserver((list) => list.forEach((x) => { if (x.isIntersecting) { io.unobserve(x.target); load(x.target); } }), { rootMargin: "120px" }) : null;
       el.querySelectorAll(".vf-card").forEach((b) => {
         const d = byId(b.dataset.d);
-        thumb(d.id + ":" + d.def).then((u) => { b.querySelector(".vf-logo").innerHTML = still(u); b.classList.add("ready"); }).catch(() => {});
+        if (io) io.observe(b); else load(b);
         b.addEventListener("click", () => { pick = d.id + ":" + d.def; draw(true); el.querySelector(".vf-panel").scrollTo({ top: 0, behavior: "smooth" }); });
       });
     }
@@ -242,7 +255,7 @@
       cols.classList.toggle("pop", !!pop);
       cols.innerHTML = COLOURS.map((hex, i) => `<button type="button" class="vf-col ${String(i) === c ? "on" : ""}" data-c="${i}" style="--g:${hex};--i:${i}" aria-label="${i + 1}"><span class="vf-logo"></span></button>`).join("");
       cols.querySelectorAll(".vf-col").forEach((b) => {
-        thumb(d + ":" + b.dataset.c).then((u) => { const l = b.querySelector(".vf-logo"); if (l) { l.innerHTML = still(u); b.classList.add("ready"); } }).catch(() => {});
+        thumb(d + ":" + b.dataset.c, () => cols.isConnected && pick.startsWith(d + ":")).then((u) => { const l = b.querySelector(".vf-logo"); if (l) { l.innerHTML = still(u); b.classList.add("ready"); } }).catch(() => {});
         b.addEventListener("click", () => { pick = d + ":" + b.dataset.c; draw(false); });
       });
       const acts = el.querySelector(".vf-acts");

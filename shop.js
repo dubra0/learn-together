@@ -84,7 +84,7 @@
   const loading = () => `<div class="sh-load"><i></i><i></i><i></i></div>`;
 
   // a sheet that belongs to the shop (wallet / VIP IDs) → move what it shows into the shop page
-  const mine = (el) => el.querySelector(".w-bal, #ni-me");
+  const mine = (el) => el.querySelector(".w-bal, .w-fail, #ni-me");
   function grabSheet() {
     if (!page) return;
     const sb2 = document.getElementById("sheet-body");

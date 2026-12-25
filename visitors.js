@@ -52,7 +52,7 @@
       const box = document.getElementById("vis-list");
       const { data, error } = await sb.rpc("my_visitors");
       if (!box?.isConnected) return;
-      if (error) { box.innerHTML = `<div class="empty">${esc(t("loadFail"))}<br><small>${esc(error.message)}</small></div>`; return; }
+      if (error) return showNetFail(box, error, () => window.Visitors.open());
       const rows = data || [];
       if (rows.length) {
         const r = await sb.from("profiles").select(PROFILE_COLS).in("id", rows.map((x) => x.visitor));

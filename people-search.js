@@ -111,7 +111,7 @@
     if (myLook) look = myLook;
     const box = document.getElementById("ni-list"); if (!box) return;
     if (mine.data && document.getElementById("ni-me")) document.getElementById("ni-me").textContent = t("ps_myId", { id: String(mine.data) });
-    if (list.error) { box.innerHTML = `<div class="empty">${esc(t("loadFail"))}<br><small>${esc(list.error.message)}</small></div>`; return; }
+    if (list.error) return showNetFail(box, list.error, openNiceIds);
     const rows = list.data || [];
     const badges = !!window.FireId;
     const newN = rows.filter((r) => r.is_new).length;   // 🆕 added by the admin in the last 7 days (comes first in the list)
@@ -187,7 +187,7 @@
         if (!q) { list.innerHTML = `<div class="empty">${esc(t("ps_hint"))}</div>`; return; }
         const { data, error } = await sb.rpc("search_people", { p_q: q });
         if (my !== seq || !list.isConnected) return;
-        if (error) { list.innerHTML = `<div class="empty">${esc(t("loadFail"))}<br><small>${esc(error.message)}</small></div>`; return; }
+        if (error) return showNetFail(list, error, run);
         const rows = (data || []).filter((r) => !blocked.has(r.id));
         if (!rows.length) { list.innerHTML = `<div class="empty"><span class="big">🔍</span>${esc(t("ps_none"))}</div>`; return; }
         rows.forEach((r) => idCache.set(r.id, r.public_id));

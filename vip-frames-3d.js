@@ -669,11 +669,51 @@ const IMG = (() => {
 let curKey = "";
 function use(d, ti) { const k = d + ":" + ti; if (k !== curKey) { design = d; theme = ti; apply(); curKey = k; } }
 
+// ⚡ the first picture of a design makes the graphics chip prepare its materials, and that stopped the whole page for 1–2 seconds.
+// Now they are prepared in the background first; the page keeps moving meanwhile.
+const warmed = new Map();
+const isWarm = (d) => d === "image" || warmed.get(d) === true;
+let glassRT = null;
+async function prepare(d, ti) {
+  if (!renderer.compileAsync) return;
+  use(d, ti);
+  // glass (crystal, water, ice) is drawn with a hidden first pass, which needs its own copies of the materials:
+  // one normal, one with the back sides of the glass
+  const glass = new Set();
+  scene.traverseVisible((o) => { if (o.material?.transmission > 0) glass.add(o.material); });
+  if (glass.size) {
+    glassRT = glassRT || new THREE.WebGLRenderTarget(4, 4);
+    for (const back of [true, false]) {
+      use(d, ti);
+      const two = back ? [...glass].filter((m) => m.side === THREE.DoubleSide) : [];
+      if (back && !two.length) continue;
+      two.forEach((m) => { m.side = THREE.BackSide; m.needsUpdate = true; });
+      renderer.setRenderTarget(glassRT);
+      let p; try { p = renderer.compileAsync(scene, camera); } finally {
+        renderer.setRenderTarget(null);
+        two.forEach((m) => { m.side = THREE.DoubleSide; m.needsUpdate = true; });
+      }
+      await p;
+    }
+    use(d, ti);
+  }
+  await renderer.compileAsync(scene, camera);
+}
+function warmUp(d, ti) {
+  if (isWarm(d)) return Promise.resolve();
+  if (!warmed.has(d)) {
+    const p = Promise.race([prepare(d, ti), new Promise((r) => setTimeout(r, 8000))]).catch(() => {}).then(() => { warmed.set(d, true); });
+    warmed.set(d, p);
+  }
+  return warmed.get(d);
+}
+
 /* ---------- public: draw a frame LIVE in real 3D into a canvas (profile page, shop preview) ---------- */
 const lives = new Set();
 let liveRaf = 0, imgOk = false;
 IMG.ready().then((ok) => { imgOk = ok; });
 function drawOne(L, t) {
+  if (!isWarm(L.d)) return void warmUp(L.d, L.ti);   // drawn as soon as it is prepared
   const x = L.ctx; x.clearRect(0, 0, L.cv.width, L.cv.height);
   if (L.d === "image") { if (L.img) x.drawImage(IMG.draw(L.ti, t), 0, 0, L.cv.width, L.cv.height); }
   else { use(L.d, L.ti); update(t); renderer.render(scene, camera); x.drawImage(canvas, 0, 0, L.cv.width, L.cv.height); }
@@ -732,6 +772,7 @@ function sheet(code, hi) {
       if (!(await IMG.ready())) throw new Error("no image");
       for (let f = 0; f < FRAMES; f++) { ox.drawImage(IMG.draw(tIdx, f / FRAMES * LOOP), f * SIZE, 0); if (f % 6 === 5) await breath(); }
     } else {
+      await warmUp(d, tIdx);
       for (let f = 0; f < FRAMES; f++) { use(d, tIdx); update(f / FRAMES * LOOP); renderer.render(scene, camera); ox.drawImage(canvas, f * SIZE, 0); if (f % 4 === 3) await breath(); }
     }
     // WebP keeps the see-through parts and is ~15× faster to make than PNG (browsers without WebP fall back to PNG)
@@ -751,7 +792,7 @@ function thumb(code) {
     const [d, tIdx] = parse(code);
     const out = document.createElement("canvas"); out.width = out.height = SIZE; const ox = out.getContext("2d");
     if (d === "image") { if (!(await IMG.ready())) throw new Error("no image"); ox.drawImage(IMG.draw(tIdx, LOOP * .25), 0, 0); }
-    else { use(d, tIdx); update(LOOP * .25); renderer.render(scene, camera); ox.drawImage(canvas, 0, 0); }
+    else { await warmUp(d, tIdx); use(d, tIdx); update(LOOP * .25); renderer.render(scene, camera); ox.drawImage(canvas, 0, 0); }
     const blob = await toBlob(out);
     return { url: URL.createObjectURL(blob), blob };
   }, false);

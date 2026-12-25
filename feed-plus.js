@@ -254,6 +254,7 @@
     if (hit) { rows = hit.filter((c) => !blocked.has(c.user_id)); draw(); }
     const { data, error } = await sb.from("post_comments").select("*").eq("post_id", postId).order("created_at", { ascending: false }).limit(300);   // the newest 300
     if (error && hit) return;
+    if (error) { const l = document.getElementById("cm-list"); if (l) showNetFail(l, error, () => openComments(postId)); return; }   // not "no comments yet"
     const got = (data || []).reverse().filter((c) => !blocked.has(c.user_id));
     const missing = [...new Set(got.map((c) => c.user_id))].filter((id) => !profileCache.has(id));
     // the people and my ❤️ are asked for at the same time (before: one after the other)
