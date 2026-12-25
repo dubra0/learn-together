@@ -1,4 +1,4 @@
-/* 🎬 Two copies of every feed video:
+/* 🎬 Three copies of every feed video (the third, "vt-", is 480p and about 0.4 Mbps, for very weak internet):
    - the ORIGINAL (videos/<user>/v-<id>.mp4): never touched, full quality, played on good internet
    - a LIGHT copy (videos/<user>/vs-<id>.mp4): 720p, about 1 Mbps, played on weak internet
    The light copy is made on the poster's phone after the post is already published. If a phone can't make it,
@@ -16,25 +16,32 @@
     const m = url && url.startsWith(VIDEO_PREFIX) ? url.slice(VIDEO_PREFIX.length).match(PATH) : null;
     return m ? VIDEO_PREFIX + lightPath(m[1], m[2]) : "";
   }
+  // 🐢 for VERY weak internet: 480p, about 0.4 Mbps (videos/<user>/vt-<id>.mp4)
+  const tinyOf = (url) => lightOf(url).replace(/\/vs-([^/]+)$/, "/vt-$1");
+  const TINY = { side: 480, bps: 380000, fps: 24, worth: 650000, voice: 48000 };
 
-  /* ---------- making the light copy ---------- */
-  async function shrink(file) {
+  /* ---------- making the light copies ---------- */
+  async function shrink(file, spec) {
+    const S = spec || { side: 720, bps: LIGHT_BPS, fps: 30, worth: WORTH_IT_BPS };
     if (typeof VideoEncoder === "undefined" || typeof VideoDecoder === "undefined") return null;
     const M = await import(LIB);
     const input = new M.Input({ source: new M.BlobSource(file), formats: M.ALL_FORMATS });
     const vt = await input.getPrimaryVideoTrack(), at = await input.getPrimaryAudioTrack();
     if (!vt) return null;
     const secs = await input.computeDuration();
-    if (!secs || (file.size * 8) / secs < WORTH_IT_BPS) return null;
-    const w = vt.displayWidth, h = vt.displayHeight, k = Math.min(1, 720 / Math.min(w, h));
+    if (!secs || (file.size * 8) / secs < S.worth) return null;
+    const w = vt.displayWidth, h = vt.displayHeight, k = Math.min(1, S.side / Math.min(w, h));
     // a smaller picture needs less: 720×1280 → 1.1 Mbps, 480×850 → about 0.6 Mbps
-    const bps = Math.round(Math.max(400000, LIGHT_BPS * Math.min(1, Math.pow((w * k * h * k) / 921600, 0.75))));
+    const bps = spec ? S.bps : Math.round(Math.max(400000, LIGHT_BPS * Math.min(1, Math.pow((w * k * h * k) / 921600, 0.75))));
+    // a smaller sound too, when this phone can make one (otherwise the sound is copied as it is)
+    let voice = false;
+    if (S.voice && at) try { voice = await M.canEncodeAudio("aac", { numberOfChannels: at.numberOfChannels, sampleRate: at.sampleRate, bitrate: S.voice }); } catch {}
     const target = new M.BufferTarget();
     const output = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: "in-memory" }), target });
     const job = await M.Conversion.init({
       input, output,
-      video: { width: Math.round((w * k) / 2) * 2, height: Math.round((h * k) / 2) * 2, fit: "contain", codec: "avc", bitrate: bps, frameRate: 30, forceTranscode: true },
-      audio: { codec: "aac" },
+      video: { width: Math.round((w * k) / 2) * 2, height: Math.round((h * k) / 2) * 2, fit: "contain", codec: "avc", bitrate: bps, frameRate: S.fps, forceTranscode: true },
+      audio: voice ? { codec: "aac", bitrate: S.voice, forceTranscode: true } : { codec: "aac" },
     });
     if (!job.isValid) return null;
     // never make a silent copy of a video that has sound
@@ -45,20 +52,26 @@
     return out && out.byteLength < file.size * 0.75 ? new Blob([out], { type: "video/mp4" }) : null;
   }
   let queue = Promise.resolve();
-  function make(file, uid, id) {
+  function make(file, uid, id, only) {   // only = "tiny": the light copy is there already
     queue = queue.then(async () => {
-      try {
+      let ok = false, src = file;
+      const put = async (path, blob) => !(await sb.storage.from("videos").upload(path, blob, { contentType: "video/mp4", cacheControl: "604800" })).error;
+      if (!only) try {
         const blob = await shrink(file);
-        if (!blob) return false;
-        const up = await sb.storage.from("videos").upload(lightPath(uid, id), blob, { contentType: "video/mp4", cacheControl: "604800" });
-        return !up.error;
-      } catch (e) { console.warn("light video", e); return false; }
+        if (blob) { src = blob; ok = await put(lightPath(uid, id), blob); }
+      } catch (e) { console.warn("light video", e); }
+      // the very light one is made from the light one (much quicker than from the original)
+      try {
+        const blob = await shrink(src, TINY);
+        if (blob) ok = (await put(lightPath(uid, id).replace("/vs-", "/vt-"), blob)) || ok;
+      } catch (e) { console.warn("very light video", e); }
+      return ok;
     });
     return queue;
   }
   /* The app was closed too early, or the video was posted from an older version of the app: a little after opening,
      the poster's own phone makes the missing light copy (my newest videos only, one per opening, good internet only). */
-  const TRIED = "lt_light_tried";
+  const TRIED = "lt_light_tried2";
   async function heal() {
     try {
       if (typeof me === "undefined" || !me?.id || typeof VideoEncoder === "undefined" || weak() || document.hidden) return;
@@ -70,17 +83,16 @@
       for (const p of data || []) {
         const m = p.video_url.startsWith(VIDEO_PREFIX) && p.video_url.slice(VIDEO_PREFIX.length).match(PATH);
         if (!m || tried.includes(p.id)) continue;
-        const light = lightOf(p.video_url);
-        const there = await fetch(light, { method: "HEAD", cache: "no-store" });
+        const light = lightOf(p.video_url), tiny = tinyOf(p.video_url);
+        const [there, small] = await Promise.all([light, tiny].map((u) => fetch(u, { method: "HEAD", cache: "no-store" })));
         // written down BEFORE the download: if the app is closed or runs out of memory halfway, the next opening must not
         // download the whole original again (it would eat the free Supabase traffic)
         tried.push(p.id);
         localStorage.setItem(TRIED, JSON.stringify(tried.slice(-50)));
-        if (!there.ok) {
-          const file = await (await fetch(p.video_url)).blob();
-          if (await make(file, m[1], m[2])) missing.delete(light);
-        }
-        if (!there.ok) return;
+        if (there.ok && small.ok) continue;
+        const file = await (await fetch(there.ok ? light : p.video_url)).blob();   // (the light copy is a much smaller download)
+        if (await make(file, m[1], m[2], there.ok ? "tiny" : "")) { found(light); found(tiny); }
+        return;
       }
     } catch (e) { console.warn("light video", e); }
   }
@@ -128,8 +140,21 @@
   }
 
   /* ---------- choosing which copy to play ---------- */
-  let weakUntil = 0;
-  const missing = new Set();          // videos that have no light copy
+  let weakUntil = 0, tinyUntil = 0;
+  // copies that don't exist (older videos): remembered on the phone for 3 days, so weak internet isn't spent on asking again
+  const MISS = "lt_light_none", missing = new Set();
+  let missAt = {};
+  try { missAt = JSON.parse(localStorage.getItem(MISS) || "{}"); for (const u in missAt) if (Date.now() - missAt[u] < 3 * 864e5) missing.add(u); else delete missAt[u]; } catch { missAt = {}; }
+  const saveMiss = () => { try { localStorage.setItem(MISS, JSON.stringify(Object.fromEntries(Object.entries(missAt).slice(-300)))); } catch {} };
+  function gone(u) { if (!u || missing.has(u) || navigator.onLine === false) return; missing.add(u); missAt[u] = Date.now(); saveMiss(); }
+  function found(u) { missing.delete(u); delete missAt[u]; saveMiss(); }
+  // very weak: 2G / 3G, "data saver", under 1 Mbps, or our own answers were slow (polish.js), or even the light copy stood still
+  function veryWeak() {
+    if (Date.now() < tinyUntil || slowNet) return true;
+    try { if (localStorage.getItem("lt_slow") === "1") return true; } catch {}
+    const c = navigator.connection;
+    return !!(c && (c.saveData || (c.downlink && c.downlink < 1)));
+  }
   function weak() {
     if (Date.now() < weakUntil || slowNet) return true;
     try { if (localStorage.getItem("lt_slow") === "1") return true; } catch {}
@@ -146,25 +171,57 @@
   }
   // feed videos start the app's way (with sound if the phone allows it)
   const start = (v) => (v.classList.contains("reel-video") ? playReel(v) : v.play().catch(() => {}));
-  function toLight(v) {
-    const light = lightOf(v.dataset.orig);
-    if (!light || missing.has(light) || v.dataset.light || v.dataset.saved) return;
-    v.dataset.light = "1"; v._go = !v.paused;
-    swap(v, light);
+  // dataset.light: "1" = the light copy, "2" = the very light one. false = this video has no such copy
+  function toLight(v, tiny) {
+    const url = tiny ? tinyOf(v.dataset.orig) : lightOf(v.dataset.orig);
+    if (!url || missing.has(url) || v.dataset.saved) return false;
+    v.dataset.light = tiny ? "2" : "1"; v._go = !v.paused;
+    swap(v, url);
+    return true;
   }
-  async function hasLight(url) {
+  const best = (v) => (veryWeak() && toLight(v, true)) || toLight(v, false);
+  // true = it is there, false = it is not (remembered), null = the internet didn't answer
+  const known = new Set();
+  async function ask(url) {
     if (!url || missing.has(url)) return false;
+    if (known.has(url)) return true;
     try {
       const r = await fetch(url, { method: "HEAD" });
-      if (!r.ok) missing.add(url);
-      return r.ok;
-    } catch { return false; }
+      if (r.ok) { known.add(url); return true; }
+      if (r.status === 400 || r.status === 404) { gone(url); return false; }
+    } catch {}
+    return null;
+  }
+  const hasLight = async (url) => (await ask(url)) === true;
+  // weak internet, the video is 1–2 screens away: ask now which copies exist, so no time is lost when it comes on screen
+  async function near(v) {
+    if (!weak() || !v.dataset.orig || v.dataset.saved) return;
+    const sure = async (tiny) => {
+      const url = tiny ? tinyOf(v.dataset.orig) : lightOf(v.dataset.orig), r = await ask(url);
+      if (v.dataset.saved || !v.paused || v.readyState > 0) return true;     // it is playing already
+      if (r === false) return false;
+      if (v.dataset.light !== (tiny ? "2" : "1")) toLight(v, tiny);
+      return true;
+    };
+    if (veryWeak() && await sure(true)) return;
+    if (await sure(false)) return;
+    if (v.dataset.light) { delete v.dataset.light; swap(v, v.dataset.orig); }
+  }
+  // weak internet: when the video on screen has enough, the beginning of the next one comes too (only of a light copy)
+  function readyNext(v) {
+    if (!weak() || v.paused) return;
+    const n = v.closest(".reel")?.nextElementSibling?.querySelector("video.reel-video[preload='none']");
+    if (n && n.dataset.light && known.has(n.getAttribute("src"))) n.preload = "metadata";
   }
   async function stalled(v) {
-    if (v.paused || v.readyState >= 3 || v.dataset.light || v.dataset.saved) return;
+    if (v.paused || v.readyState >= 3 || v.dataset.light === "2" || v.dataset.saved) return;
+    const was = v.dataset.light;
     weakUntil = Date.now() + WEAK_FOR;
+    if (was) tinyUntil = weakUntil;
+    const still = () => !v.paused && v.readyState < 3 && v.dataset.light === was && !v.dataset.saved;
     // ask first: a video without a light copy must keep what it has already loaded
-    if (await hasLight(lightOf(v.dataset.orig)) && !v.paused && v.readyState < 3) toLight(v);
+    if ((was || veryWeak()) && await hasLight(tinyOf(v.dataset.orig))) { if (still()) toLight(v, true); return; }
+    if (!was && await hasLight(lightOf(v.dataset.orig)) && still()) toLight(v, false);
   }
   function wireOne(v) {
     if (v.dataset.orig) return;
@@ -183,21 +240,40 @@
         delete v.dataset.saved; localUrl.delete(v.dataset.orig);
         caches.open(BOX).then((b) => b.delete(v.dataset.orig)).catch(() => {});
       } else if (v.dataset.light) {
-        missing.add(lightOf(v.dataset.orig));     // no light copy: back to the original
-        delete v.dataset.light;
+        const was = v.dataset.light, tiny = was === "2", go = v._go || !v.paused, url = v.getAttribute("src"), bad = v.error?.code === 3;
+        ask(url).then((there) => {
+          if (v.dataset.light !== was || v.dataset.saved || v.getAttribute("src") !== url) return;
+          if (there !== false && !bad && (v._tries = (v._tries || 0) + 1) <= 4) {   // only the line broke: the same light copy again
+            setTimeout(() => { if (v.dataset.light === was && !v.dataset.saved && v.error && v.getAttribute("src") === url) { swap(v, url); goOn(v); } }, 1500 * v._tries);
+            return;
+          }
+          delete v.dataset.light;
+          if (!(tiny && toLight(v, false))) swap(v, v.dataset.orig);   // no very light copy: the light one; none at all: the original
+          v._go = go; goOn(v);
+        });
+        return;
       } else return;
-      swap(v, v.dataset.orig);
-      // a broken file also stops the player: go on if this video is still the one on screen
+      swap(v, v.dataset.orig);                    // no light copy: back to the original
+      goOn(v);
+    });
+    // a broken file also stops the player: go on if this video is still the one on screen
+    const goOn = (v) => {
       const r = v.getBoundingClientRect(), mid = innerHeight / 2;
       if (v._go && v.paused && r.height && r.top < mid && r.bottom > mid) start(v);
-    });
+    };
+    v.addEventListener("play", () => { v._go = true; });
+    v.addEventListener("playing", () => { v._tries = 0; });
+    v.addEventListener("canplaythrough", () => readyNext(v));
+    // weak internet: the light copy from the first second, without asking first (a video that has none goes back to its
+    // original by itself, see "error" above). Before: 45 questions at once when the feed opened, and the big original started meanwhile.
+    const light = weak() && best(v);
     savedCopy(src).then((mine) => {
-      if (mine) { if (v.dataset.light) return; v.dataset.saved = "1"; v._go = !v.paused; swap(v, mine); return; }   // already on this phone
-      // weak internet: use the light copy if this video has one (asked first, so an old video simply plays its original)
-      if (weak()) hasLight(lightOf(src)).then((ok) => { if (ok) toLight(v); });
+      if (!mine) return;
+      if (light && v.readyState > 0) return;      // the light copy is already playing: leave it
+      delete v.dataset.light; v.dataset.saved = "1"; v._go = !v.paused; swap(v, mine);   // already on this phone
     });
   }
   const wire = (root) => root.querySelectorAll("video.reel-video, video.post-video").forEach(wireOne);
 
-  window.VideoLight = { make, wire, lightOf, shrink, weak, setWeak: (ms) => { weakUntil = Date.now() + ms; } };
+  window.VideoLight = { make, wire, lightOf, tinyOf, veryWeak, near, ask, none: (u) => missing.has(u), TINY, shrink, weak, setWeak: (ms) => { weakUntil = Date.now() + ms; } };
 })();

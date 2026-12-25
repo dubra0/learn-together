@@ -1,7 +1,7 @@
 // Service worker: makes the app open fast even on weak internet. Never caches Supabase / LiveKit traffic.
-//  - app files: try the internet for the newest version, but if it takes more than 2.5 s use the saved copy
+//  - app files: always the saved copy; a new upload (new CACHE name below) brings the changed files
 //  - libraries with a fixed version (jsdelivr) and fonts: never change, so always from the saved copy
-const CACHE = "talk-together-v142";
+const CACHE = "talk-together-v143";
 // 📱 inside the Android app every file and gift video is already in the app: nothing to download or keep a second time
 const IN_APP = self.location.hostname === "localhost";
 // 🎁 gift videos + sounds come WITH the app: downloaded once when the app is installed/opened, then kept on the phone.
@@ -24,14 +24,38 @@ const FOREVER = ["cdn.jsdelivr.net", "fonts.gstatic.com", "fonts.googleapis.com"
 
 self.addEventListener("install", (e) => {
   if (IN_APP) { e.waitUntil(self.skipWaiting()); return; }
-  // "reload" = take the files fresh from the internet, never an older copy the browser still remembers
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
+  // "no-cache" = ask the server about every file, but download only the ones that changed (an unchanged file is a tiny answer).
+  // Two at a time and with low priority, so on weak internet the posts and pictures of the open app come first.
+  e.waitUntil((async () => {
+    const box = await caches.open(CACHE), left = [...SHELL];
+    const worker = async () => {
+      for (let u; (u = left.shift()); ) {
+        const res = await fetch(new Request(u, { cache: "no-cache", priority: "low" }));
+        if (!res.ok) throw new Error(u + " " + res.status);
+        await box.put(u, res);
+      }
+    };
+    await Promise.all([worker(), worker()]);
+    await self.skipWaiting();
+  })());
 });
+// 📚 the voice / database libraries and the fonts never change: they have their own box, kept on every app update
+const LIBS = "lt-libs-v1";
+async function moveLibs() {
+  try {
+    const box = await caches.open(LIBS);
+    for (const k of await caches.keys()) {
+      if (!k.startsWith("talk-together-")) continue;
+      const old = await caches.open(k);
+      for (const r of await old.keys()) if (FOREVER.includes(new URL(r.url).hostname) && !(await box.match(r))) await box.put(r, await old.match(r));
+    }
+  } catch {}
+}
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== GIFTS && k !== MEDIA && k !== "lt-videos-v1" && k !== "lt-prefs" && !k.startsWith("vip-frames") && k !== "gift-media-v1").map((k) => caches.delete(k))))
+    moveLibs().then(() => caches.keys())
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== LIBS && k !== "lt-next-v1" &&k !== GIFTS && k !== MEDIA && k !== "lt-videos-v1" && k !== "lt-prefs" && !k.startsWith("vip-frames") && k !== "gift-media-v1").map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
   // ⚡ the big gift videos download a little later, so they don't slow down the app's first opening
@@ -57,8 +81,8 @@ async function saveGifts() {
   }
 }
 
-function save(req, res) {
-  if (res && res.status !== 206 && (res.ok || res.type === "opaque")) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {}); }
+function save(req, res, name = CACHE) {
+  if (res && res.status !== 206 && (res.ok || res.type === "opaque")) { const copy = res.clone(); caches.open(name).then((c) => c.put(req, copy)).catch(() => {}); }
   return res;
 }
 
@@ -117,7 +141,7 @@ self.addEventListener("fetch", (e) => {
 
   // fixed-version libraries + fonts: saved copy first (instant), internet only the first time
   if (FOREVER.includes(url.hostname) && !url.pathname.endsWith(".task")) {
-    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => save(req, res))));
+    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => save(req, res, LIBS))));
     return;
   }
   // 🎬 gift videos the admin added (stored on Supabase): saved on the phone after the first time,
@@ -164,14 +188,15 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // ⚡ app files (js / css / icons): the saved copy at once, and quietly check the internet for a newer one
-  // for next time. A new version still arrives at once: every upload changes CACHE above, so the new
-  // service worker downloads all files fresh and the app reloads itself once (app.js, controllerchange).
+  // ⚡ app files (js / css / icons): the saved copy, with NO question to the internet. (Before, every opening asked the
+  // server about all ~50 files again; on weak internet that stood in front of the posts.) A new version still arrives:
+  // every upload changes CACHE above, so the new service worker brings the changed files and the app reloads itself once.
+  // The admin pages are not part of the app: for them the newest file, as before.
   if (req.mode !== "navigate" && /\.(js|css|png|svg|json)$/i.test(url.pathname)) {
-    e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => {
-      const fresh = fetch(new Request(req, { cache: "no-cache" })).then((res) => save(req, res)).catch(() => null);
-      if (hit) { e.waitUntil(fresh); return hit; }
-      return fresh.then((r) => r || Response.error());
+    const admin = /\/admin[^/]*\.html/.test(req.referrer || "");
+    e.respondWith(caches.open(CACHE).then((c) => c.match(req, { ignoreSearch: true })).then((hit) => {
+      if (hit && !admin) return hit;
+      return fetch(new Request(req, { cache: "no-cache" })).then((res) => save(req, res)).catch(() => hit || Response.error());
     }));
     return;
   }

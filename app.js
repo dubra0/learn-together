@@ -113,7 +113,8 @@ function toast(msg, actionLabel, action) {
 })();
 // weak internet (2G/3G or "data saver" on): load videos in the feed only when they are about to play
 // weak internet: what the phone says (Android), or what polish.js measured last time (iPhone doesn't say)
-const slowNet = (() => { const c = navigator.connection; if (c && (c.saveData || /(^|-)(2g|3g)$/.test(c.effectiveType || ""))) return true; try { return localStorage.getItem("lt_slow") === "1"; } catch { return false; } })();
+// (polish.js measures again while the app is open and changes it, so no restart is needed)
+let slowNet = (() => { const c = navigator.connection; if (c && (c.saveData || /(^|-)(2g|3g)$/.test(c.effectiveType || ""))) return true; try { return localStorage.getItem("lt_slow") === "1"; } catch { return false; } })();
 
 function errText(code, fallback) { return code && I18N.en["e_" + code] ? t("e_" + code) : (code || fallback || ""); }
 
@@ -1904,10 +1905,13 @@ async function joinRoom(row, code) {
   }
   if (!row || lk) return;
   if (profile?.banned) return toast(t("e_banned"));
+  if (!window.LivekitClient) toast(t("connecting"));   // weak internet: the voice library is still on its way
   if (!window.LivekitClient && !(await voiceLib())) return showVoiceHelp(t("loadFail"), roomLink({ ...row, join_code: code || row.join_code }));
   if (lk) return;
   if (!LivekitClient.isBrowserSupported()) return showVoiceHelp(t("browserUnsupported"), roomLink({ ...row, join_code: code || row.join_code }));
   currentRoom = row; currentCode = code || row.join_code || null;
+  const turn = ++joinTurn, left = () => turn !== joinTurn || currentRoom?.id !== row.id;   // the person went out while we were still connecting
+  let inside = false;
   replyTo = null; $("#reply-bar").hidden = true; pendingInvites.clear();
   setRoomHeader(row);
   window.RoomsPlus?.paint(); // 📝 the note board
@@ -1928,7 +1932,14 @@ async function joinRoom(row, code) {
   try {
     const { data: { session } } = await sb.auth.getSession();
     accessToken = session?.access_token || null;
-    const { data, error } = await tokP;
+    // 📶 weak internet: a ticket that got lost on the way is asked for again (an answer like "room full" is final)
+    let tok = await tokP;
+    for (let n = 1; n < 4 && tok.error && typeof tok.error.context?.json !== "function" && !left(); n++) {
+      await new Promise((r) => setTimeout(r, 1000 * n));
+      if (!left()) tok = await roomToken(row.id, currentCode);
+    }
+    if (left()) { (await preMic)?.stop(); return; }
+    const { data, error } = tok;
     if (data?.url) { try { store.set("lkUrl", data.url); } catch {} }
     if (error) {
       let code2 = "";
@@ -1950,7 +1961,11 @@ async function joinRoom(row, code) {
     });
     lk = room;
     room
-      .on(E.TrackSubscribed, (track, _pub, p) => {
+      .on(E.ConnectionQualityChanged, (q, p) => { if (lk === room && p === room.localParticipant) liveLine(q); })
+      .on(E.Reconnecting, () => { if (lk === room) $("#room-status").textContent = t("connecting"); })
+      .on(E.Reconnected, () => { if (lk === room) $("#room-status").textContent = ""; })
+      .on(E.TrackSubscribed, (track, pub, p) => {
+        if (track.kind === "video" && liveWeak) capVideo(pub);   // 📶 weak internet: the small picture first, so it moves at once
         if (track.kind === "audio") $("#audio-sink").appendChild(track.attach());
         if (blocked.has(p.identity)) p.setVolume?.(0);
         renderPeople();
@@ -2040,23 +2055,33 @@ async function joinRoom(row, code) {
         if (msg.type === "invite_decline" && amHost()) { pendingInvites.delete(p.identity); toast(t("inviteDeclined", { name: p.name || t("guest") })); }
       })
       .on(E.Disconnected, (reason) => {
-        if (lk !== room) return;
+        if (lk !== room || !inside) return;   // (not in yet: the tries below take care of it)
         // 📶 the line dropped by itself (the app was in the background, weak internet): go straight back into the
         // same live instead of throwing the person out (the host's live stays open for everyone)
         const R = LivekitClient.DisconnectReason || {};
         const meant = [R.CLIENT_INITIATED, R.PARTICIPANT_REMOVED, R.ROOM_DELETED, R.DUPLICATE_IDENTITY, R.ROOM_CLOSED].filter((x) => x !== undefined).includes(reason);
         const again = currentRoom, againCode = currentCode;
-        if (!meant && again && rejoinTries < 2) {
+        if (!meant && again && rejoinTries < 5) {
           rejoinTries++;
           toast(t("connecting"));
-          leaveRoom(true).then(() => setTimeout(() => joinRoom(again, againCode), 800));
+          leaveRoom(true).then(() => setTimeout(() => joinRoom(again, againCode), 800 * rejoinTries));
           return;
         }
         toast(reason === LivekitClient.DisconnectReason?.PARTICIPANT_REMOVED ? t("removedFromRoom") : t("disconnected"));
         leaveRoom();
       });
 
-    await room.connect(data.url, data.token);
+    liveWeak = slowNet || !!window.VideoLight?.veryWeak(); liveGoodAt = 0;
+    // 📶 three patient tries (before: one try of 15 s, then the person was thrown out)
+    for (let n = 1; ; n++) {
+      try { await room.connect(data.url, data.token, LK_CONNECT); break; } catch (err) {
+        if (left() || n >= 3 || err?.reason === LivekitClient.ConnectionErrorReason?.NotAllowed) throw err;
+        await new Promise((r) => setTimeout(r, 1200 * n));
+        if (left()) throw err;
+      }
+    }
+    if (left()) { room.disconnect().catch(() => {}); (await preMic)?.stop(); return; }
+    inside = true;
     setTimeout(() => { if (lk === room) rejoinTries = 0; }, 60000);   // stayed in for a minute: a later drop may reconnect again
     renderPeople(); $("#room-status").textContent = ""; // ⚡ show the seats as soon as we are in, before the mic is ready
     // ⚡ lives feed: the tickets for the lives above and below are fetched now, so a swipe opens them at once
@@ -2083,6 +2108,7 @@ async function joinRoom(row, code) {
   } catch (err) {
     console.error(err);
     try { (await preMic)?.stop(); } catch {}
+    if (left()) return;   // went out by themselves while it was connecting: nothing to explain
     const msg = err?.message || String(err);
     const link = roomLink({ ...row, join_code: currentCode || row.join_code });
     await leaveRoom();
@@ -2091,11 +2117,30 @@ async function joinRoom(row, code) {
   }
 }
 
+/* 📶 a live on weak internet: the voice always comes first. The camera starts with its smallest copy, and gets sharp by itself
+   when the line has been good for 12 seconds. A line that turns bad goes back to the small copy at once. */
+const LK_CONNECT = { maxRetries: 3, websocketTimeout: 30000, peerConnectionTimeout: 30000 };
+let joinTurn = 0, liveWeak = false, liveGoodAt = 0;
+function capVideo(pub) {
+  const Q = LivekitClient.VideoQuality;
+  try { pub.setVideoQuality(liveWeak ? Q.LOW : Q.HIGH); } catch {}
+}
+function capAllVideos() {
+  lk?.remoteParticipants.forEach((p) => p.trackPublications.forEach((pub) => { if (pub.kind === "video" && pub.isSubscribed) capVideo(pub); }));
+}
+function liveLine(q) {
+  const good = q === "excellent" || q === "good", room = lk;
+  if (!good) { liveGoodAt = 0; if ((q === "poor" || q === "lost") && !liveWeak) { liveWeak = true; capAllVideos(); } return; }
+  if (!liveWeak || liveGoodAt) return;
+  const at = liveGoodAt = Date.now();
+  setTimeout(() => { if (lk === room && liveGoodAt === at) { liveWeak = false; liveGoodAt = 0; capAllVideos(); } }, 12000);
+}
+
 /* ⚡ faster lives and calls
    - the voice server's door is "warmed up" while you look at Rooms / Call (the first join is no longer slow)
    - touching "Join" already asks for the entry ticket, so it is ready when the finger lifts */
 // 🎙️ the voice library loads beside the app (index.html, "async"), so the app opens without waiting for it.
-// Whoever needs it before it is here waits for it here (up to 15 s); a failed download is tried once more.
+// Whoever needs it before it is here waits for it here (up to 45 s); a failed download is tried once more.
 let voiceLibP = null;
 function voiceLib() {
   if (window.LivekitClient) return Promise.resolve(true);
@@ -2104,7 +2149,7 @@ function voiceLib() {
     const t0 = Date.now(); let retried = false;
     const iv = setInterval(() => {
       const old = document.getElementById("lk-lib");
-      if (window.LivekitClient || Date.now() - t0 > 15000) { clearInterval(iv); voiceLibP = null; done(!!window.LivekitClient); }
+      if (window.LivekitClient || Date.now() - t0 > 45000) { clearInterval(iv); voiceLibP = null; done(!!window.LivekitClient); }
       else if (!retried && old?.dataset.failed) { retried = true; const s = document.createElement("script"); s.src = old.src; document.head.appendChild(s); }
     }, 50);
   });
@@ -2510,7 +2555,7 @@ function CAM_PUBLISH() {
     simulcast: true,
     videoCodec: "h264",
     videoEncoding: { maxBitrate: 3_500_000, maxFramerate: 30, priority: "high" },
-    videoSimulcastLayers: [V.h180, V.h540],
+    videoSimulcastLayers: [V.h216, V.h540],   // (216p: a little sharper than 180p for nearly the same internet)
     degradationPreference: "balanced",
     ...VOICE_PUBLISH(),
   };
@@ -3654,6 +3699,24 @@ function seenObserver() {
   }), { threshold: [0.6] });
   return _seenObs;
 }
+let feedAgainT = 0;
+/* 🖼️ a post's photo has a small copy too (avatars/<user>/ps-<id>.jpg, about 40 KB instead of 250 KB). On weak internet that one is
+   shown; an older photo without a small copy shows the big one, as before. */
+const smallPhoto = (u) => (/\/post-[A-Za-z0-9-]+\.jpg$/.test(u || "") ? u.replace(/\/post-([A-Za-z0-9-]+\.jpg)$/, "/ps-$1") : "");
+function photoFor(u) {
+  if (nextPics.has(u)) return u;   // the big one is on this phone already
+  const s = smallPhoto(u), V = window.VideoLight;
+  return s && V?.veryWeak() && !V.none(s) ? s : u;
+}
+document.addEventListener("error", (e) => {
+  const im = e.target;
+  if (!(im instanceof HTMLImageElement) || !im.dataset.big) return;
+  const big = im.dataset.big, small = im.getAttribute("src"); delete im.dataset.big;
+  window.VideoLight?.ask(small);   // really not there → remembered, not asked again
+  im.src = big;
+  const bg = im.closest(".reel")?.querySelector(".reel-bg");
+  if (bg?.dataset.bg) bg.dataset.bg = big; else if (bg) bg.style.backgroundImage = `url("${big}")`;
+}, true);
 async function loadMoreFeed(first) {
   if (feedLoading || feedDone) return;
   feedLoading = true;
@@ -3670,7 +3733,14 @@ async function loadMoreFeed(first) {
     }
     const { data, error } = await q;
     if (kind !== feedKind || !$("#feed-list")) return;
-    if (error) { if (first && !feedFromCache) $("#feed-list").innerHTML = `<section class="reel reel-empty">${esc(t("loadFail"))}</section>`; return; }
+    if (error) {
+      if (first && !feedFromCache) $("#feed-list").innerHTML = `<section class="reel reel-empty">${esc(t("loadFail"))}</section>`;
+      // 📶 weak internet: try again by itself while the feed is open (no need to close and open the app)
+      const box = $("#feed-list");
+      clearTimeout(feedAgainT);
+      feedAgainT = setTimeout(() => { if (kind === feedKind && $("#feed-list") === box && !document.hidden) loadMoreFeed(first).catch(() => {}); }, 5000);
+      return;
+    }
     const hot = (p) => {
       const hrs = Math.max(0, (Date.now() - new Date(p.created_at).getTime()) / 36e5);
       const act = 1 + (p.like_count || 0) * 2 + (p.comment_count || 0) * 4 + (p.view_count || 0) * 0.05 + (p.repost_count || 0) * 3;
@@ -3766,13 +3836,13 @@ const fmtNum = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1
 function reelHtml(post, i) {
   const u = profileCache.get(post.user_id) || { name: t("guest") };
   const vid = safeVideo(post.video_url);
-  const img = !vid && post.image_url && safeAvatar(post.image_url) ? post.image_url : "";
+  const big = !vid && post.image_url && safeAvatar(post.image_url) ? post.image_url : "", img = big && photoFor(big);
   const canFollow = post.user_id !== me.id && !following.has(post.user_id);
   // ⚡ only the first 3 posts load their picture/video at once; the rest load when they come close to the screen
   const lazy = Number.isInteger(i) && i >= 3;
   return `<section class="reel ${img || vid ? "" : "tg" + (post.id % 6)}" data-post="${post.id}">
     ${vid ? `<video class="reel-video" src="${esc(vid)}"${posterOf(vid) ? ` poster="${esc(posterOf(vid))}"` : ""} playsinline loop muted preload="${slowNet || lazy ? "none" : "metadata"}" data-rv="${post.id}"></video><div class="reel-paused" hidden>▶</div>`
-      : img ? `<div class="reel-bg" ${lazy ? `data-bg="${esc(img)}"` : `style="background-image:url('${esc(img)}')"`}></div><img class="reel-img" src="${esc(img)}" alt="" loading="lazy">`
+      : img ? `<div class="reel-bg" ${lazy ? `data-bg="${esc(img)}"` : `style="background-image:url('${esc(img)}')"`}></div><img class="reel-img" src="${esc(img)}"${img !== big ? ` data-big="${esc(big)}"` : ""} alt="" loading="lazy">`
       : `<div class="reel-text" dir="auto">${esc(post.body || "")}</div>`}
     <div class="reel-shade"></div>
     <div class="reel-rail">
@@ -3836,6 +3906,7 @@ function nearObserver() {
     if (bg) { bg.style.backgroundImage = `url("${bg.dataset.bg}")`; bg.removeAttribute("data-bg"); }
     const v = r.querySelector("video.reel-video[preload='none']");
     if (v && !slowNet) v.preload = "metadata";
+    if (v) window.VideoLight?.near(v);   // 📶 weak internet: find out now which copy it has, before it is on screen
   }), { root: $("#tab-feed"), rootMargin: "150% 0px" });
   return _nearObs;
 }
@@ -4172,11 +4243,11 @@ async function deletePost(id) {
   const { error } = await sb.from("posts").delete().eq("id", id);
   if (error) return toast(t("error") + error.message);
   if (post.user_id === me.id && post.image_url && safeAvatar(post.image_url)) {
-    sb.storage.from("avatars").remove([post.image_url.slice(AVATAR_PREFIX.length).split("?")[0]]);
+    sb.storage.from("avatars").remove([post.image_url, smallPhoto(post.image_url)].filter(Boolean).map((u) => u.slice(AVATAR_PREFIX.length).split("?")[0]));
   }
   if (post.user_id === me.id && safeVideo(post.video_url)) {
-    const light = window.VideoLight?.lightOf(post.video_url);
-    sb.storage.from("videos").remove([post.video_url, light].filter(Boolean).map((u) => u.slice(VIDEO_PREFIX.length).split("?")[0]));
+    const light = window.VideoLight?.lightOf(post.video_url), tiny = window.VideoLight?.tinyOf(post.video_url);
+    sb.storage.from("videos").remove([post.video_url, light, tiny].filter(Boolean).map((u) => u.slice(VIDEO_PREFIX.length).split("?")[0]));
     const p = posterOf(post.video_url); if (p) sb.storage.from("avatars").remove([p.slice(AVATAR_PREFIX.length)]);
   }
   feedCache.delete(id);
@@ -4307,6 +4378,8 @@ $("#compose-form").addEventListener("submit", async (e) => {
       path = `${me.id}/post-${id}.jpg`;
       const up = await sb.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", cacheControl: "604800" });
       if (up.error) throw up.error;
+      // its small copy for people with weak internet (if it fails, they get the big one)
+      shrinkPhoto(composePhoto, 640, false).then((b) => sb.storage.from("avatars").upload(smallPhoto("/" + path).slice(1), b, { contentType: "image/jpeg", cacheControl: "604800" })).catch(() => {});
       image_url = sb.storage.from("avatars").getPublicUrl(path).data.publicUrl;
     }
     const row = { body: body || null, image_url };

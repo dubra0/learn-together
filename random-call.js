@@ -425,7 +425,7 @@ async function rcConnect(roomId, partnerId) {
       .on(E.ActiveSpeakersChanged, (sp) => el.querySelector("#rc-ring").classList.toggle("talk", sp.some((p) => p.identity === partnerId)))
       .on(E.Disconnected, () => { if (!RC.ending && RC.room === room) rcEndCall("them"); });
     const micP = rcPrepMic();   // (already open from the search in most cases)
-    await room.connect(data.url, data.token);
+    await room.connect(data.url, data.token, typeof LK_CONNECT === "object" ? LK_CONNECT : undefined);   // 📶 patient on weak internet
     // ⚡ sound and mic start together — the ready-made mic track is sent at once (no second "open the mic" wait)
     const pubMic = async () => {
       const tr = await micP; RC.preMic = null;

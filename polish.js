@@ -125,11 +125,13 @@
       const ms = list.map((r) => r.duration).sort((a, b) => a - b)[Math.floor(list.length / 2)];   // the middle one, not one unlucky request
       localStorage.setItem("lt_slow", ms > 1800 ? "1" : "0");
       document.documentElement.classList.toggle("slow-net", ms > 1800);
+      const c = navigator.connection;   // the running app changes too, at once (before: only at the next opening)
+      slowNet = ms > 1800 || !!(c && (c.saveData || /(^|-)(2g|3g)$/.test(c.effectiveType || "")));
       tellSw();
     } catch {}
   }
-  setTimeout(measureNet, 15000);
-  setInterval(measureNet, 3 * 60e3);
+  [5000, 15000, 40000].forEach((ms) => setTimeout(measureNet, ms));
+  setInterval(measureNet, 60e3);
   try { if (localStorage.getItem("lt_slow") === "1") document.documentElement.classList.add("slow-net"); } catch {}
   // tell the service worker too, so it doesn't download the big gift videos on weak internet
   const tellSw = () => {
