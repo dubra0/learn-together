@@ -1,7 +1,7 @@
 // Service worker: makes the app open fast even on weak internet. Never caches Supabase / LiveKit traffic.
 //  - app files: always the saved copy; a new upload (new CACHE name below) brings the changed files
 //  - libraries with a fixed version (jsdelivr) and fonts: never change, so always from the saved copy
-const CACHE = "talk-together-v144";
+const CACHE = "talk-together-v145";
 // 📱 inside the Android app every file and gift video is already in the app: nothing to download or keep a second time
 const IN_APP = self.location.hostname === "localhost";
 // 🎁 gift videos + sounds come WITH the app: downloaded once when the app is installed/opened, then kept on the phone.

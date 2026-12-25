@@ -12,6 +12,7 @@
     ar: { ia_title: "🍎 شراء العملات", ia_sub: "الدفع عبر Apple ID", ia_buy: "شراء", ia_wait: "⏳ نضيف عملاتك…", ia_done: "✅ أضيفت {n} عملة!", ia_late: "✅ تم الدفع. ستصل عملاتك بعد قليل.",
       ia_fail: "لم تتم عملية الشراء: ", ia_cancel: "أُلغي الشراء", ia_restore: "لم تصل؟ تحقق مجدداً", ia_none: "باقات العملات غير جاهزة بعد." },
   };
+  W.en.ia_first = "🎁 The extra coins are for your first purchase only"; W.ckb.ia_first = "🎁 سکەی زیادە تەنها بۆ یەکەم کڕینە"; W.ar.ia_first = "🎁 العملات الإضافية لأول عملية شراء فقط";
   try { for (const [l, o] of Object.entries(W)) if (I18N[l]) Object.assign(I18N[l], o); } catch {}
 
   const css = document.createElement("style");
@@ -37,16 +38,22 @@
   };
   const plugin = () => P || (P = native("Purchases"));
 
+  // how many coins each pack gives THIS person (the extra is only for the first purchase, the server decides)
+  async function loadCoins() {
+    const list = await sb.rpc("iap_products_list").then((r) => r.data || []);
+    list.forEach((x) => (coinsOf[x.product_id] = x));
+    return list;
+  }
+
   async function setup() {
     if (ready) return ready;
     ready = (async () => {
       const key = window.LT_NATIVE?.revenuecatKey;
       if (!key || !me) throw new Error("not_configured");
       await plugin().configure({ apiKey: key, appUserID: me.id });   // purchases are tied to this person's account
-      const list = await sb.rpc("iap_products_list").then((r) => r.data || []);
-      list.forEach((x) => (coinsOf[x.product_id] = x));
+      const list = await loadCoins();
       const r = await plugin().getProducts({ productIdentifiers: list.map((x) => x.product_id), type: "NON_SUBSCRIPTION" });
-      products = (r?.products || []).filter((p) => coinsOf[p.identifier]).sort((a, b) => a.price - b.price);
+      products = (r?.products || []).filter((p) => coinsOf[p.identifier]).sort((a, b) => coinsOf[a.identifier].coins - coinsOf[b.identifier].coins);   // small → big
       return products;
     })();
     ready.catch(() => { ready = null; });
@@ -90,12 +97,13 @@
       box.className = "ia-box";
       box.innerHTML = `<h3>${esc(t("ia_title"))}</h3><div class="s">${esc(t("ia_sub"))}</div><div class="ia-grid"><div class="muted small">…</div></div>`;
       let list = [];
-      try { list = await setup(); } catch (e) { box.querySelector(".ia-grid").innerHTML = `<div class="muted small">${esc(t("ia_none"))}</div>`; return; }
+      try { const again = !!ready; list = await setup(); if (again) await loadCoins().catch(() => {}); } catch (e) { box.querySelector(".ia-grid").innerHTML = `<div class="muted small">${esc(t("ia_none"))}</div>`; return; }
       if (!list.length) { box.querySelector(".ia-grid").innerHTML = `<div class="muted small">${esc(t("ia_none"))}</div>`; return; }
       box.querySelector(".ia-grid").innerHTML = list.map((p, i) => {
         const c = coinsOf[p.identifier];
         return `<button type="button" class="ia-p" data-i="${i}"><b>🪙 ${fmt(c.coins)}</b>${c.bonus ? `<span class="bn">+${esc(String(c.bonus))}%</span>` : ""}<span class="pr">${esc(p.priceString || "")}</span></button>`;
-      }).join("") + "";
+      }).join("");
+      if (list.some((p) => coinsOf[p.identifier].bonus)) box.querySelector(".s").insertAdjacentHTML("beforeend", `<br>${esc(t("ia_first"))}`);
       box.insertAdjacentHTML("beforeend", `<button type="button" class="ia-more" id="ia-recheck">${esc(t("ia_restore"))}</button>`);
       box.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => buy(list[Number(b.dataset.i)], b)));
       box.querySelector("#ia-recheck").addEventListener("click", async () => {
