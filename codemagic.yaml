@@ -68,6 +68,25 @@ workflows:
               # if a download fails the app simply keeps the internet address
               if curl -fsSL --retry 3 "$U" -o "$W/vendor/$N"; then U="$U" N="$N" perl -pi -e 's|\Q$ENV{U}\E|vendor/$ENV{N}|g' $W/index.html; echo "inside the app: $N"; fi
             done
+            # the fonts too, so the writing never changes its look a moment after opening
+            # (if anything fails, the page keeps the internet address and the build goes on)
+            WWW=$W python3 - <<'PY' || echo "fonts stay online"
+          import os, re, html, urllib.request
+          W = os.environ["WWW"]; P = os.path.join(W, "index.html"); page = open(P, encoding="utf-8").read()
+          tag = re.search(r'<link href="(https://fonts\.googleapis\.com/css2[^"]+)"[^>]*>', page)
+          UA = {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"}
+          get = lambda u: urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=60).read()
+          css = get(html.unescape(tag.group(1))).decode("utf-8")
+          D = os.path.join(W, "vendor", "fonts"); os.makedirs(D, exist_ok=True)
+          urls = sorted(set(re.findall(r"url\((https://fonts\.gstatic\.com/[^)]+)\)", css)))
+          assert urls, "no font files found"
+          for i, u in enumerate(urls):
+              name = "f%d.%s" % (i, u.rsplit(".", 1)[-1])
+              open(os.path.join(D, name), "wb").write(get(u)); css = css.replace(u, name)
+          open(os.path.join(D, "fonts.css"), "w", encoding="utf-8").write(css.replace("font-display: swap", "font-display: block"))
+          open(P, "w", encoding="utf-8").write(page.replace(tag.group(0), '<link rel="stylesheet" href="vendor/fonts/fonts.css">'))
+          print("inside the app:", len(urls), "font files")
+          PY
           done
       - name: Install Capacitor
         script: |

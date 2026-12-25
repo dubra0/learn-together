@@ -677,6 +677,8 @@ body:has(> .screen:not([hidden])) #boot{display:none}
     sp = sp.filter(function (p) { return p.y > -10; });
     requestAnimationFrame(loop);
   })();
+  // ⚡ someone who already uses the app: the opening goes away the moment the posts are there (no fixed waiting time)
+  var least = 900; try { if (localStorage.getItem("me_profile_v1")) { least = 250; el.style.transition = "opacity .2s"; } } catch (e) {}
   // ready = the posts are drawn, or another page is showing (sign-in, a room, …)
   function ready() {
     if (document.querySelector("#feed-list .reel:not(.reel-empty)")) return true;
@@ -685,7 +687,7 @@ body:has(> .screen:not([hidden])) #boot{display:none}
   }
   var iv = setInterval(function () {
     var ms = Date.now() - t0;
-    if ((ms > 900 && ready()) || ms > 2500) { clearInterval(iv); hide(); }
+    if ((ms > least && ready()) || ms > 2500) { clearInterval(iv); hide(); }
   }, 60);
   el.addEventListener("click", function () { if (Date.now() - t0 > 300) { clearInterval(iv); hide(); } });
 })();

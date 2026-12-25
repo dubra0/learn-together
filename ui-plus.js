@@ -55,7 +55,7 @@ async function saveProfileImage(file, kind) {
     else {
       const blob = await shrinkPhoto(file, 1280, false);
       const path = `${me.id}/cover.jpg`;
-      const up = await sb.storage.from("avatars").upload(path, blob, { upsert: true, contentType: "image/jpeg", cacheControl: "60" });
+      const up = await sb.storage.from("avatars").upload(path, blob, { upsert: true, contentType: "image/jpeg", cacheControl: "604800" });
       if (up.error) throw up.error;
       url = sb.storage.from("avatars").getPublicUrl(path).data.publicUrl + "?v=" + Date.now();
       patch = { cover_url: url };

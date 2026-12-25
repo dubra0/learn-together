@@ -158,18 +158,38 @@ applyI18n();
 const configured = !CONFIG.SUPABASE_URL.startsWith("PASTE") && !CONFIG.SUPABASE_KEY.startsWith("PASTE");
 if (!configured) show("screen-setup"); else init();
 
+// ⚡ who was signed in last time, read straight from the phone. (sb.auth.getSession() can't be used for this: when the app
+// was closed for more than an hour it first asks the server for a new pass, and nothing showed until the answer came.)
+const SESSION_KEY = "sb-" + new URL(CONFIG.SUPABASE_URL).hostname.split(".")[0] + "-auth-token";
+function savedStart() {
+  try {
+    const q = new URLSearchParams(location.search);
+    if ((q.get("code") && !q.get("room")) || q.get("error") || /access_token=|error=/.test(location.hash)) return null;   // coming back from a sign-in page
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY) || "null"), o = JSON.parse(localStorage.getItem("me_profile_v1") || "null");
+    return s?.user?.id && s.refresh_token && o?.p && o.id === s.user.id ? { user: s.user, p: o.p } : null;
+  } catch { return null; }
+}
+// all app files are read (so the first page is drawn complete, and its design never changes a moment later)
+const pageReady = new Promise((r) => (document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", () => r(), { once: true }) : r()));
+
 async function init() {
   sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY);
-  const { data: { session } } = await sb.auth.getSession();
+  await null;   // let the rest of this file be read first
   // ⚡ refresh / reopen: if this phone already knows me, open the app at once from what it saved,
   // and check with the server quietly behind it (before: a blank screen until 4–5 server answers came back)
-  if (session?.user) {
-    let saved = null;
-    try { const o = JSON.parse(localStorage.getItem("me_profile_v1") || "null"); if (o && o.id === session.user.id && o.p) saved = o.p; } catch {}
-    if (saved) {
-      me = session.user; profile = saved; profileCache.set(saved.id, saved);
+  {
+    const kept = savedStart();
+    if (kept) {
+      await Promise.all([pageReady, nextPicsLoad()]);
+      me = kept.user; profile = kept.p; profileCache.set(profile.id, profile);
       enterApp();
       (async () => {
+        const { data: { session: now } } = await sb.auth.getSession();
+        if (!now) {
+          // the sign-in really ended (supabase forgot it) → start fresh. Only no internet → stay in the app.
+          if (!store.get(SESSION_KEY)) { try { localStorage.removeItem("me_profile_v1"); } catch {} location.reload(); }
+          return;
+        }
         const { data: u, error: ue } = await sb.auth.getUser();
         // only a real "this account is gone" answer signs out — no internet must never sign anyone out
         if (ue && (ue.status === 401 || ue.status === 403 || /not found|invalid|expired/i.test(ue.message || ""))) {
@@ -186,6 +206,7 @@ async function init() {
       return;
     }
   }
+  const { data: { session } } = await sb.auth.getSession();
   if (session) {
     // the phone may remember a sign-in for an account that was deleted: forget it and start fresh
     const { data: u, error: ue } = await sb.auth.getUser();
@@ -295,7 +316,7 @@ function shrinkPhoto(file, max = 256, square = true) {
 async function uploadPhoto(file) {
   const blob = await shrinkPhoto(file);
   const path = `${me.id}/avatar.jpg`;
-  const up = await sb.storage.from("avatars").upload(path, blob, { upsert: true, contentType: "image/jpeg", cacheControl: "60" });
+  const up = await sb.storage.from("avatars").upload(path, blob, { upsert: true, contentType: "image/jpeg", cacheControl: "604800" });
   if (up.error) throw up.error;
   return sb.storage.from("avatars").getPublicUrl(path).data.publicUrl + "?v=" + Date.now();
 }
@@ -346,6 +367,7 @@ async function enterApp() {
   const socialP = Promise.all([loadSocial(), checkAdmin()]).catch(() => {});
   if (!restoreSocial()) await socialP;
   restorePage();   // 🔄 a refresh opens the same page you were on (not always the feed)
+  await sb.auth.getSession().catch(() => {});   // the live connections below need a valid pass (the page is already open)
   subscribeRooms();
   subscribeMessages();
   refreshUnread().catch(() => {});
@@ -395,12 +417,13 @@ function openDeepLink(search) {
   }
 }
 async function loadSocial() {
-  following.clear(); blocked.clear(); myFollowers.clear();
+  if (!(await sb.auth.getSession()).data.session) return;   // no internet: keep what the phone remembers
   const [f, b, fm] = await Promise.all([
     sb.from("follows").select("followee").eq("follower", me.id),
     sb.from("blocks").select("blocked").eq("blocker", me.id),
     sb.from("follows").select("follower").eq("followee", me.id).limit(1000),
   ]);
+  if (!f.error) following.clear(); if (!b.error) blocked.clear(); if (!fm.error) myFollowers.clear();
   (f.data || []).forEach((r) => following.add(r.followee));
   (b.data || []).forEach((r) => blocked.add(r.blocked));
   (fm.data || []).forEach((r) => myFollowers.add(r.follower));
@@ -1453,7 +1476,7 @@ async function addGalleryPhoto(file) {
     const blob = await shrinkPhoto(file, 1080, false);
     const id = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now());
     const path = `${me.id}/p-${id}.jpg`;
-    const up = await sb.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", cacheControl: "3600" });
+    const up = await sb.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", cacheControl: "604800" });
     if (up.error) throw up.error;
     const url = sb.storage.from("avatars").getPublicUrl(path).data.publicUrl;
     const photos = [...(profile.photos || []), url].slice(0, 6);
@@ -3395,13 +3418,16 @@ async function renderFeedTab() {
   if (feedKind === "all") {
     try {
       const o = JSON.parse(localStorage.getItem(FEED_CACHE) || "null"), seen = feedSeen();
-      const posts = o && Date.now() - o.at < 12 * 3600e3 && Array.isArray(o.posts) ? o.posts.filter((p) => !seen[p.id] && !blocked.has(p.user_id)) : [];
+      // kept for a week; if I have already seen them all, they still show (never an empty screen while the internet answers)
+      const kept = o && Date.now() - o.at < 7 * 864e5 && Array.isArray(o.posts) ? o.posts.filter((p) => !blocked.has(p.user_id)) : [];
+      const news = kept.filter((p) => !seen[p.id]), posts = news.length ? news : kept;
       if (posts.length) {
         (o.profiles || []).forEach((p) => { if (p && !profileCache.has(p.id)) profileCache.set(p.id, p); });
         (o.liked || []).forEach((id) => likedSet.add(id));
         posts.forEach((p) => feedCache.set(p.id, p));
         const list = $("#feed-list"), tmp = document.createElement("div");
         tmp.innerHTML = posts.map(reelHtml).join("");
+        usePics(tmp);
         wireReels(tmp);
         tmp.querySelectorAll(".reel[data-post]").forEach((el) => seenObserver().observe(el));
         list.innerHTML = ""; [...tmp.children].forEach((el) => list.appendChild(el));
@@ -3410,6 +3436,71 @@ async function renderFeedTab() {
     } catch {}
   }
   await loadMoreFeed(true);
+}
+/* ⚡ like TikTok: posts I have NOT seen yet are kept ready on the phone (with their pictures) for the next opening */
+let stockT = 0;
+function stockSoon() { clearTimeout(stockT); stockT = setTimeout(saveFeedStock, 2500); }
+function saveFeedStock() {
+  clearTimeout(stockT);
+  if (feedKind !== "all" || !me) return;
+  try {
+    const seen = { ...feedSeen(), ...seenAdd };
+    const all = [...document.querySelectorAll("#feed-list .reel[data-post]")].map((el) => feedCache.get(Number(el.dataset.post))).filter(Boolean);
+    if (!all.length) return;
+    const top = [...all.filter((p) => !seen[p.id]), ...all.filter((p) => seen[p.id]).reverse()].slice(0, 10);
+    const people = [...new Set(top.map((p) => p.user_id))].map((id) => profileCache.get(id)).filter(Boolean);
+    localStorage.setItem(FEED_CACHE, JSON.stringify({ at: Date.now(), posts: top, profiles: people, liked: top.filter((p) => likedSet.has(p.id)).map((p) => p.id) }));
+    // the pictures of the first three, so they are on the phone too
+    const pics = [];
+    for (const p of top.slice(0, 3)) pics.push(safeVideo(p.video_url) ? posterOf(p.video_url) : safeAvatar(p.image_url), safeAvatar(profileCache.get(p.user_id)?.avatar_url));
+    nextPicsSave([...new Set(pics.filter(Boolean))]).catch(() => {});
+  } catch {}
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveFeedStock(); });
+// The website and the Android app keep pictures with sw.js. The iPhone app has no service worker, so it keeps these few itself.
+const NEXT_BOX = "lt-next-v1", nextPics = new Map(), picsAsked = new Set();
+const ownPicBox = () => !("serviceWorker" in navigator) && typeof caches !== "undefined";
+async function nextPicsSave(urls) {
+  if (!ownPicBox()) { urls.forEach((u) => { if (!picsAsked.has(u)) { picsAsked.add(u); new Image().src = u; } }); return; }
+  const box = await caches.open(NEXT_BOX), have = new Set((await box.keys()).map((r) => r.url));
+  for (const u of urls) if (!have.has(u)) { try { const r = await fetch(u); if (r.ok && r.status === 200) await box.put(u, r); } catch {} }
+  for (const u of have) if (!urls.includes(u)) await box.delete(u);
+}
+// read them before the first page is drawn (a few milliseconds; never waits longer than 0.25 s)
+function nextPicsLoad() {
+  if (!ownPicBox()) return Promise.resolve();
+  const read = (async () => {
+    const box = await caches.open(NEXT_BOX);
+    await Promise.all((await box.keys()).map(async (k) => { const b = await (await box.match(k)).blob(); if (b.size) nextPics.set(k.url, URL.createObjectURL(b)); }));
+  })().catch(() => {});
+  return Promise.race([read, new Promise((r) => setTimeout(r, 250))]);
+}
+function usePics(root) {
+  if (!nextPics.size) return;
+  root.querySelectorAll("img").forEach((im) => {
+    const from = im.getAttribute("src"), mine = nextPics.get(from); if (!mine) return;
+    im.addEventListener("error", () => { im.src = from; }, { once: true });
+    im.removeAttribute("loading"); im.src = mine;
+  });
+  root.querySelectorAll("video[poster]").forEach((v) => { const mine = nextPics.get(v.getAttribute("poster")); if (mine) v.poster = mine; });
+}
+// the saved posts are on screen and the server has answered: newest numbers, and a post deleted meanwhile goes away
+async function freshenSaved(rows) {
+  const els = [...document.querySelectorAll("#feed-list .reel[data-post]")], got = new Map(rows.map((p) => [String(p.id), p]));
+  const ask = els.map((el) => el.dataset.post).filter((id) => !got.has(id)).map(Number);
+  let gone = new Set();
+  if (ask.length) {
+    const { data, error } = await sb.from("posts").select("*").in("id", ask);
+    if (!error && data) { data.forEach((p) => { got.set(String(p.id), p); feedCache.set(p.id, p); }); gone = new Set(ask.filter((id) => !got.has(String(id))).map(String)); }
+  }
+  for (const el of els) {
+    const id = el.dataset.post, p = got.get(id);
+    if (gone.has(id)) { el.remove(); continue; }
+    if (!p) continue;
+    const like = el.querySelector("[data-like]"), n = el.querySelector("[data-likes]"), vw = el.querySelector("[data-views]");
+    if (like) { like.classList.toggle("on", likedSet.has(p.id)); like.innerHTML = likeBtnInner(p); }
+    if (n) n.textContent = fmtNum(p.like_count); if (vw) vw.textContent = `👁 ${fmtNum(p.view_count)}`;
+  }
 }
 // 🔄 pull-to-refresh on the feed: the posts on screen stay until the fresh ones are ready, then they swap at once
 // (no black / white screen in between)
@@ -3446,6 +3537,7 @@ function seenObserver() {
     seenAdd[id] = Date.now(); _seenObs.unobserve(en.target);
     clearTimeout(seenSaveT); seenSaveT = setTimeout(() => {
       try { const o = { ...feedSeen(), ...seenAdd }; seenAdd = {}; const keys = Object.keys(o).sort((a, b) => o[b] - o[a]).slice(0, 400); const out = {}; keys.forEach((k) => (out[k] = o[k])); localStorage.setItem(FEED_SEEN, JSON.stringify(out)); } catch {}
+      stockSoon();
     }, 1000);
   }), { threshold: [0.6] });
   return _seenObs;
@@ -3466,7 +3558,7 @@ async function loadMoreFeed(first) {
     }
     const { data, error } = await q;
     if (kind !== feedKind || !$("#feed-list")) return;
-    if (error) { if (first) $("#feed-list").innerHTML = `<section class="reel reel-empty">${esc(t("loadFail"))}</section>`; return; }
+    if (error) { if (first && !feedFromCache) $("#feed-list").innerHTML = `<section class="reel reel-empty">${esc(t("loadFail"))}</section>`; return; }
     const hot = (p) => {
       const hrs = Math.max(0, (Date.now() - new Date(p.created_at).getTime()) / 36e5);
       const act = 1 + (p.like_count || 0) * 2 + (p.comment_count || 0) * 4 + (p.view_count || 0) * 0.05 + (p.repost_count || 0) * 3;
@@ -3480,18 +3572,13 @@ async function loadMoreFeed(first) {
     if (data && data.length) feedLast = data[data.length - 1].created_at;
     await hydratePosts(posts);
     if (kind !== feedKind || !$("#feed-list")) return;
-    // 💾 keep the top posts (+ their people) for the next opening
-    if (first && kind === "all" && posts.length) {
-      try {
-        const top = posts.slice(0, 10), uids = [...new Set(top.map((p) => p.user_id))];
-        localStorage.setItem(FEED_CACHE, JSON.stringify({ at: Date.now(), posts: top, profiles: uids.map((id) => profileCache.get(id)).filter(Boolean), liked: top.filter((p) => likedSet.has(p.id)).map((p) => p.id) }));
-      } catch {}
-    }
-    if (first && feedFromCache) {
-      // the saved posts are already on screen: add only the fresh posts that are not shown yet
+    if (first && !feedFromCache) $("#feed-list").innerHTML = "";
+    else {
+      // posts are already on screen (saved ones, or earlier pages): add only those that are not shown yet
+      if (first && data?.length) freshenSaved(data).catch(() => {});
       const shown = new Set([...document.querySelectorAll("#feed-list .reel[data-post]")].map((el) => el.dataset.post));
       for (let i = posts.length - 1; i >= 0; i--) if (shown.has(String(posts[i].id))) posts.splice(i, 1);
-    } else if (first) $("#feed-list").innerHTML = "";
+    }
     if (first && !posts.length && !feedFromCache) {
       $("#feed-list").innerHTML = `<section class="reel reel-empty"><div><div style="font-size:3rem">📝</div>${esc(t("noPosts"))}<br><br>
         <button type="button" class="btn" id="feed-first">＋ ${esc(t("newPost"))}</button></div></section>`;
@@ -3503,6 +3590,7 @@ async function loadMoreFeed(first) {
     wireReels(tmp);
     tmp.querySelectorAll(".reel[data-post]").forEach((el) => seenObserver().observe(el));
     [...tmp.children].forEach((el) => $("#feed-list").appendChild(el));
+    stockSoon();   // 💾 keep the next posts (+ their people) for the next opening
   } finally { feedLoading = false; }
 }
 const VIDEO_PREFIX = CONFIG.SUPABASE_URL + "/storage/v1/object/public/videos/";
@@ -4069,7 +4157,7 @@ $("#compose-form").addEventListener("submit", async (e) => {
       const ext = type.includes("webm") ? "webm" : type.includes("quicktime") ? "mov" : "mp4";
       const id = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now());
       vpath = `${me.id}/v-${id}.${ext}`;
-      const up = await sb.storage.from("videos").upload(vpath, composeVideo, { contentType: type, cacheControl: "86400" });
+      const up = await sb.storage.from("videos").upload(vpath, composeVideo, { contentType: type, cacheControl: "604800" });
       if (up.error) throw up.error;
       video_url = sb.storage.from("videos").getPublicUrl(vpath).data.publicUrl;
       // its still picture for lists (if the phone can't make one, lists simply use the video)
@@ -4082,7 +4170,7 @@ $("#compose-form").addEventListener("submit", async (e) => {
       const blob = await shrinkPhoto(composePhoto, 1080, false);
       const id = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now());
       path = `${me.id}/post-${id}.jpg`;
-      const up = await sb.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", cacheControl: "3600" });
+      const up = await sb.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", cacheControl: "604800" });
       if (up.error) throw up.error;
       image_url = sb.storage.from("avatars").getPublicUrl(path).data.publicUrl;
     }

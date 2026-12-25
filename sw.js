@@ -1,7 +1,7 @@
 // Service worker: makes the app open fast even on weak internet. Never caches Supabase / LiveKit traffic.
 //  - app files: try the internet for the newest version, but if it takes more than 2.5 s use the saved copy
 //  - libraries with a fixed version (jsdelivr) and fonts: never change, so always from the saved copy
-const CACHE = "talk-together-v139";
+const CACHE = "talk-together-v140";
 // 📱 inside the Android app every file and gift video is already in the app: nothing to download or keep a second time
 const IN_APP = self.location.hostname === "localhost";
 // 🎁 gift videos + sounds come WITH the app: downloaded once when the app is installed/opened, then kept on the phone.
@@ -176,7 +176,14 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // the page itself: newest from the internet, but don't wait more than 1.5 s for it
+  // ⚡ opening the app: the saved page at once, no waiting for the internet. A new upload changes CACHE above, and the
+  // new service worker brings the new page together with all its files (app.js then reloads once).
+  if (req.mode === "navigate" && /\/(index\.html)?$/.test(url.pathname)) {
+    e.respondWith(caches.open(CACHE).then((c) => c.match("index.html")).then((hit) => hit || fetch(req).catch(() => Response.error())));
+    return;
+  }
+
+  // other pages (privacy, admin…): newest from the internet, but don't wait more than 1.5 s for it
   e.respondWith(new Promise((resolve) => {
     let done = false;
     const fallback = () => caches.match(req, { ignoreSearch: true }).then((r) => r || caches.match("index.html"));
