@@ -109,7 +109,7 @@
      frames/xlion.mp4        the movement in high quality (profile page, shop); frames/xlion-s.mp4 a small one for lists
      A video has no transparency of its own: the colours are in its upper half, the transparency in its lower half,
      and a small hidden canvas puts the two together. Videos are saved on the phone after the first time. */
-  const HOME = location.hostname === "localhost" && !location.port ? "https://dubra0.github.io/learn-together/" : "";   // inside the phone apps the videos come from our site
+  const HOME = location.hostname === "localhost" && !location.port ? "https://dubra0.github.io/learn-together/" : "";   // inside the phone apps the videos are in the app itself; our site is only the second place to ask
   const FILE_BOX = "vip-frames-files-1", BIG = 640, SMALL = 240, MAX_SMALL = 6;   // at most 6 small videos move at the same time
   const pic = (code) => "frame-pics/" + code.split(":")[0] + ".webp";
   try { caches.open(SHEET_BOX).then(async (b) => { for (const r of await b.keys()) if (/\/vft?\/x/.test(r.url)) b.delete(r); }).catch(() => {}); } catch {}   // the blurry ones of the first version
@@ -117,10 +117,12 @@
   function file(name) {
     if (!files.has(name)) files.set(name, (async () => {
       let box = null, r = null;
-      try { box = await caches.open(FILE_BOX); r = await box.match("/" + name); } catch {}
+      const good = (x) => x && x.ok && /video/.test(x.headers.get("content-type") || "");
+      if (HOME) { try { r = await fetch(name); } catch {} if (!good(r)) r = null; }   // 📱 in the app: no internet, and no second copy on the phone
+      if (!r) try { box = await caches.open(FILE_BOX); r = await box.match("/" + name); } catch {}
       if (!r) {
         r = await fetch(HOME + name);
-        if (!r.ok || !/video/.test(r.headers.get("content-type") || "")) throw new Error(name + " " + r.status);
+        if (!good(r)) throw new Error(name + " " + r.status);
         try { await box?.put("/" + name, r.clone()); } catch {}
       }
       return URL.createObjectURL(new Blob([await r.blob()], { type: "video/mp4" }));
