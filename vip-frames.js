@@ -33,7 +33,23 @@
     { id: "wings", lv: 0, def: 2, price: 8000 }, { id: "moon", lv: 0, def: 0, price: 12000 },
   ];
   const COLOURS = ["#0c9a52", "#c8102e", "#1f5bff", "#8a2be2", "#ff7a10", "#66c8ff", "#ff4f8b", "#1c1c1c", "#14c4b4", "#7a2cff"];
-  const byId = (id) => DESIGNS.find((d) => d.id === id);
+  // 💎 the 37 jewel frames (update-72): one colour each, their own movement; drawn by jewel-frames-3d.js. Code = "x…:0"
+  const LUX = new Set(["xcrown", "xangel", "xfire", "xpeacock", "xice", "xroyal", "xorbit", "xlights", "xbaroque", "xpome"]);   // these ten cost 4,999
+  const JEWELS = [
+    ["xskull", 5999, "پاشای مردووان", "King of the dead", "ملك الموتى"], ["xdemon", 5999, "دێوی خوێن", "Blood demon", "شيطان الدم"],
+    ["xsnake", 5999, "کۆبرای شاهانە", "Royal cobra", "الكوبرا الملكية"], ["xdragon", 5999, "ئەژدیهای ئاگر", "Fire dragon", "تنين النار"], ["xlion", 5999, "شێری پاشا", "Lion king", "الأسد الملك"],
+    ["xbutters", 5999, "پەپوولە شینەکان", "Blue butterflies", "الفراشات الزرقاء"], ["xeagle", 5999, "هەڵۆی ئاسمان", "Sky eagle", "نسر السماء"], ["xphoenix", 5999, "سیمورغی زەردەپەڕ", "Sunset phoenix", "عنقاء الغروب"],
+    ["xwolf", 5999, "گورگی زیوین", "Silver wolf", "الذئب الفضي"], ["xpanther", 5999, "پڵنگی ڕەش", "Black panther", "النمر الأسود"], ["xstag", 5999, "ئاسکی دارستان", "Forest stag", "أيل الغابة"], ["xkoi", 5999, "دوو ماسی زێڕین", "Golden koi", "سمكتا الكوي"],
+    ["xcrown", 3999, "تاجی پاشا", "King's crown", "تاج الملك"], ["xangel", 3999, "باڵی فریشتە", "Angel wings", "أجنحة الملاك"], ["xfire", 3999, "گڕی ئاگر", "Flames", "ألسنة اللهب"], ["xpeacock", 3999, "کلکی تاوس", "Peacock", "الطاووس"],
+    ["xsun", 3999, "خۆری زێڕین", "Golden sun", "الشمس الذهبية"], ["xice", 3999, "کریستاڵی سەهۆڵ", "Ice crystal", "كريستال جليدي"], ["xbutterfly", 3999, "باڵی پەپوولە", "Butterfly wings", "أجنحة الفراشة"], ["xlotus", 3999, "گوڵی نیلۆفەر", "Lotus", "زهرة اللوتس"],
+    ["xthorn", 3999, "دڕکی شەرابی", "Wine thorns", "أشواك خمرية"], ["xlaurel", 3999, "گەڵای زمرد", "Emerald laurel", "غار الزمرد"], ["xocean", 3999, "شەپۆلی دەریا", "Sea waves", "أمواج البحر"], ["xheart", 3999, "دڵی یاقووت", "Ruby heart", "قلب الياقوت"],
+    ["xmoon", 3999, "مانگ و ئەستێرە", "Moon and stars", "القمر والنجوم"], ["xrose", 3999, "باخی گوڵ", "Rose garden", "حديقة الورد"], ["xroyal", 3999, "شکۆی بنەوشەیی", "Purple glory", "المجد البنفسجي"], ["xhoney", 3999, "هەنگوین", "Honey", "العسل"],
+    ["xorbit", 3999, "گەردوون", "Universe", "الكون"], ["xnight", 3999, "باڵی شەو", "Night wings", "أجنحة الليل"], ["xlights", 3999, "چرای ئاهەنگ", "Party lights", "أضواء الحفل"], ["xbaroque", 3999, "زێڕی کۆشک", "Palace gold", "ذهب القصر"],
+    ["xbraid", 3999, "پەتی گەوهەر", "Jewel braid", "ضفيرة الجواهر"], ["xpome", 3999, "هەناری کوردی", "Kurdish pomegranate", "الرمان الكردي"], ["xwheat", 3999, "گوڵەگەنم", "Wheat", "سنابل القمح"], ["xnorth", 3999, "ئەستێرەی باکوور", "North star", "نجم الشمال"], ["xchain", 3999, "زنجیری زێڕ", "Gold chain", "السلسلة الذهبية"],
+  ].map(([id, price, ckb, en, ar]) => ({ id, price: LUX.has(id) ? 4999 : price, def: 0, jewel: true, ckb, en, ar }));
+  const isJewel = (code) => typeof code === "string" && code[0] === "x";
+  const L3 = (ckb, en, ar) => { const l = typeof lang !== "undefined" ? lang : document.documentElement.lang; return l === "ar" ? ar : l === "ckb" || !l ? ckb : en; };
+  const byId = (id) => JEWELS.find((d) => d.id === id) || DESIGNS.find((d) => d.id === id);
   const valid = (code) => typeof code === "string" && /^[a-z]{3,10}:[0-9]$/.test(code) && !!byId(code.split(":")[0]);
 
   /* ---------- engine (loaded once, on demand) ---------- */
@@ -47,7 +63,7 @@
   const SHEET_BOX = "vip-frames-v5", sheets = new Map(), NF = 24;
   try { caches.delete("vip-frames-v4"); } catch {}   // the old 12-picture strips
   // scale = frame box ÷ photo size (chosen so the gold ring sits just over the photo's edge and moving wings stay inside the box)
-  const metaOf = (code) => (code.startsWith("image:") ? { scale: 1.6, yoff: .022 } : { scale: 1.87, yoff: 0 });
+  const metaOf = (code) => (isJewel(code) ? { scale: 2.556, yoff: -.0435 } : code.startsWith("image:") ? { scale: 1.6, yoff: .022 } : { scale: 1.87, yoff: 0 });
   async function sheetFromBox(code) {
     try { const box = await caches.open(SHEET_BOX); const r = await box.match("/vf/" + code); if (r) return URL.createObjectURL(await r.blob()); } catch {}
     return null;
@@ -78,7 +94,7 @@
       try {
         const ask = asks.get(code) || []; asks.delete(code);
         if (ask.length && !ask.some((f) => f())) throw new Error("closed");
-        const E = await engine(); s = await E.thumb(code);
+        const E = await (isJewel(code) ? jewelEngine() : engine()); s = await E.thumb(code);
       } finally { next(); }
       try { const box = await caches.open(SHEET_BOX); await box.put("/vft/" + code, new Response(s.blob, { headers: { "Content-Type": s.blob.type || "image/png" } })); } catch {}
       return s.url;
@@ -86,6 +102,62 @@
     return thumbs.get(code);
   }
   const still = (url) => `<b class="vf-still" style="background-image:url(${url})"></b>`;
+
+  /* ---------- 💎 the jewel frames: 81 finished pictures (4.5 s), shown one after the other on a small canvas ---------- */
+  let jewelPromise = null;
+  function jewelEngine() {
+    if (!jewelPromise) jewelPromise = import("./jewel-frames-3d.js").then(() => window.JewelFrames3D).catch((e) => { jewelPromise = null; throw e; });
+    return jewelPromise;
+  }
+  const COLS = 9, PICS = 81, SECS = 4.5, BIG = 288, SMALL = 168;   // big = profile page and shop, small = lists
+  const films = new Map();   // "xlion:0" / "xlion:0-s" → { p: promise, img, used }
+  function film(code, big, wanted) {
+    const key = code + (big ? "" : "-s"), px = big ? BIG : SMALL;
+    if (films.has(key)) films.get(key).wants.push(wanted || (() => true));
+    else {
+      const f = { used: performance.now(), img: null, wants: [wanted || (() => true)] };   // wants: "is it still needed?" — a frame nobody waits for any more is not finished
+      f.p = (async () => {
+        let blob = null;
+        try { const r = await (await caches.open(SHEET_BOX)).match("/vf/" + key); if (r) blob = await r.blob(); } catch {}
+        if (!blob) {
+          await thumb(code).catch(() => {});   // its still picture first (quick), so there is something to see meanwhile
+          blob = (await (await jewelEngine()).sheet(code, px, () => f.wants.some((w) => w()))).blob;
+          try { await (await caches.open(SHEET_BOX)).put("/vf/" + key, new Response(blob, { headers: { "Content-Type": blob.type || "image/png" } })); } catch {}
+        }
+        f.img = await createImageBitmap(blob); f.used = performance.now(); return f;
+      })();
+      f.p.catch(() => films.delete(key));
+      films.set(key, f);
+    }
+    return films.get(key).p;
+  }
+  const players = new Set(); let playRaf = 0;
+  const calm = window.matchMedia ? matchMedia("(prefers-reduced-motion:reduce)") : { matches: false };
+  const seenIo = window.IntersectionObserver ? new IntersectionObserver((l) => l.forEach((e) => { if (e.target._p) e.target._p.seen = e.isIntersecting; })) : null;
+  function playLoop(now) {
+    playRaf = 0;
+    const n = calm.matches ? 9 : Math.floor(now / 1000 * PICS / SECS) % PICS;
+    for (const p of [...players]) {
+      if (!p.cv.isConnected) { players.delete(p); seenIo?.unobserve(p.cv); continue; }
+      p.f.used = now;
+      if (!p.seen || p.n === n) continue;
+      p.n = n; const s = p.cv.width; p.x.clearRect(0, 0, s, s); p.x.drawImage(p.f.img, (n % COLS) * s, Math.floor(n / COLS) * s, s, s, 0, 0, s, s);
+    }
+    if (players.size) playRaf = requestAnimationFrame(playLoop);
+  }
+  // pictures nobody looks at any more leave the memory (they stay saved on the phone)
+  setInterval(() => { const now = performance.now(), busy = new Set([...players].map((p) => p.f)); for (const [k, f] of films) if (f.img && !busy.has(f) && now - f.used > 20000) { films.delete(k); f.img.close(); } }, 10000);
+  function playJewel(ov, code, big) {
+    const here = () => ov.isConnected && ov.dataset.code === code;
+    const p0 = film(code, big, here);
+    if (!ov.firstChild && !films.get(code + (big ? "" : "-s"))?.img) thumb(code).then((u) => { if (here() && !ov.firstChild) ov.innerHTML = still(u); }).catch(() => {});
+    p0.then((f) => {
+      if (!ov.isConnected || ov.dataset.code !== code || !f.img.width) return;
+      const cv = document.createElement("canvas"); cv.width = cv.height = big ? BIG : SMALL;
+      const p = { cv, x: cv.getContext("2d"), f, n: -1, seen: true }; cv._p = p;
+      ov.replaceChildren(cv); players.add(p); seenIo?.observe(cv); if (!playRaf) playRaf = requestAnimationFrame(playLoop);
+    }).catch((e) => { console.warn(e); if (ov.dataset.code === code && !ov.firstChild) ov.remove(); });
+  }
 
   /* ---------- who wears what (batched, cached 2 min) ---------- */
   const worn = new Map(); // id -> {code, at}
@@ -115,10 +187,12 @@
   /* ---------- draw a frame around an avatar ---------- */
   function overlay(host, av, code, isLive) {
     let ov = host.querySelector(":scope > .vfx");
-    if (!code) { ov?.remove(); return; }
+    if (!code) { if (ov) { ov.remove(); host.classList.remove("vfj"); } return; }
     // ⚡ already there with the same frame: nothing to do (measuring the page on every change made phones slow)
     if (ov && ov.dataset.code === code) { if (ov.dataset.w !== String(av.offsetWidth)) place(ov, av); return; }
     ov?.remove();
+    const jewel = isJewel(code), big = av.offsetWidth >= 80;
+    host.classList.toggle("vfj", jewel && !big);   // jewel frames are large: a small photo gets a little smaller, so the name beside it stays free
     ov = document.createElement("span"); ov.className = "vfx"; ov.dataset.code = code; ov.setAttribute("aria-hidden", "true");
     if (getComputedStyle(host).position === "static") host.style.position = "relative";
     host.appendChild(ov);
@@ -130,6 +204,7 @@
     // while the moving frame is being made, show its still picture if we already have it (no empty moment)
     const st = thumbUrl.get(code);
     if (st) ov.innerHTML = still(st);
+    if (jewel) return playJewel(ov, code, big);
     sheet(code).then((s) => { readyUrl.set(code, s.url); put(s.url); }).catch(() => ov.remove());
   }
   function place(ov, av) {
@@ -218,32 +293,51 @@
   async function openShop() {
     document.getElementById("vf-shop")?.remove();
     if (!ownedLoaded) loadMine();
-    let pick = (myFrame && byId(myFrame.split(":")[0])) ? myFrame : "image:1", coins = null;
+    let pick = (myFrame && byId(myFrame.split(":")[0])) ? myFrame : "xskull:0", coins = null;
+    const card = (d) => `<button type="button" class="vf-card" data-d="${d.id}" aria-label="${esc(d.jewel ? L3(d.ckb, d.en, d.ar) : "VIP " + (d.lv || ""))}">
+      <span class="vf-logo"></span>${owned.has(d.id) ? `<span class="vf-own">✓</span>` : ""}</button>`;
+    const part = (title, list) => `<h3>${esc(title)}</h3><div class="vf-grid">${list.map(card).join("")}</div>`;
     const el = document.createElement("div"); el.id = "vf-shop";
     el.innerHTML = `<div class="vf-back"></div><div class="vf-panel" role="dialog" aria-label="${esc(t("vf_title"))}">
       <div class="vf-grab"></div>
       <h2>${esc(t("vf_title"))} <span id="vf-coins"></span></h2>
+      ${window.TalkBg ? `<div class="vf-seg"><button type="button" class="on" data-p="frames">👑 ${esc(L3("چوارچێوە", "Frames", "الإطارات"))}</button><button type="button" data-p="talk">🎙️ ${esc(L3("باکگراوندی قسەکردن", "Talking backgrounds", "خلفيات التحدث"))}</button></div>` : ""}
+      <div class="vf-page" data-page="frames">
       <div class="vf-stage"><span class="vf-host">${avHtml(profile?.name, profile?.avatar_url, "lg")}</span></div>
+      <b class="vf-name"></b>
       <div class="vf-acts"></div>
-      <h3>${esc(t("vf_colours"))}</h3><div class="vf-cols"></div>
-      <h3>${esc(t("vf_all"))}</h3><div class="vf-grid"></div>
-      <p class="vf-hint">${esc(t("vf_hint"))}</p></div>`;
+      <div class="vf-colbox"><h3>${esc(t("vf_colours"))}</h3><div class="vf-cols"></div></div>
+      ${part(L3("💀 ترسناک", "💀 Scary", "💀 مخيفة"), JEWELS.slice(0, 2))}
+      ${part(L3("🦁 ئاژەڵەکان", "🦁 Animals", "🦁 الحيوانات"), JEWELS.slice(2, 12))}
+      ${part(L3("💎 گەوهەرەکان", "💎 Jewels", "💎 الجواهر"), JEWELS.slice(12))}
+      <div class="vf-colbox vf-old" hidden></div>
+      <p class="vf-hint">${esc(L3("یەک جار بیکڕە، بۆ هەمیشە هی تۆیە. هەمووان لەسەر پرۆفایل و پۆستەکانت دەیبینن.", "Buy a frame once and it is yours. Everyone sees it on your profile and posts.", "اشترِ الإطار مرة واحدة ويبقى لك. يراه الجميع في ملفك ومنشوراتك."))}</p></div>
+      <div class="vf-page" data-page="talk" hidden></div></div>`;
     document.body.appendChild(el);
+    el.querySelector(".vf-seg")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-p]"); if (!b) return;
+      el.querySelectorAll(".vf-seg button").forEach((x) => x.classList.toggle("on", x === b));
+      el.querySelectorAll(".vf-page").forEach((p) => { p.hidden = p.dataset.page !== b.dataset.p; });
+      const talk = el.querySelector('[data-page="talk"]');
+      if (b.dataset.p === "talk") window.TalkBg.render(talk, (n) => { coins = n; showCoins(); draw(); }); else talk.innerHTML = "";
+    });
     const close = () => el.remove();
     el.querySelector(".vf-back").addEventListener("click", close);
     const stageHost = el.querySelector(".vf-host"), stageAv = stageHost.querySelector(".av");
 
-    // gallery: one animated logo per design (photo-free)
-    el.querySelector(".vf-grid").innerHTML = DESIGNS.map((d) => `<button type="button" class="vf-card" data-d="${d.id}" aria-label="VIP ${d.lv || ""}">
-      <span class="vf-logo"></span>${owned.has(d.id) ? `<span class="vf-own">✓</span>` : ""}</button>`).join("");
-    function fillGallery() {
+    // the 14 old frames are not sold any more (the owner's choice); a person who bought one still finds it here
+    function oldOnes() {
+      const box = el.querySelector(".vf-old"), list = DESIGNS.filter((d) => owned.has(d.id)); if (!list.length || box.firstElementChild) return;
+      box.innerHTML = part(L3("👑 چوارچێوە کۆنەکانی خۆت", "👑 Your older frames", "👑 إطاراتك القديمة"), list); box.hidden = false; fillGallery(box);
+    }
+    function fillGallery(root) {
       const load = (b) => { const d = byId(b.dataset.d); thumb(d.id + ":" + d.def, () => b.isConnected).then((u) => { b.querySelector(".vf-logo").innerHTML = still(u); b.classList.add("ready"); }).catch(() => {}); };
-      // ⚡ a card gets its picture when it comes near the screen, not all 14 at once
+      // ⚡ a card gets its picture when it comes near the screen, not all at once
       const io = window.IntersectionObserver ? new IntersectionObserver((list) => list.forEach((x) => { if (x.isIntersecting) { io.unobserve(x.target); load(x.target); } }), { rootMargin: "120px" }) : null;
-      el.querySelectorAll(".vf-card").forEach((b) => {
+      root.querySelectorAll(".vf-card").forEach((b) => {
         const d = byId(b.dataset.d);
         if (io) io.observe(b); else load(b);
-        b.addEventListener("click", () => { pick = d.id + ":" + d.def; draw(true); el.querySelector(".vf-panel").scrollTo({ top: 0, behavior: "smooth" }); });
+        b.addEventListener("click", () => { pick = d.id + ":" + d.def; draw(true); el.querySelector(".vf-stage").scrollIntoView({ block: "center", behavior: "smooth" }); });
       });
     }
 
@@ -252,8 +346,10 @@
       overlay(stageHost, stageAv, pick, true);
       el.querySelectorAll(".vf-card").forEach((b) => b.classList.toggle("on", b.dataset.d === d));
       const cols = el.querySelector(".vf-cols");
+      el.querySelector(".vf-name").textContent = info.jewel ? L3(info.ckb, info.en, info.ar) : "";
+      el.querySelector(".vf-colbox").hidden = !!info.jewel;   // a jewel frame has one colour of its own
       cols.classList.toggle("pop", !!pop);
-      cols.innerHTML = COLOURS.map((hex, i) => `<button type="button" class="vf-col ${String(i) === c ? "on" : ""}" data-c="${i}" style="--g:${hex};--i:${i}" aria-label="${i + 1}"><span class="vf-logo"></span></button>`).join("");
+      cols.innerHTML = info.jewel ? "" : COLOURS.map((hex, i) => `<button type="button" class="vf-col ${String(i) === c ? "on" : ""}" data-c="${i}" style="--g:${hex};--i:${i}" aria-label="${i + 1}"><span class="vf-logo"></span></button>`).join("");
       cols.querySelectorAll(".vf-col").forEach((b) => {
         thumb(d + ":" + b.dataset.c, () => cols.isConnected && pick.startsWith(d + ":")).then((u) => { const l = b.querySelector(".vf-logo"); if (l) { l.innerHTML = still(u); b.classList.add("ready"); } }).catch(() => {});
         b.addEventListener("click", () => { pick = d + ":" + b.dataset.c; draw(false); });
@@ -275,7 +371,7 @@
       if (r.o_status !== "ok" && r.o_status !== "owned") { draw(); return toast(t("error") + r.o_status); }
       owned.add(d); if (typeof W !== "undefined" && W.wallet) W.wallet.coins = coins;
       el.querySelector(`.vf-card[data-d="${d}"]`)?.insertAdjacentHTML("beforeend", `<span class="vf-own">✓</span>`);
-      toast(t("vf_bought"));
+      toast(byId(d).jewel ? L3("✓ چوارچێوەکە هی تۆیە", "✓ The frame is yours", "✓ الإطار لك") : t("vf_bought"));
       await wear(pick, null);
     }
     async function wear(code, btn) {
@@ -287,10 +383,10 @@
       draw(); schedule();
     }
     function showCoins() { const c = el.querySelector("#vf-coins"); if (c) c.textContent = coins == null ? "" : "🪙 " + Number(coins).toLocaleString("en-US"); }
-    draw(true); fillGallery();   // the big preview and its colours are drawn first, then the gallery
+    draw(true); fillGallery(el); oldOnes();   // the big preview and its colours are drawn first, then the gallery
     try { const w = typeof loadWallet === "function" ? await loadWallet() : null; coins = w ? Number(w.coins || 0) : null; } catch {}
     if (!ownedLoaded) await loadMine();
-    if (document.body.contains(el)) { showCoins(); draw(); el.querySelectorAll(".vf-card").forEach((b) => { if (owned.has(b.dataset.d) && !b.querySelector(".vf-own")) b.insertAdjacentHTML("beforeend", `<span class="vf-own">✓</span>`); }); }
+    if (document.body.contains(el)) { oldOnes(); showCoins(); draw(); el.querySelectorAll(".vf-card").forEach((b) => { if (owned.has(b.dataset.d) && !b.querySelector(".vf-own")) b.insertAdjacentHTML("beforeend", `<span class="vf-own">✓</span>`); }); }
   }
 
   /* ---------- styles ---------- */
@@ -311,7 +407,14 @@
 .vf-panel h2{margin:0;font-size:16px;font-weight:900;display:flex;justify-content:space-between;align-items:center;color:#f5d98a}
 .vf-panel h2 span{font-size:13px;color:#ffb23f}
 .vf-panel h3{margin:4px 0 0;font-size:14px;font-weight:800;color:#f5d98a}
-.vf-stage{display:grid;place-items:center;padding:70px 0;background:#000;border-radius:20px;overflow:hidden;flex:none}
+.vfj > .av{transform:scale(.84)}
+.post-h.vfj > .av,.cm2-av.vfj > .av{transform:scale(.68)}
+.vf-page{display:flex;flex-direction:column;gap:12px}
+.vf-page[hidden],.vf-colbox[hidden]{display:none}
+.vf-colbox{display:grid;gap:12px}
+.vf-name{text-align:center;font-size:17px;font-weight:900;color:#f5d98a}
+.vf-name:empty{display:none}
+.vf-stage{display:grid;place-items:center;padding:94px 0 76px;background:radial-gradient(circle at 50% 50%,#3a1420,#12060b 72%);border-radius:20px;overflow:hidden;flex:none}
 .vf-host{position:relative;display:grid;place-items:center;width:104px;height:104px}
 .vf-host .av.lg{width:104px!important;height:104px!important;margin:0!important;font-size:40px}
 .vf-acts{display:flex;gap:8px}
@@ -341,7 +444,7 @@
       loadMine(); schedule();
       // ⚡ the 3D engine is NOT loaded at start any more. Only my own frame is prepared once (quietly, when the phone is idle);
       // after that it comes from the phone's storage, so the engine is needed only for a frame never seen before.
-      const warm = () => { if (myFrame) sheet(myFrame).then((s) => readyUrl.set(myFrame, s.url)).catch(() => {}); };
+      const warm = () => { if (isJewel(myFrame)) film(myFrame, true).catch(() => {}); else if (myFrame) sheet(myFrame).then((s) => readyUrl.set(myFrame, s.url)).catch(() => {}); };
       setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(warm, { timeout: 4000 }) : warm()), 1500);
     } else if (tries++ < 120) setTimeout(wait, 1000);
   })();

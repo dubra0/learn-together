@@ -1,7 +1,7 @@
 // Service worker: makes the app open fast even on weak internet. Never caches Supabase / LiveKit traffic.
 //  - app files: always the saved copy; a new upload (new CACHE name below) brings the changed files
 //  - libraries with a fixed version (jsdelivr) and fonts: never change, so always from the saved copy
-const CACHE = "talk-together-v145";
+const CACHE = "talk-together-v146";
 // 📱 inside the Android app every file and gift video is already in the app: nothing to download or keep a second time
 const IN_APP = self.location.hostname === "localhost";
 // 🎁 gift videos + sounds come WITH the app: downloaded once when the app is installed/opened, then kept on the phone.
@@ -9,7 +9,7 @@ const IN_APP = self.location.hostname === "localhost";
 const GIFTS = "learn-together-gifts-v1";
 const GIFT_FILES = ["gifts/volcano.mov.MOV", "gifts/eagle.mp4", "gifts/horse.mp4", "gifts/elephant.mp4", "gifts/wolf.MOV", "gifts/lightning%20storm.mp4", "gifts/lion.MP4", "gifts/dragon.MP4",
   "gifts/water.mp4", "gifts/plain.mp4", "gifts/fire%20dragon.MP4", "sounds/lion-roar.mp3"];
-const SHELL = ["./", "index.html", "theme.css", "new-look.css", "new-look.js","ui-plus.js", "safety.js", "push.js", "push-native.js", "random-call.js", "visitors.js", "people-search.js", "chat-plus.js", "feed-plus.js", "rooms-plus.js", "me-plus.js", "settings-plus.js", "wallet-plus.js", "live-look.js", "native-config.js", "apple-iap.js", "apple-login.js", "auth-plus.js", "support.js", "swipe-back.js", "post-editor.js", "stories.js", "room-looks.js", "room-scenes.js", "room-create.js", "save-post.js","levels.js", "vip-frames.js", "shop.js", "vip-jet.js", "pro.js","gifts-3d.js","fire-id.js", "polish.js", "extras.js", "vip-frames-3d.js", "app.js", "video-light.js", "i18n.js", "topics.js", "gifts-local.js", "gift-fx.js", "wallet.js", "video-stats.js", "face-lenses.js", "top-gifters.js",
+const SHELL = ["./", "index.html", "theme.css", "new-look.css", "new-look.js","ui-plus.js", "safety.js", "push.js", "push-native.js", "random-call.js", "visitors.js", "people-search.js", "chat-plus.js", "feed-plus.js", "rooms-plus.js", "me-plus.js", "settings-plus.js", "wallet-plus.js", "live-look.js", "native-config.js", "apple-iap.js", "apple-login.js", "auth-plus.js", "support.js", "swipe-back.js", "post-editor.js", "stories.js", "room-looks.js", "room-scenes.js", "room-create.js", "save-post.js","levels.js", "vip-frames.js", "shop.js", "vip-jet.js", "pro.js","gifts-3d.js","fire-id.js", "polish.js", "extras.js", "vip-frames-3d.js", "jewel-frames-3d.js", "talk-bg.js","app.js", "video-light.js", "i18n.js", "topics.js", "gifts-local.js", "gift-fx.js", "wallet.js", "video-stats.js", "face-lenses.js", "top-gifters.js",
   "privacy.html", "manifest.json", "icons/icon-192.png", "icons/icon-512.png"];
 // 🖼️ photos box (kept on app updates); only the newest ~600 photos are kept so the phone's storage stays small
 const MEDIA = "lt-media-v1", MEDIA_MAX = 600;
