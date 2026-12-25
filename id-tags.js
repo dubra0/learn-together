@@ -1,13 +1,12 @@
 /* =====================================================================
    🪪 ID backgrounds — 50 slim moving tags behind a person's ID on the profile.
-   Buy one with coins (rpc buy_id_tag, update-73) → it is yours; wear any of your own (rpc set_id_tag).
+   Free for everyone who bought a special ID, and only for them (rpc set_id_tag, update-74).
    ⚡ Light on purpose: the drawing files (id-tags-draw.js, id-tags-more.js) are loaded only when a tag must be seen;
    one shared loop draws only what is on the screen; the small shop cards are still pictures, made one by one.
-   Uses globals from app.js: sb, me, esc, t, toast, loadWallet, W
+   Uses globals from app.js: sb, me, esc, t, toast
    ===================================================================== */
 (() => {
   const L3 = (ckb, en, ar) => { const l = typeof lang !== "undefined" ? lang : document.documentElement.lang; return l === "ar" ? ar : l === "ckb" || !l ? ckb : en; };
-  const PRICE = 1999;
   // the order is the order of the drawings: t1 … t50 (never change it, people own these names)
   const TAGS = [
     ["پەپوولەی ناسک", "Gentle butterfly", "فراشة رقيقة"], ["ڕووناکی زێڕین", "Golden light", "ضوء ذهبي"], ["لقی گوڵ", "Rose branch", "غصن الورد"], ["ئاوریشم", "Silk", "الحرير"], ["مانگ و ئەستێرە", "Moon and stars", "القمر والنجوم"],
@@ -88,13 +87,16 @@
   }
 
   /* ---------- 🛒 the shop page (shown inside the "VIP ID" tab, people-search.js) ---------- */
-  const coin = (n) => "🪙 " + Number(n).toLocaleString("en-US");
-  async function renderShop(box, myId) {
-    let pick = mine || TAGS[1].id, coins = null; const num = String(myId || "8888");
+  const NEED = () => L3("ئەم باکگراوندانە تەنها بۆ ئەوانەن کە ID ـی تایبەتیان کڕیوە", "These backgrounds are only for people who bought a special ID", "هذه الخلفيات فقط لمن اشترى معرّفاً مميزاً");
+  // goIds: opens the "special IDs" half, for someone who still has a normal ID
+  async function renderShop(box, myId, goIds) {
+    let pick = mine || TAGS[1].id; const num = String(myId || "8888"), special = num.length < 10;   // normal IDs have 10 digits
+    const can = (id) => special || owned.has(id);   // (a few people paid for one before it became free: it stays theirs)
     box.innerHTML = `<div class="idt-stage"><div class="idt-big"></div><b class="idt-name"></b></div>
       <div class="vf-acts"></div>
       <div class="idt-grid">${TAGS.map((x) => `<button type="button" class="idt-card" data-g="${x.id}"><canvas width="480" height="144" aria-hidden="true"></canvas><b>${esc(name(x))}</b><small></small></button>`).join("")}</div>
-      <p class="vf-hint">${esc(L3("یەک جار بیکڕە، بۆ هەمیشە هی تۆیە. لە پشت ID ـەکەت لە پرۆفایلەکەت دەردەکەوێت و هەمووان دەیبینن. هەر کاتێک ویستت دەتوانیت بیگۆڕیت یان لایبەریت.", "Buy it once and it is yours. It shows behind your ID on your profile and everyone sees it. Change it or take it off whenever you like.", "اشترها مرة واحدة وتبقى لك. تظهر خلف معرّفك في ملفك ويراها الجميع. يمكنك تغييرها أو إزالتها متى شئت."))}</p>`;
+      <p class="vf-hint">${esc(special ? L3("چونکە ID ـی تایبەتت هەیە، هەر 50 ـیان بۆ تۆ بێبەرامبەرن. لە پشت ID ـەکەت لە پرۆفایلەکەت دەردەکەوێت و هەمووان دەیبینن. هەر کاتێک ویستت بیگۆڕە یان لایبەرە.", "You have a special ID, so all 50 are free for you. The background shows behind your ID on your profile and everyone sees it. Change it or take it off whenever you like.", "لديك معرّف مميز، لذلك كل الخلفيات الـ50 مجانية لك. تظهر خلف معرّفك في ملفك ويراها الجميع. غيّرها أو أزلها متى شئت.")
+        : L3("ID ـێکی تایبەت بکڕە، هەر 50 باکگراوندەکە بێبەرامبەر دەبن بۆ تۆ.", "Buy a special ID and all 50 backgrounds become free for you.", "اشترِ معرّفاً مميزاً وتصبح كل الخلفيات الـ50 مجانية لك."))}</p>`;
     const cards = [...box.querySelectorAll(".idt-card")], big = box.querySelector(".idt-big");
     cards.forEach((c) => c.addEventListener("click", () => { pick = c.dataset.g; draw(); box.querySelector(".idt-stage").scrollIntoView({ block: "center", behavior: "smooth" }); }));
     // ⚡ a card gets its picture when it comes near the screen, one by one with a rest between them
@@ -112,37 +114,27 @@
       cards.forEach((c) => near.observe(c));
     }).catch(() => { big.textContent = L3("ئینتەرنێت لاوازە، دووبارە بیکەرەوە", "Weak internet, please open it again", "الإنترنت ضعيف، افتحها مرة أخرى"); });
     function draw() {
-      const x = byId(pick), have = owned.has(pick), on = mine === pick, poor = coins != null && coins < PRICE;
+      const x = byId(pick), have = can(pick), on = mine === pick;
       render(big, pick, num).catch(() => {});
       box.querySelector(".idt-name").textContent = name(x);
-      cards.forEach((c) => { const id = c.dataset.g; c.classList.toggle("on", id === pick); c.querySelector("small").textContent = mine === id ? L3("✓ بەکاردێت", "✓ In use", "✓ مستخدمة") : owned.has(id) ? L3("✓ هی تۆیە", "✓ Yours", "✓ لك") : coin(PRICE); });
+      cards.forEach((c) => { const id = c.dataset.g; c.classList.toggle("on", id === pick); c.querySelector("small").textContent = mine === id ? L3("✓ بەکاردێت", "✓ In use", "✓ مستخدمة") : can(id) ? L3("بێبەرامبەر", "Free", "مجاناً") : L3("💎 بۆ ID ـی تایبەت", "💎 For special IDs", "💎 للمعرّفات المميزة"); });
       const acts = box.querySelector(".vf-acts");
       acts.innerHTML = (have
         ? `<button type="button" class="vf-btn" data-go="1" ${on ? "disabled" : ""}>${esc(on ? L3("✓ ئێستا بەکاردێت", "✓ In use now", "✓ مستخدمة الآن") : L3("✓ بەکاری بهێنە", "✓ Use this", "✓ استخدمها"))}</button>`
-        : `<button type="button" class="vf-btn" data-go="1" ${poor ? "disabled" : ""}>${esc(poor ? L3("🪙 کۆینت بەس نییە", "🪙 Not enough coins", "🪙 لا تكفي العملات") : L3("کڕین بە ", "Buy for ", "شراء بـ ") + coin(PRICE))}</button>`)
+        : `<button type="button" class="vf-btn" data-go="1">${esc(L3("💎 ID ـێکی تایبەت بکڕە", "💎 Buy a special ID", "💎 اشترِ معرّفاً مميزاً"))}</button>`)
         + (mine ? `<button type="button" class="vf-btn ghost" data-off="1">${esc(L3("لابردن", "Take off", "إزالة"))}</button>` : "");
-      acts.querySelector("[data-go]").addEventListener("click", (e) => (have ? wear(pick, e.currentTarget) : buy(pick, e.currentTarget)));
+      acts.querySelector("[data-go]").addEventListener("click", (e) => (have ? wear(pick, e.currentTarget) : (toast(NEED()), goIds?.())));
       acts.querySelector("[data-off]")?.addEventListener("click", (e) => wear(null, e.currentTarget));
-    }
-    async function buy(id, btn) {
-      btn.disabled = true;
-      const { data, error } = await sb.rpc("buy_id_tag", { p_tag: id }), r = Array.isArray(data) ? data[0] : null;
-      if (error || !r) { btn.disabled = false; return toast(t("error") + (error?.message || "")); }
-      if (r.o_coins != null) { coins = Number(r.o_coins); if (typeof W !== "undefined" && W.wallet) W.wallet.coins = coins; const b = document.querySelector("#lt-shop .sh-bal b"); if (b) b.textContent = coins.toLocaleString("en-US"); }
-      if (r.o_status === "no_coins") { draw(); return toast(L3("🪙 کۆینت بەس نییە", "🪙 Not enough coins", "🪙 لا تكفي العملات")); }
-      if (r.o_status !== "ok" && r.o_status !== "owned") { draw(); return toast(t("error") + r.o_status); }
-      owned.add(id); await wear(id);
     }
     async function wear(id, btn) {
       if (btn) btn.disabled = true;
       const { data, error } = await sb.rpc("set_id_tag", { p_tag: id || "" });
-      if (error || (data !== "ok" && data !== "off")) { if (box.isConnected) draw(); return toast(t("error") + (error?.message || data || "")); }
+      if (error || (data !== "ok" && data !== "off")) { if (box.isConnected) draw(); return toast(data === "need_special_id" || data === "not_owned" ? NEED() : t("error") + (error?.message || data || "")); }
       mine = id || null; if (box.isConnected) draw();
       window.PeopleSearch?.tagChanged?.(mine);
       toast(id ? L3("🪪 ئێستا لە پشت ID ـەکەتە", "🪪 It is behind your ID now", "🪪 أصبحت خلف معرّفك") : L3("باکگراوندەکە لابرا", "Background taken off", "تمت إزالة الخلفية"));
     }
     draw();
-    try { const w = typeof loadWallet === "function" ? await loadWallet() : null; coins = w ? Number(w.coins || 0) : null; } catch {}
     if (!loaded) { const before = pick; await loadMine(); if (mine && before === TAGS[1].id && pick === before) pick = mine; }
     if (box.isConnected) draw();
   }
@@ -163,5 +155,5 @@ canvas.idt,.idt-card canvas{background:none!important;border-radius:0}
 .idt-card.on{border-color:#f5c95a;box-shadow:0 0 0 1.5px #f5c95a}`;
   document.head.appendChild(css);
 
-  window.IdTags = { TAGS, PRICE, has: (id) => !!byId(id), ready: engine, render, clear, renderShop };
+  window.IdTags = { TAGS, has: (id) => !!byId(id), ready: engine, render, clear, renderShop };
 })();

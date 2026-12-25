@@ -5,6 +5,18 @@ const TAU=Math.PI*2,sin=Math.sin,cos=Math.cos,rnd=i=>{const v=sin(i*12.9898+4.1)
 if(!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(a,b,w,h,r){r=Math.min(r,w/2,h/2);this.moveTo(a+r,b);this.arcTo(a+w,b,a+w,b+h,r);this.arcTo(a+w,b+h,a,b+h,r);this.arcTo(a,b+h,a,b,r);this.arcTo(a,b,a+w,b,r);this.closePath()};
 const CX=150,CY=45,HW=106,HH=19;
 const lin=(x,a,b,c,d,s)=>{const g=x.createLinearGradient(a,b,c,d);s.forEach((q,i)=>Array.isArray(q)?g.addColorStop(...q):g.addColorStop(i/(s.length-1),q));return g};
+/* 🪪 the tag is as wide as its number needs: a short ID gets a short tag.
+   The drawings keep their full-size coordinates; the whole picture is pressed together sideways (x.q = how much),
+   and every ornament (anything placed with translate / arc / ellipse / dot / spark) is opened again, so a rose stays round. */
+let hw=HW;
+const P2=CanvasRenderingContext2D.prototype;
+const prep=x=>{x.q=1;if(x.qs){x.qs.length=0;return}x.qs=[];
+  x.save=()=>{x.qs.push(x.q);P2.save.call(x)};x.restore=()=>{if(x.qs.length)x.q=x.qs.pop();P2.restore.call(x)};
+  x.translate=(a,b)=>{P2.translate.call(x,a,b);if(x.q!==1){P2.scale.call(x,1/x.q,1);x.q=1}};
+  for(const m of['arc','ellipse'])x[m]=(a,b,...r)=>{if(x.q===1)return P2[m].call(x,a,b,...r);x.save();x.translate(a,b);P2[m].call(x,0,0,...r);x.restore()}};
+const press=(x,s)=>{P2.translate.call(x,CX,0);P2.scale.call(x,s,1);P2.translate.call(x,-CX,0)};
+/* draw f at its true size around the middle */
+const flat=(x,f)=>{x.save();if(x.q!==1){press(x,1/x.q);x.q=1}f();x.restore()};
 let SHAPE;
 const SHAPES={
 hex(x,w,h){for(const[a,b]of[[-w+13,-h],[w-13,-h],[w+4,0],[w-13,h],[-w+13,h],[-w-4,0]])x.lineTo(CX+a,CY+b)},
@@ -14,18 +26,21 @@ plaque(x,w,h){const r=8,l=CX-w,R=CX+w,u=CY-h,d=CY+h;x.moveTo(l+r,u);x.lineTo(R-r
 leaf(x,w,h){const a=CX-w-8,b=CX+w+8;x.moveTo(a,CY);x.bezierCurveTo(a+20,CY-h*.5,a+30,CY-h,a+56,CY-h);x.lineTo(b-56,CY-h);x.bezierCurveTo(b-30,CY-h,b-20,CY-h*.5,b,CY);x.bezierCurveTo(b-20,CY+h*.5,b-30,CY+h,b-56,CY+h);x.lineTo(a+56,CY+h);x.bezierCurveTo(a+30,CY+h,a+20,CY+h*.5,a,CY)},
 label(x,w,h){const l=CX-w,R=CX+w;x.moveTo(l+12,CY-h);x.lineTo(R-12,CY-h);x.bezierCurveTo(R-2,CY-h,R-10,CY-3,R+7,CY);x.bezierCurveTo(R-10,CY+3,R-2,CY+h,R-12,CY+h);x.lineTo(l+12,CY+h);x.bezierCurveTo(l+2,CY+h,l+10,CY+3,l-7,CY);x.bezierCurveTo(l+10,CY-3,l+2,CY-h,l+12,CY-h)},
 cloud(x,w,h){const n=8,s=2*(w-h+4)/n,l=CX-w+h-4;for(let i=0;i<n;i++)x.ellipse(l+(i+.5)*s,CY-h+4,s/2,4+3*(i%2),0,Math.PI,0);x.arc(CX+w-h+4,CY,h-4,-Math.PI/2,Math.PI/2);for(let i=n-1;i>=0;i--)x.ellipse(l+(i+.5)*s,CY+h-4,s/2,6-2*(i%2),0,0,Math.PI);x.arc(l,CY,h-4,Math.PI/2,Math.PI*1.5)}};
-const pillPath=(x,g=0)=>{const w=HW+g,h=HH+g;x.beginPath();if(SHAPE){SHAPES[SHAPE](x,w,h);x.closePath();return}x.moveTo(CX-w+h,CY-h);x.lineTo(CX+w-h,CY-h);x.arc(CX+w-h,CY,h,-Math.PI/2,Math.PI/2);x.lineTo(CX-w+h,CY+h);x.arc(CX-w+h,CY,h,Math.PI/2,Math.PI*1.5);x.closePath()};
+const pillPath=(x,g=0)=>flat(x,()=>tagPath(x,g));
+const tagPath=(x,g)=>{const w=hw+g,h=HH+g;x.beginPath();if(SHAPE){SHAPES[SHAPE](x,w,h);x.closePath();return}x.moveTo(CX-w+h,CY-h);x.lineTo(CX+w-h,CY-h);x.arc(CX+w-h,CY,h,-Math.PI/2,Math.PI/2);x.lineTo(CX-w+h,CY+h);x.arc(CX-w+h,CY,h,Math.PI/2,Math.PI*1.5);x.closePath()};
 /* a point walking round the tag: v 0…1, clockwise from the top left */
-const walk=(v,g=0)=>{const w=HW+g,h=HH+g,a=2*(w-h),q=Math.PI*h,L=2*a+2*q;let s=fr(v)*L;if(s<a)return[CX-w+h+s,CY-h];s-=a;if(s<q){const k=-Math.PI/2+s/h;return[CX+w-h+cos(k)*h,CY+sin(k)*h]}s-=q;if(s<a)return[CX+w-h-s,CY+h];s-=a;const k=Math.PI/2+s/h;return[CX-w+h+cos(k)*h,CY+sin(k)*h]};
-const dot=(x,a,b,r,c,o=1)=>{x.globalAlpha=o;const g=x.createRadialGradient(a,b,0,a,b,r);g.addColorStop(0,c);g.addColorStop(1,c+'00');x.fillStyle=g;x.fillRect(a-r,b-r,2*r,2*r);x.globalAlpha=1};
-const spark=(x,a,b,r,c,o=1)=>{if(o<=.02)return;x.globalAlpha=o;x.fillStyle=c;x.beginPath();x.moveTo(a,b-r);x.quadraticCurveTo(a,b,a+r,b);x.quadraticCurveTo(a,b,a,b+r);x.quadraticCurveTo(a,b,a-r,b);x.quadraticCurveTo(a,b,a,b-r);x.fill();x.globalAlpha=1};
-const fill=(x,s,edge,glow)=>{x.save();pillPath(x);x.shadowColor=glow;x.shadowBlur=x.k*9;x.fillStyle=lin(x,CX-HW,CY-HH,CX+HW,CY+HH,s);x.fill();x.restore();x.save();pillPath(x);x.clip();x.fillStyle=lin(x,0,CY-HH,0,CY+HH,[[0,'#ffffff66'],[.45,'#ffffff0d'],[1,'#ffffff00']]);x.fillRect(0,0,300,90);x.restore();x.lineWidth=1;x.strokeStyle=lin(x,CX-HW,CY-HH,CX+HW,CY+HH,edge);pillPath(x);x.stroke()};
+const walk=(v,g=0)=>{const[a,b]=round(v,g);return[CX+(a-CX)*HW/hw,b]};
+const round=(v,g)=>{const w=hw+g,h=HH+g,a=2*(w-h),q=Math.PI*h,L=2*a+2*q;let s=fr(v)*L;if(s<a)return[CX-w+h+s,CY-h];s-=a;if(s<q){const k=-Math.PI/2+s/h;return[CX+w-h+cos(k)*h,CY+sin(k)*h]}s-=q;if(s<a)return[CX+w-h-s,CY+h];s-=a;const k=Math.PI/2+s/h;return[CX-w+h+cos(k)*h,CY+sin(k)*h]};
+const dot=(x,a,b,r,c,o=1)=>{if(x.q!==1){x.save();x.translate(a,b);dot(x,0,0,r,c,o);x.restore();x.globalAlpha=1;return}x.globalAlpha=o;const g=x.createRadialGradient(a,b,0,a,b,r);g.addColorStop(0,c);g.addColorStop(1,c+'00');x.fillStyle=g;x.fillRect(a-r,b-r,2*r,2*r);x.globalAlpha=1};
+const spark=(x,a,b,r,c,o=1)=>{if(o<=.02)return;if(x.q!==1){x.save();x.translate(a,b);spark(x,0,0,r,c,o);x.restore();x.globalAlpha=1;return}x.globalAlpha=o;x.fillStyle=c;x.beginPath();x.moveTo(a,b-r);x.quadraticCurveTo(a,b,a+r,b);x.quadraticCurveTo(a,b,a,b+r);x.quadraticCurveTo(a,b,a-r,b);x.quadraticCurveTo(a,b,a,b-r);x.fill();x.globalAlpha=1};
+const fill=(x,s,edge,glow)=>flat(x,()=>{x.save();pillPath(x);x.shadowColor=glow;x.shadowBlur=x.k*9;x.fillStyle=lin(x,CX-hw,CY-HH,CX+hw,CY+HH,s);x.fill();x.restore();x.save();pillPath(x);x.clip();x.fillStyle=lin(x,0,CY-HH,0,CY+HH,[[0,'#ffffff66'],[.45,'#ffffff0d'],[1,'#ffffff00']]);x.fillRect(0,0,300,90);x.restore();x.lineWidth=1;x.strokeStyle=lin(x,CX-hw,CY-HH,CX+hw,CY+HH,edge);pillPath(x);x.stroke()});
 const inside=(x,f)=>{x.save();pillPath(x,-.5);x.clip();f();x.restore()};
 const F={c:'700 F Cinzel,Georgia,serif',m:'400 F Marcellus,Georgia,serif',q:'700 F Quicksand,Arial,sans-serif'};
-function number(x,t,d,text){let fs=d.fs||23;const font=s=>F[d.f||'c'].replace('F',s+'px');x.textBaseline='middle';x.direction='ltr';x.textAlign='left';x.font=font(fs);let w=x.measureText(text).width,g=6,iw;const max=d.max||154;x.font=font(fs*.56);iw=x.measureText('ID').width;const all=w+g+iw;if(all>max){fs*=max/all;g*=max/all;x.font=font(fs*.56);iw=x.measureText('ID').width;x.font=font(fs);w=x.measureText(text).width}
+function measure(x,d,text){let fs=d.fs||23;const font=s=>F[d.f||'c'].replace('F',s+'px');x.font=font(fs);let w=x.measureText(text).width,g=6,iw;const max=d.max||154;x.font=font(fs*.56);iw=x.measureText('ID').width;const all=w+g+iw;if(all>max){fs*=max/all;g*=max/all;x.font=font(fs*.56);iw=x.measureText('ID').width;x.font=font(fs);w=x.measureText(text).width}return{fs,font,w,g,iw,max}}
+function number(x,t,d,text,{fs,font,w,g,iw}){x.textBaseline='middle';x.direction='ltr';x.textAlign='left';
   const X=CX+(d.dx||0)-(w+g+iw)/2,y=CY+1.2;x.font=font(fs*.56);x.fillStyle=d.id;x.fillText('ID',X,y+fs*.1);x.font=font(fs);const a=X+iw+g;x.save();x.shadowColor=d.sh;x.shadowBlur=x.k*2.2;x.shadowOffsetY=x.k*.5;x.restore();
   const p=fr(t/3.4)*1.9-.45,c=a+w*p;x.fillStyle=lin(x,c-16,y-8,c+16,y+8,[[0,'#ffffff00'],[.5,d.shine||{'#9a6cc4':'#ff8ede','#c76a8c':'#ff94b0','#b8688a':'#ff94c0','#b48c68':'#eab868','#6c9ccc':'#74ccff','#9c88b8':'#d0a4f8'}[d.id]||'#ffffffee'],[1,'#ffffff00']]);const S=x.fillStyle,I=lin(x,0,y-fs*.4,0,y+fs*.4,d.ink),go=MOVE[TAGS.indexOf(d)];let q=a;
-  [...text].forEach((ch,i)=>{const cw=x.measureText(ch).width,m=q+cw/2,e=go(i,t,m),p=y-(e.p||0);q+=cw;x.save();x.globalAlpha=e.o===undefined?1:e.o;x.translate(m,p+(e.y||0));x.rotate(e.r||0);x.scale((e.s||1)*(e.f===undefined?1:e.f),e.s||1);x.translate(-m,-p);x.save();x.shadowColor=d.sh;x.shadowBlur=x.k*2.2;x.shadowOffsetY=x.k*.5;x.fillStyle=I;x.fillText(ch,q-cw,y);x.restore();x.fillStyle=S;x.fillText(ch,q-cw,y);x.restore()})}
+  [...text].forEach((ch,i)=>{const cw=x.measureText(ch).width,m=q+cw/2,e=go(i,t,CX+(m-CX)*HW/hw),p=y-(e.p||0);q+=cw;x.save();x.globalAlpha=e.o===undefined?1:e.o;x.translate(m,p+(e.y||0));x.rotate(e.r||0);x.scale((e.s||1)*(e.f===undefined?1:e.f),e.s||1);x.translate(-m,-p);x.save();x.shadowColor=d.sh;x.shadowBlur=x.k*2.2;x.shadowOffsetY=x.k*.5;x.fillStyle=I;x.fillText(ch,q-cw,y);x.restore();x.fillStyle=S;x.fillText(ch,q-cw,y);x.restore()})}
 /* how the digits of each tag move: i = which digit, t = seconds, m = where it stands */
 const step=(t,len,i,gap,take)=>Math.min(1,Math.max(0,(fr(t/len)*len-i*gap)/take));
 const MOVE=[
@@ -86,9 +101,9 @@ const TAGS=[
 const WAVE={3:[4.6,.030,3.4],5:[3.6,.036,2.8],11:[4.2,.024,3]},LIVE=[[1.8,.012,.02,2],[0,0,.035,3],[1.6,.014,.02,1.8],0,[3.2,.03,.012,1.7],0,[1.4,.028,.015,1.9],[1.2,.03,.01,2.6],[2.4,0,.03,2.2],[1.2,.012,.03,2.4],[3.4,.03,.01,1.5]];
 let spare;
 function draw(c,d,t,text){const n=TAGS.indexOf(d),wave=WAVE[n];SHAPE=d.shape;let on=c;if(wave){spare=spare||document.createElement('canvas');if(spare.width!==c.width||spare.height!==c.height){spare.width=c.width;spare.height=c.height}on=spare}
-  const x=on.getContext('2d'),k=c.width/300;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.setTransform(k,0,0,k,0,0);x.k=k;
+  const x=on.getContext('2d'),k=c.width/300;prep(x);const m=measure(x,d,text);hw=Math.min(HW,Math.max(54,(m.w+m.g+m.iw-m.max)/2+HW));const s=hw/HW,art=f=>{x.save();if(s!==1){press(x,s);x.q=s}f(x,t*1.5);x.restore()};x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.setTransform(k,0,0,k,0,0);x.k=k;
   if(!wave){const[h,r,s,v]=LIVE[n];x.translate(CX,CY+h*sin(t*v));x.rotate(r*sin(t*v*.8+1));const g=1+s*sin(t*v+.6);x.scale(g,g);x.translate(-CX,-CY)}
-  x.save();d.back(x,t*1.5);x.restore();x.save();d.front(x,t*1.5);x.restore();x.save();number(x,t,d,text);x.restore();
+  art((a,b)=>d.back(a,b));art((a,b)=>d.front(a,b));x.save();number(x,t,d,text,m);x.restore();
   if(wave){const y=c.getContext('2d'),w=6;y.setTransform(1,0,0,1,0,0);y.clearRect(0,0,c.width,c.height);for(let a=0;a<c.width;a+=w)y.drawImage(spare,a,0,w,c.height,a,wave[0]*k*sin(a/k*wave[1]*1.6-t*wave[2]),w,c.height)}}
-window.Fine={TAGS,draw,kit:{TAU,sin,cos,rnd,fr,ease,CX,CY,HW,HH,lin,walk,dot,spark,fill,inside,leaf,petal,step,MOVE,WAVE,LIVE}};
+window.Fine={TAGS,draw,kit:{flat,cut:()=>HW-hw,TAU,sin,cos,rnd,fr,ease,CX,CY,HW,HH,lin,walk,dot,spark,fill,inside,leaf,petal,step,MOVE,WAVE,LIVE}};
 }

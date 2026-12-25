@@ -104,7 +104,7 @@
     const go = (p) => {
       niPage = p; seg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.np2 === p)); pages.forEach((x) => { x.hidden = x.dataset.page !== p; });
       if (p !== "tags") pages[0].innerHTML = "";
-      else (idCache.has(me.id) ? Promise.resolve(idCache.get(me.id)) : pidQ).then((pid) => { if (niPage === "tags" && pages[0].isConnected) IdTags.renderShop(pages[0], pid); });
+      else (idCache.has(me.id) ? Promise.resolve(idCache.get(me.id)) : pidQ).then((pid) => { if (niPage === "tags" && pages[0].isConnected) IdTags.renderShop(pages[0], pid, () => go("ids")); });
     };
     if (two) { seg.addEventListener("click", (e) => { const b = e.target.closest("[data-np2]"); if (b && b.dataset.np2 !== niPage) go(b.dataset.np2); }); go(niPage); }
     const [list, pid] = await Promise.all([sb.rpc("list_nice_ids"), pidQ]);
@@ -127,6 +127,7 @@
         idCache.set(me.id, Number(id));
         toast(t("ps_bought", { id }));
         if (typeof loadWallet === "function") loadWallet().catch(() => {});
+        niPage = "tags";   // 🎁 the 50 backgrounds are free now: show them at once
         closeSheet(); openNiceIds();
       } else { b.disabled = false; toast(r.o_status === "no_coins" ? t("ps_noCoins") : t("ps_sold")); if (r.o_status === "sold") { closeSheet(); openNiceIds(); } }
     });

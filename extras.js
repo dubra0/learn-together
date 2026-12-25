@@ -2,7 +2,7 @@
    Learn Together — extras (needs supabase/update-53-chat-profile-plus.sql for the 💬/👤 parts)
    🎙️ live:    🛡️ room assistants (up to 2) · 📨 invite friends to the live · 📊 report when the live ends
    💬 chat:    ↩️ swipe to reply · ↪️ forward · ⏱️ disappearing messages · 🎁 gifts in chat · 🎨 chat backgrounds
-   👤 profile: ✨ animated background (VIP) · 💞 CP couples
+   👤 profile: 💞 CP couples
    Uses globals from app.js / wallet.js: sb, me, profile, lk, currentRoom, amHost, hostAction, sendControl, hostParticipant,
    allParticipants, renderPeople, addSystem, openSheet, closeSheet, toast, t, esc, avHtml, uiLang, mutualFriends,
    loadProfiles, profileCache, getProfile, dmWith, dmCanSend, appendDm, joinRoom, openProfilePage, loadCatalog, loadWallet, W.
@@ -397,23 +397,16 @@
   }
 
   /* =================================================================
-     👤 PROFILE: ✨ animated background (VIP) · 💞 CP
+     👤 PROFILE: 💞 CP
      ================================================================= */
   async function profileExtras(root, p, isMe) {
     if (!root || !p?.id || !(await hasV53())) return;
-    const [fx, cp, inbox] = await Promise.all([
-      sb.rpc("cover_fx_of", { p_user: p.id }).then((r) => r.data === true, () => false),
+    const [cp, inbox] = await Promise.all([
       sb.rpc("cp_of", { p_user: p.id }).then((r) => (Array.isArray(r.data) ? r.data[0] : r.data) || null, () => null),
       isMe ? sb.rpc("cp_inbox").then((r) => r.data || [], () => []) : Promise.resolve([]),
     ]);
     if (root._p !== p) return;
-    // ✨
-    const cover = root.querySelector(".pf2-cover");
-    if (cover && fx && !cover.classList.contains("x-fx")) {
-      cover.classList.add("x-fx");
-      for (let i = 0, s = 7; i < 12; i++) { s = (s * 16807) % 2147483647; const sp = document.createElement("i"); sp.className = "x-sp"; sp.style.left = (s % 100) + "%"; sp.style.top = (55 + (s % 40)) + "%"; sp.style.animationDelay = (i * 0.5) + "s"; cover.appendChild(sp); }
-    }
-    root.querySelectorAll(".x-cp, .x-me-row").forEach((x) => x.remove());
+    root.querySelectorAll(".x-cp").forEach((x) => x.remove());
     const head = root.querySelector(".pf2-head"); if (!head) return;
     let html = "";
     // 💞 their couple
@@ -435,8 +428,6 @@
         return `<div class="x-cp"><div class="pair">${avHtml(o.name, o.avatar_url, "md")}<span class="hrt">💍</span></div><b dir="auto">${esc(L(`${o.name} داوای CP ی لێکردوویت`, `${o.name} asked you to be a CP couple`, `${o.name} طلب منك CP`))}</b>
           <div class="acts"><button class="btn" type="button" data-xcpy="${esc(r.from_id)}">💞 ${esc(L("قبووڵ", "Accept", "قبول"))}</button><button class="btn ghost" type="button" data-xcpn="${esc(r.from_id)}">${esc(L("نا", "No", "لا"))}</button></div></div>`; }).join("");
     }
-    // ✨ switch on my own page
-    if (isMe) html += `<div class="x-me-row"><span class="n">✨ ${esc(L("باکگراوندی جووڵاو", "Animated background", "خلفية متحركة"))}<span class="x-prem">VIP</span></span><button class="x-sw${fx ? " on" : ""}" type="button" id="x-fx-sw" aria-label="animated background"></button></div>`;
     if (!html) return;
     head.insertAdjacentHTML("afterend", html);
     root.querySelector("[data-xcpo]")?.addEventListener("click", () => openProfilePage(cp.partner));
@@ -461,16 +452,6 @@
       toast(data === "paired" ? L("💞 ئێستا جووتن!", "💞 You are a couple now!", "💞 أصبحتما ثنائياً!") : data === "busy" ? L("یەکێکتان پێشتر جووتی هەیە", "One of you already has a CP", "أحدكما لديه CP") : L("ڕەت کرایەوە", "Declined", "تم الرفض"));
       profileExtras(root, p, isMe);
     }));
-    root.querySelector("#x-fx-sw")?.addEventListener("click", async (e) => {
-      const sw = e.currentTarget, on = !sw.classList.contains("on");
-      const { data, error } = await sb.rpc("set_cover_fx", { p_on: on });
-      if (error) return toast(t("error") + error.message);
-      if (data === "vip_only") { toast(L("👑 بۆ ئەمە پێویستە چوارچێوەیەکی VIP ت هەبێت", "👑 You need a VIP frame for this", "👑 تحتاج إطار VIP")); window.VipFrames?.openShop?.(); return; }
-      sw.classList.toggle("on", on);
-      const cv = root.querySelector(".pf2-cover");
-      if (cv && !on) { cv.classList.remove("x-fx"); cv.querySelectorAll(".x-sp").forEach((x) => x.remove()); }
-      else profileExtras(root, p, isMe);
-    });
   }
 
   window.Extras = { isMod, hostButtons, modButtons, wireProfileSheet, onModAct, chatCard, decorate, sendExtra, dmOpen, forward, profile: profileExtras };
