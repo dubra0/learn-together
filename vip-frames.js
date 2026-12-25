@@ -176,13 +176,14 @@
       const v = f.v; if (!v.src || v.readyState < 2) continue;
       if (v.paused && now2 - f.ask > 1500) { f.ask = now2; v.play()?.catch(() => {}); }
       if (!f.go && v.currentTime < .12) continue;   // its first picture is not really there yet (an iPhone saving its battery may say no: then the picture stands still)
-      if (v.currentTime === f.t && list.every((p) => p.on)) continue;
+      // ⚡ the videos have 30 pictures a second at most: a 60 or 120 Hz screen drew every picture 2–4 times before
+      if ((v.currentTime === f.t || now2 - f.at < 26) && list.every((p) => p.on)) continue;
       if (!glStart()) continue;
       try {
         if (glLast !== f) { glLast = f; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array(4)); }   // never a moment of somebody else's frame
         const s = v.videoWidth; gl.viewport(0, 0, s, s); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v); gl.drawArrays(gl.TRIANGLES, 0, 3);
         for (const p of list) { const w = p.cv.width; p.x.clearRect(0, 0, w, w); p.x.drawImage(glCv, 0, BIG - s, s, s, 0, 0, w, w); if (!p.on) { p.on = true; p.cv.previousElementSibling?.remove(); } }
-        f.t = v.currentTime;
+        f.t = v.currentTime; f.at = now2;
       } catch (e) { console.warn(e); }
     }
     if (players.size) playRaf = requestAnimationFrame(playLoop); else for (const f of films.values()) f.v.pause();
@@ -225,7 +226,7 @@
   /* ---------- draw a frame around an avatar ---------- */
   function overlay(host, av, code, isLive) {
     let ov = host.querySelector(":scope > .vfx");
-    if (!code) { if (ov) { ov.remove(); host.classList.remove("vfj"); } return; }
+    if (!code) { if (ov) { ov.remove(); host.classList.remove("vfj"); host.style.marginBottom = ""; } return; }
     // ⚡ already there with the same frame: nothing to do (measuring the page on every change made phones slow)
     if (ov && ov.dataset.code === code) { if (ov.dataset.w !== String(av.offsetWidth)) place(ov, av); return; }
     ov?.remove();
@@ -256,6 +257,8 @@
     ov.style.width = ov.style.height = size + "px";
     ov.style.left = (cx - size / 2) + "px";
     ov.style.top = (cy - size / 2 + yo) + "px";
+    // 🪪 on a profile the frame reaches far below the photo: the ID and the buttons under it move down, so nothing is hidden
+    if (host.classList.contains("pf2-av")) host.style.marginBottom = Math.max(0, Math.round(cy + size / 2 + yo - host.offsetHeight - 12)) + "px";
   }
   let lastSheetId = null;
   function targets() {
@@ -432,6 +435,7 @@
   const css = document.createElement("style");
   css.textContent = `
 .vfx{position:absolute;pointer-events:none;overflow:hidden;z-index:3}
+.pf2-idline{position:relative;z-index:4}
 .vf-still{position:absolute;inset:0;background-size:100% 100%;background-repeat:no-repeat}
 .vfx .vf-still+canvas{background:none}
 .vfx canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
