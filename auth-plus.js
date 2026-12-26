@@ -1,9 +1,9 @@
 /* 🔐 Sign in first — nobody enters without a real account.
    🌍 "Golden world" page: a slowly turning golden globe, greetings fly from city to city.
    Ways in: ✉️ email + 6-digit code · 🔑 email + password · 🍏 Apple (iPhone app) · G Google (website, Android, iPhone).
-   Password: after a code sign-in the person may choose one ("Not now" is fine). Forgotten → a code to the email, then a new one.
+   Password: a new person may choose one after the code ("Not now" is fine). Forgotten → a code to the email, then a new one.
    A new person then picks a photo + name and gives their date of birth (18+ only, checked by the server: update-44).
-   People who already have an account keep it; nothing changes for them.
+   People who already have an account go straight in: they never see the registration form.
    Supabase setup (once): Email provider ON, email templates show {{ .Token }}, custom SMTP (Resend);
    Google provider ON (+ set GOOGLE_ON below to true); URL Configuration → Redirect URLs has the site address. */
 (() => {
@@ -531,8 +531,22 @@
   // signed in with a real account (not an anonymous one)?
   const realUser = (u) => !!u && !u.is_anonymous;
   const HOW = { apple: "Apple", google: "Google", email: "Email" };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // does this account have a profile already? The registration form is only for people of whom the server clearly says "new":
+  // no answer (weak internet) is asked again, it never means "new"
+  async function findProfile() {
+    for (let i = 0; i < 6; i++) {
+      await loadMyProfile();
+      if (profile) return true;
+      const { data, error } = await sb.from("profiles").select("id").eq("id", me.id).maybeSingle();
+      if (!error && !data) return false;
+      await sleep(500 * (i + 1));
+    }
+    throw new Error("no internet");
+  }
+  let asked = "";   // the account that is filling the registration form now
   function toProfile(user, name) {
-    loadFonts();
+    loadFonts(); asked = user?.id || "";
     scr.classList.remove("ap-auth"); globe.to("form");
     const prov = (user?.app_metadata?.provider || (user?.identities || [])[0]?.provider || "email");
     $("ap-who").hidden = false;
@@ -546,15 +560,15 @@
   // after any sign-in: the welcome moment, then an existing person goes straight in and a new person fills the profile
   async function signedIn(name) {
     flow = true;
-    document.activeElement?.blur?.();
+    loadFonts(); document.activeElement?.blur?.();
     go("ap-in");
-    const moment = new Promise((r) => { setTimeout(r, globe.calm() ? 1000 : 2400); $("ap-in").addEventListener("click", r, { once: true }); });
+    const from = Date.now(), tap = new Promise((r) => $("ap-in").addEventListener("click", r, { once: true }));
     try {
       const { data } = await sb.auth.getUser();
       me = data?.user || me;
-      await loadMyProfile();
-      await moment;
-      if (profile) { store.set("onboarded", "1"); return enterApp(); }
+      const known = await findProfile();
+      await Promise.race([tap, sleep((globe.calm() ? 900 : known ? 1200 : 2400) - (Date.now() - from))]);
+      if (known) { store.set("onboarded", "1"); return enterApp(); }
       toProfile(me, name);
     } catch (err) { go("ap-start"); toast(t("ap_fail") + (err?.message || err)); }
     finally { flow = false; }
@@ -627,7 +641,7 @@
   const errMsg = (err) => (blocked(err) ? t("ap_blocked") : /rate|too many|seconds/i.test(err?.message || "") ? t("ap_wait") : t("ap_fail") + (err?.message || err));
   function typedEmail() {
     const v = $("ap-em").value.trim().toLowerCase(), ok = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
-    $("ap-em-err").textContent = ok ? "" : t("ap_emBad");
+    $("ap-em-err").textContent = ok ? "" : t(v ? "ap_emBad" : "ap_emT");
     if (!ok) $("ap-em").focus();
     return ok ? v : "";
   }
@@ -669,17 +683,19 @@
     if (checking) return;
     checking = flow = true; $("ap-c-err").textContent = "";
     const { data, error } = await sb.auth.verifyOtp({ email, token: $("ap-c").value, type: "email" });
-    checking = false;
     if (error) {
-      flow = false;
+      checking = flow = false;
       $("ap-c-err").textContent = blocked(error) ? t("ap_blocked") : /rate|too many/i.test(error.message) ? t("ap_wait") : t("ap_codeBad");
       $("ap-boxes").classList.add("no"); setTimeout(() => $("ap-boxes").classList.remove("no"), 450);
       $("ap-c").value = ""; drawCode(); $("ap-c").focus(); return;
     }
     clearInterval(timer); sentAt = left = 0;
     me = data?.user || me;
-    if (!reset && me?.user_metadata?.has_password) return signedIn("");
-    // no password yet (may be skipped), or it was forgotten → choose one
+    // someone who already has an account goes straight in, with no question. Only a new person is asked to choose a password
+    // (may be skipped), and someone who forgot it chooses a new one
+    const known = reset ? false : await findProfile().catch(() => true);
+    checking = false;
+    if (!reset && (known || me?.user_metadata?.has_password)) return signedIn("");
     word("ap-new-t", reset ? "ap_newT2" : "ap_newT"); $("ap-later").hidden = reset;
     $("ap-np-em").value = email; $("ap-np").value = ""; $("ap-np-err").textContent = ""; go("ap-new");
   }
@@ -745,9 +761,19 @@
     let user = null;
     try { user = (await sb.auth.getSession()).data.session?.user || null; } catch {}
     if (flow) return;
-    if (realUser(user)) {
-      if (!profile) toProfile(user, "");
-    } else { loadFonts(); go("ap-start"); }
+    if (!realUser(user)) { asked = ""; loadFonts(); go("ap-start"); return; }
+    if (profile || asked === user.id) return;
+    // signed in, and the profile is not here yet. While the app is still opening it looks for the profile itself (app.js init);
+    // if this page has to be shown after all, it is the welcome, never the registration form, until we know
+    if (scr.hidden) { go("ap-in"); return; }
+    me = me || user;
+    await signedIn("");
   }
-  const ready = setInterval(() => { if (typeof sb !== "undefined" && sb) { clearInterval(ready); decide(); sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" && !profile) decide(); }); } }, 50);
+  function begin() {
+    if (typeof sb === "undefined" || !sb) return setTimeout(begin, 50);
+    decide();
+    sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" && !profile) setTimeout(decide, 0); });   // not inside the callback: supabase waits for it
+    new MutationObserver(() => { if (!scr.hidden) decide(); }).observe(scr, { attributes: true, attributeFilter: ["hidden"] });
+  }
+  begin();
 })();

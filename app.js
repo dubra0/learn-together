@@ -219,6 +219,7 @@ async function init() {
     if (ue || !u?.user) { await sb.auth.signOut().catch(() => {}); }
     else { me = u.user; await loadMyProfile(); }
   }
+  await pageReady;   // the sign-in page (auth-plus.js) is read first: the old registration form never shows for a moment
   if (me && profile) return enterApp();
   if (!store.get("onboarded")) { obIndex = 0; renderOnboarding(); show("screen-onboarding"); }
   else show("screen-name");
