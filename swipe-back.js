@@ -12,6 +12,8 @@
     const sheet = document.getElementById("sheet");
     if (sheet && !sheet.hidden) { orig.closeSheet(); return true; }
     const scr = currentScreen();
+    // the steps of the sign-in page (email, code): the phone's Back presses their own ‹ button
+    if (scr?.id === "screen-name") { const s = [...scr.querySelectorAll(".ap-back")].find(visible); if (s) s.click(); return !!s; }
     if (!scr || !SUB.test(scr.id)) return false;
     const b = scr.id === "screen-room" ? document.getElementById("room-back")
       : [...scr.querySelectorAll("[data-back], #fw-back, #pf-back, #dm-back")].find(visible);
