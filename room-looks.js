@@ -257,7 +257,23 @@
 .rl-tabs button{border:0;border-radius:12px;min-height:44px;padding:0 4px;background:#17302a;color:#eaf6f2;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
 .rl-tabs button[aria-pressed="true"]{background:#ffd76a;color:#2a1800}
 #screen-room.rl-on > .stage-head,#screen-room.rl-on > .stage-body,#screen-room.rl-on > .s-bottom{position:relative;z-index:1}
+#screen-room.rl-on > .ll-row{position:relative;z-index:1}
 #screen-room.video-mode > .rl-fx{display:none}
+/* 💬 comments stay easy to read over any picture: a nearly solid dark bubble and clear white writing.
+   (No glass blur here: it is heavy over a moving picture, and some phones then don't draw the bubble at all) */
+#screen-room.rl-on:not(.video-mode) .smsg .bub{background:rgba(14,8,24,.78);backdrop-filter:none;-webkit-backdrop-filter:none;border:1px solid rgba(255,255,255,.16);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.28)}
+#screen-room.rl-on:not(.video-mode) .smsg.mine .bub{background:linear-gradient(rgba(226,182,90,.24),rgba(226,182,90,.24)),rgba(14,8,24,.8);border-color:rgba(226,182,90,.6)}
+#screen-room.rl-on:not(.video-mode) .smsg.vip .bub{background:linear-gradient(90deg,rgba(217,119,6,.5),rgba(217,119,6,.08)),rgba(14,8,24,.8);border-color:rgba(250,204,21,.6)}
+#screen-room.rl-on:not(.video-mode) .smsg.sys .bub{background:rgba(14,8,24,.66);color:rgba(255,255,255,.92);border:0;box-shadow:none}
+#screen-room.rl-on:not(.video-mode) .smsg.sys.gift .bub{background:linear-gradient(90deg,#a81c5e,#5b2bb0);color:#fde68a}
+#screen-room.rl-on:not(.video-mode) .smsg.sys.red .bub{background:#8f1d1d;color:#fff}
+#screen-room.rl-on:not(.video-mode) .smsg.sys.lvup .bub{background:linear-gradient(90deg,#15803d,#0f3d26);color:#fff}
+#screen-room.rl-on:not(.video-mode) .s-chat .smsg{animation-name:rlchat}
+@keyframes rlchat{from{transform:translateY(14px)}}
+#screen-room.rl-on:not(.video-mode) .smsg .quote{color:rgba(255,255,255,.82)}
+#screen-room.rl-on:not(.video-mode) .smsg.sys.gift .gx,#screen-room.rl-on:not(.video-mode) .seat .nm,#screen-room.rl-on:not(.video-mode) .aud-head{text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 8px rgba(0,0,0,.6)}
+#screen-room.rl-on:not(.video-mode) .seat.empty .nm,#screen-room.rl-on:not(.video-mode) .aud-head{color:rgba(255,255,255,.9)}
+#screen-room.rl-on:not(.video-mode) .seat.empty .ring2{background:rgba(14,8,24,.42);border-color:rgba(255,226,160,.6)}
 .rl-star{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff;animation:rltw 2.6s ease-in-out infinite alternate}
 .rl-star.gold{background:#ffd76a;width:3px;height:3px}
 @keyframes rltw{from{opacity:.15}to{opacity:1}}
