@@ -341,7 +341,7 @@ async function load() {
 function loadAnnounce(box) {
   const field = "width:100%;padding:10px;border-radius:12px;border:1px solid var(--line);font:inherit;box-sizing:border-box";
   box.innerHTML = `<div class="card"><b>📣 ناردنی ئاگاداری بۆ هەموو بەکارهێنەران</b>
-    <div class="muted" style="margin:4px 0 10px">دەچێت بۆ هەموو ئەوانەی ئاگادارییان چالاک کردووە (ئەپی Android و ماڵپەڕ). سەرەتا تاقی بکەرەوە بۆ مۆبایلی خۆت.</div>
+    <div class="muted" style="margin:4px 0 10px">دەچێت بۆ هەموو ئەوانەی ئاگادارییان چالاک کردووە (ئەپی iPhone و Android و ماڵپەڕ). سەرەتا تاقی بکەرەوە بۆ مۆبایلی خۆت.</div>
     <input id="an-title" maxlength="60" placeholder="ناونیشان (Learn Together)" dir="auto" style="${field};margin-bottom:8px">
     <textarea id="an-text" maxlength="180" rows="3" placeholder="نامەکە، بۆ نموونە: ژووری نوێی ئینگلیزی ئێستا کراوەیە 🎙️" dir="auto" style="${field};resize:vertical"></textarea>
     <div class="muted" id="an-count" style="text-align:end;font-size:.75rem">0/180</div>
@@ -361,7 +361,8 @@ function loadAnnounce(box) {
       const nice = { not_admin: "تۆ بەڕێوەبەر نیت.", wait_5_min: "تکایە ٥ خولەک چاوەڕێ بکە پێش ناردنی دانەیەکی تر.", bad_kind: "فەنکشنی clever-task ـی نوێ هێشتا Deploy نەکراوە." }[msg] || msg;
       out.innerHTML = `<div class="alert">⚠️ ${esc(nice)}</div>`; return;
     }
-    out.innerHTML = `<div class="alert warn" style="background:#dcfce7;color:#166534;border-color:#bbf7d0">✅ نێردرا بۆ ${nf(data?.sent)} ئامێر${test ? " (تەنها هی خۆت)" : ""}.</div>`;
+    out.innerHTML = `<div class="alert warn" style="background:#dcfce7;color:#166534;border-color:#bbf7d0">✅ نێردرا بۆ ${nf(data?.sent)} ئامێر${test ? " (تەنها هی خۆت)" : ""}.</div>`
+      + (data?.apple ? `<div class="muted" style="margin-top:6px">🍎 iPhone: ${nf(data.apple.sent)} / ${nf(data.apple.phones)}${data.apple.problems?.length ? ` · ⚠️ <span dir="ltr">${esc(data.apple.problems.join(" | "))}</span>` : ""}</div>` : "");
   };
   $("#an-test").onclick = () => send(true);
   $("#an-all").onclick = () => send(false);

@@ -1,17 +1,19 @@
 /* =====================================================================
-   🔔 Notifications inside the Android app (Firebase Cloud Messaging)
-   - the Android app can't use Web Push (push.js), so here the phone gets a Firebase token,
+   🔔 Notifications inside the Android app (Firebase) and the iPhone app (Apple's own service, APNs)
+   - the phone apps can't use Web Push (push.js), so here the phone gets a token from Google / Apple,
      the token is saved in Supabase (claim_push_device), and the server function "clever-task"
-     sends the same notifications through Firebase: follow, live, message, gift
+     sends the same notifications to it: follow, live, message, gift
    - tapping a notification opens the live / chat / profile INSIDE the app (never a browser)
-   - does nothing on the website or in the iPhone app (push.js keeps working there)
+   - does nothing on the website (push.js keeps working there)
    Uses globals from app.js / push.js: sb, me, uiLang, store, toast, t, esc, openDeepLink.
    ===================================================================== */
 "use strict";
 (function () {
   const C = window.Capacitor;
-  const isAndroidApp = (() => { try { return !!C?.isNativePlatform?.() && C.getPlatform() === "android"; } catch { return false; } })();
-  if (!isAndroidApp || !window.Push) return;
+  const platform = (() => { try { return C?.isNativePlatform?.() ? C.getPlatform() : "web"; } catch { return "web"; } })();
+  const isIOS = platform === "ios";
+  if ((platform !== "android" && !isIOS) || !window.Push) return;
+  if (isIOS && !C.Plugins?.PushNotifications) return;   // an older iPhone app without the plugin
 
   // the app has no bundled @capacitor/core, so talk to the native plugin straight through the bridge
   const native = (name) => {
@@ -40,7 +42,7 @@
 
   async function saveToken() {
     if (!token || !signedIn()) return;
-    try { await sb.rpc("claim_push_device", { p_token: token, p_platform: "android", p_lang: lang() }); } catch (e) { console.warn("push token", e); }
+    try { await sb.rpc("claim_push_device", { p_token: token, p_platform: platform, p_lang: lang() }); } catch (e) { console.warn("push token", e); }
   }
 
   // listeners first: a tap that opened the app is kept by Android until we listen
@@ -49,8 +51,8 @@
       await P.addListener("registration", (r) => { token = r?.value || null; saveToken(); });
       await P.addListener("registrationError", (e) => console.warn("push register", e));
       await P.addListener("pushNotificationActionPerformed", (a) => { const u = a?.notification?.data?.url; if (u) openLink(u); });
-      // one loud channel, so notifications pop up at the top of the screen with sound
-      await P.createChannel({ id: "lt_default", name: "Learn Together", description: "Live, messages, gifts, follows", importance: 5, visibility: 1, vibration: true });
+      // Android: one loud channel, so notifications pop up at the top of the screen with sound (iPhone has no channels)
+      if (!isIOS) await P.createChannel({ id: "lt_default", name: "Learn Together", description: "Live, messages, gifts, follows", importance: 5, visibility: 1, vibration: true });
     } catch (e) { console.warn("push setup", e); }
   })();
 
@@ -83,6 +85,10 @@
   async function ask() {
     if ((await permission(false)) === "granted") return;
     if (get("pushOn") === "0" || Date.now() < Number(get("pushAskLater") || 0)) return;
+    if (isIOS) {   // iPhone: Apple's own question straight away (Apple doesn't like a "not now" card in front of it); it shows only once
+      if ((await permission(true)) === "granted") { set("pushOn", "1"); try { await P.register(); } catch {} }
+      return;
+    }
     if (document.getElementById("push-ask")) return;
     const card = document.createElement("div");
     card.id = "push-ask";

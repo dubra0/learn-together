@@ -117,6 +117,7 @@ workflows:
           c = {"appId": "com.learntogether.live", "appName": "Learn Together", "webDir": "www",
                "ios": {"backgroundColor": "#0a0806", "contentInset": "never", "scheme": "App"},
                "plugins": {"SplashScreen": {"launchShowDuration": 0, "backgroundColor": "#0a0806", "showSpinner": False},
+                           "PushNotifications": {"presentationOptions": ["alert"]},   # app open: a quiet banner, no sound over a live
                            "StatusBar": {"style": "DARK", "overlaysWebView": True}}}
           json.dump(c, open("capacitor.config.json", "w"), indent=2); print(json.dumps(c))
           PY
@@ -163,13 +164,14 @@ workflows:
             /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string com.learntogether.live" "$PLIST"
           }
           /usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes" "$PLIST"
-      - name: Sign in with Apple (capability)
+      - name: Sign in with Apple + notifications (capabilities)
         script: |
           cat > native/ios/App/App/App.entitlements <<'EOF'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
             <key>com.apple.developer.applesignin</key><array><string>Default</string></array>
+            <key>aps-environment</key><string>production</string>
           </dict></plist>
           EOF
           ruby -e 'require "xcodeproj"; p = Xcodeproj::Project.open("native/ios/App/App.xcodeproj"); p.targets.find { |x| x.name == "App" }.build_configurations.each { |c| c.build_settings["CODE_SIGN_ENTITLEMENTS"] = "App/App.entitlements"; c.build_settings["TARGETED_DEVICE_FAMILY"] = "1" }; p.save'
@@ -182,9 +184,35 @@ workflows:
             perl -0pi -e 's|// Override point for customization after application launch\.|// ◀ swipe from the left edge goes one step back inside the app (swipe-back.js keeps the steps)\n        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {\n            if let vc = self.window?.rootViewController as? CAPBridgeViewController {\n                vc.bridge?.webView?.allowsBackForwardNavigationGestures = true\n            }\n        }|' "$F"
           }
           grep -n "allowsBackForwardNavigationGestures" "$F" || echo "⚠️ swipe-back was not added (AppDelegate looks different)"
+      - name: Notifications (the phone's address from Apple goes to the app, push-native.js)
+        script: |
+          F=native/ios/App/App/AppDelegate.swift
+          python3 - "$F" <<'PY'
+          import sys
+          p = sys.argv[1]; s = open(p, encoding="utf-8").read()
+          if "capacitorDidRegisterForRemoteNotifications" not in s:
+              add = '''
+              func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+                  NotificationCenter.default.post(name: .capacitorDidRegisterForRemoteNotifications, object: deviceToken)
+              }
+
+              func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+                  NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)
+              }
+          }
+          '''
+              s = s.rstrip(); assert s.endswith("}"), "AppDelegate looks different"
+              open(p, "w", encoding="utf-8").write(s[:-1].rstrip() + "\n" + add)
+          PY
+          tail -20 "$F"
+          grep -q "CapacitorPushNotifications" native/ios/App/Podfile || { echo "❌ the notifications plugin is missing (upload native/package.json)"; exit 1; }
       - name: Signing
         script: |
           xcode-project use-profiles
+          # a clear message when the Apple profile was made before "Push Notifications" was turned on
+          N=$( { find "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" -name '*.mobileprovision' -exec security cms -D -i {} \; 2>/dev/null || true; } | grep -c "aps-environment" || true)
+          echo "profiles with notifications: $N"
+          [ "$N" -gt 0 ] || { echo "❌ the Apple profile has no Push Notifications: turn it on for com.learntogether.live, make the profile again, fetch it in Codemagic"; exit 1; }
       - name: Version number
         script: |
           cd native/ios/App
