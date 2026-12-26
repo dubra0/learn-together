@@ -92,7 +92,7 @@
     if (document.getElementById("push-ask")) return;
     const card = document.createElement("div");
     card.id = "push-ask";
-    card.innerHTML = `<div class="pa-ic">🔔</div><div class="pa-t"><b>${esc(t("pn_title"))}</b><span>${esc(t("pn_text"))}</span></div>
+    card.innerHTML = `<div class="pa-ic">🔔</div><div class="pa-t"><b>${esc(t("pn_title"))}</b></div>
       <div class="pa-b"><button type="button" class="btn sm" id="pa-on">${esc(t("pn_on"))}</button><button type="button" class="btn sm line" id="pa-later">${esc(t("pn_later"))}</button></div>`;
     document.body.appendChild(card);
     card.querySelector("#pa-on").addEventListener("click", async () => { card.remove(); await enable(); });

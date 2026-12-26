@@ -11,16 +11,13 @@
   const W = {
     en: { rc_name: "Name your room", rc_scene: "Room scene", rc_speak: "Language", rc_people: "people", rc_go: "Open the room", rc_plan: "Set the time", rc_buy: "Buy {name} for", rc_done: "Done",
       rc_needName: "First give your room a name", rc_who: "Who can join", rc_count: "People", rc_upto: "Up to {n}", rc_i1: "Chat in {lang}", rc_i2: "Learn new words", rc_i3: "Let's get to know each other",
-      rc_all: "Everyone", rc_allD: "Anyone can come in", rc_link: "Link only", rc_linkD: "The room opens only with the link you send", rc_pw: "Password", rc_pwD: "Everyone sees it, but enters with a secret number",
-      rc_nowD: "You go in and start talking right away", rc_laterD: "Pick a day and a time", rc_today: "Today", rc_tom: "Tomorrow", rc_day: "Day" },
+      rc_all: "Everyone", rc_link: "Link only", rc_pw: "Password", rc_today: "Today", rc_tom: "Tomorrow", rc_day: "Day" },
     ckb: { rc_name: "ناوی ژوورەکەت بنووسە", rc_scene: "دیمەنی ژوور", rc_speak: "زمانی قسەکردن", rc_people: "کەس", rc_go: "ژوورەکە بکەرەوە", rc_plan: "کاتەکەی دابنێ", rc_buy: "کڕینی {name} بە", rc_done: "تەواو",
       rc_needName: "سەرەتا ناوێک بۆ ژوورەکەت بنووسە", rc_who: "کێ بێتە ژوورەوە", rc_count: "ژمارەی کەس", rc_upto: "تا {n}", rc_i1: "گفتوگۆ بە {lang}", rc_i2: "وشەی نوێ فێر ببین", rc_i3: "با یەکتر بناسین",
-      rc_all: "هەمووان", rc_allD: "هەر کەسێک دەتوانێت بێتە ژوورەوە", rc_link: "تەنها بە لینک", rc_linkD: "ژوورەکە تەنها بەو لینکە دەکرێتەوە کە تۆ دەینێریت", rc_pw: "وشەی نهێنی", rc_pwD: "هەموو کەس دەیبینێت، بەڵام بە ژمارەی نهێنی دێتە ژوورەوە",
-      rc_nowD: "یەکسەر دەچیتە ژوورەوە و دەست دەکەیت بە قسە", rc_laterD: "ڕۆژ و کاتێک هەڵبژێرە", rc_today: "ئەمڕۆ", rc_tom: "سبەی", rc_day: "ڕۆژ" },
+      rc_all: "هەمووان", rc_link: "تەنها بە لینک", rc_pw: "وشەی نهێنی", rc_today: "ئەمڕۆ", rc_tom: "سبەی", rc_day: "ڕۆژ" },
     ar: { rc_name: "اكتب اسم غرفتك", rc_scene: "مشهد الغرفة", rc_speak: "لغة الحديث", rc_people: "شخص", rc_go: "افتح الغرفة", rc_plan: "حدّد الموعد", rc_buy: "شراء {name} بـ", rc_done: "تم",
       rc_needName: "اكتب اسماً لغرفتك أولاً", rc_who: "من يدخل", rc_count: "العدد", rc_upto: "حتى {n}", rc_i1: "محادثة بـ{lang}", rc_i2: "نتعلم كلمات جديدة", rc_i3: "لنتعارف",
-      rc_all: "الجميع", rc_allD: "يمكن لأي شخص الدخول", rc_link: "بالرابط فقط", rc_linkD: "تُفتح الغرفة فقط بالرابط الذي ترسله", rc_pw: "كلمة سر", rc_pwD: "يراها الجميع لكن الدخول برقم سري",
-      rc_nowD: "تدخل وتبدأ الحديث فوراً", rc_laterD: "اختر يوماً ووقتاً", rc_today: "اليوم", rc_tom: "غداً", rc_day: "اليوم" },
+      rc_all: "الجميع", rc_link: "بالرابط فقط", rc_pw: "كلمة سر", rc_today: "اليوم", rc_tom: "غداً", rc_day: "اليوم" },
   };
   try { for (const [l, o] of Object.entries(W)) if (I18N[l]) Object.assign(I18N[l], o); } catch {}
   // each language is shown by its own letters
@@ -161,10 +158,10 @@
   addEventListener("resize", () => { if (opened) size(); });
 
   /* who · when · how many: in the app's own bottom sheet, so the phone's Back closes it */
-  const opt = (key, v, n, d, i) => `<button type="button" role="radio" class="rc-opt" data-s="${key}" data-v="${v}" aria-checked="${S[key] === v}"><i>${svg(i)}</i><span><b>${esc(n)}</b>${esc(d)}</span></button>`;
+  const opt = (key, v, n, i) => `<button type="button" role="radio" class="rc-opt" data-s="${key}" data-v="${v}" aria-checked="${S[key] === v}"><i>${svg(i)}</i><span><b>${esc(n)}</b></span></button>`;
   function body() {
-    if (part === "who") return opt("who", "public", t("rc_all"), t("rc_allD"), "all") + opt("who", "private", t("rc_link"), t("rc_linkD"), "link") + opt("who", "locked", t("rc_pw"), t("rc_pwD"), "lock") + (S.who === "locked" ? `<label class="rc-fld">${esc(t("rp_pwLbl"))}<input id="rc-pw" inputmode="numeric" maxlength="8" autocomplete="off" value="${esc(S.pw)}"></label>` : "");
-    if (part === "when") return opt("when", "now", plain(t("now")), t("rc_nowD"), "now") + opt("when", "later", plain(t("later")), t("rc_laterD"), "later") + (S.when === "later" ? `<div class="rc-days" role="radiogroup" aria-label="${esc(t("rc_day"))}">${Array.from({ length: 30 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return `<button type="button" role="radio" data-s="day" data-v="${i}" aria-checked="${i === S.day}"><b>${d.getDate()}</b>${esc(dayName(i))}</button>`; }).join("")}</div><label class="rc-fld">${esc(t("startTime"))}<input id="rc-time" type="time" value="${S.time}"></label>` : "");
+    if (part === "who") return opt("who", "public", t("rc_all"), "all") + opt("who", "private", t("rc_link"), "link") + opt("who", "locked", t("rc_pw"), "lock") + (S.who === "locked" ? `<label class="rc-fld">${esc(t("rp_pwLbl"))}<input id="rc-pw" inputmode="numeric" maxlength="8" autocomplete="off" value="${esc(S.pw)}"></label>` : "");
+    if (part === "when") return opt("when", "now", plain(t("now")), "now") + opt("when", "later", plain(t("later")), "later") + (S.when === "later" ? `<div class="rc-days" role="radiogroup" aria-label="${esc(t("rc_day"))}">${Array.from({ length: 30 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return `<button type="button" role="radio" data-s="day" data-v="${i}" aria-checked="${i === S.day}"><b>${d.getDate()}</b>${esc(dayName(i))}</button>`; }).join("")}</div><label class="rc-fld">${esc(t("startTime"))}<input id="rc-time" type="time" value="${S.time}"></label>` : "");
     return `<div class="rc-nums" role="radiogroup" aria-label="${esc(t("maxPeople"))}">${[...$("room-max").options].map((o) => Number(o.value)).map((n) => `<button type="button" role="radio" data-s="max" data-v="${n}" aria-checked="${n === S.max}"><b>${n}</b>${esc(t("rc_people"))}</button>`).join("")}</div>`;
   }
   const paintBody = () => { const d = $("rc-body").querySelector(".rc-days")?.scrollLeft; $("rc-body").innerHTML = body(); const n = $("rc-body").querySelector(".rc-days"); if (n && d != null) n.scrollLeft = d; };

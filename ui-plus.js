@@ -13,7 +13,7 @@
 /* ---------- words ---------- */
 (() => {
   const W = {
-    en: { coverPhoto: "Background", lv_title: "My level", lv_only: "Your level goes up only by sending gifts. Quick at first, harder later.",
+    en: { coverPhoto: "Background", lv_title: "My level",
       lv_next: "🪙 {n} coins to Lv {lv}", lv_max: "🏆 Highest level reached", lv_perks: "Rewards of each level", lv_coins: "🪙 {n} coins sent",
       lv_came: "came in", goal_title: "Today's goal", goal_text: "{goal} minutes of talking", goal_left: "{n} of {goal} min · {left} min left to keep your streak",
       goal_done: "✅ Goal done! See you tomorrow 🔥", good_morning: "Good morning", good_evening: "Good evening", fit: "{n}% match",
@@ -22,7 +22,7 @@
       perk30: "Special name colour in chat", perk40: "Gold badge + gold entrance", perk50: "Gold frame on your photo", perk60: "Ruby badge that shines",
       perk70: "Your chat messages in a special colour", perk80: "Diamond badge + big entrance", perk90: "Diamond crown on your photo", perk100: "Legend: rainbow entrance + moving crown",
       tierName: ["", "Beginner", "Bronze", "Silver", "Jade", "Gold", "Ruby", "Diamond", "Legend"] },
-    ckb: { coverPhoto: "وێنەی باکگراوند", lv_title: "ئاستەکەم", lv_only: "ئاست تەنها بە ناردنی دیاری بەرز دەبێتەوە. سەرەتا زوو، دواتر قورستر.",
+    ckb: { coverPhoto: "وێنەی باکگراوند", lv_title: "ئاستەکەم",
       lv_next: "🪙 {n} سکەی ماوە بۆ Lv {lv}", lv_max: "🏆 گەیشتیتە بەرزترین ئاست", lv_perks: "دیارییەکانی هەر ئاستێک", lv_coins: "🪙 {n} سکەت بە دیاری داوە",
       lv_came: "هاتە ژوورەوە", goal_title: "ئامانجی ئەمڕۆ", goal_text: "{goal} خولەک قسەکردن", goal_left: "{n} لە {goal} خولەک · {left} خولەکی ماوە بۆ پاراستنی ستریکەکەت",
       goal_done: "✅ ئامانجی ئەمڕۆت تەواو کرد! بەیانی دەبینینەوە 🔥", good_morning: "بەیانیت باش", good_evening: "ئێوارەت باش", fit: "{n}٪ گونجاو",
@@ -31,7 +31,7 @@
       perk30: "ڕەنگی تایبەت بۆ ناوت لە چات", perk40: "نیشانەی زێڕین + هاتنە ژوورەوەی زێڕین", perk50: "چوارچێوەی زێڕین بۆ وێنەکەت", perk60: "نیشانەی یاقووتی بریسکەدار",
       perk70: "نامەکانت لە چات بە ڕەنگی تایبەت", perk80: "نیشانەی ئەڵماس + هاتنە ژوورەوەی گەورە", perk90: "تاجی ئەڵماس لەسەر وێنەکەت", perk100: "ئەفسانەیی: هاتنە ژوورەوەی ڕەنگاوڕەنگ + تاجی جووڵاو",
       tierName: ["", "سەرەتا", "برۆنزی", "زیوی", "یەشمی", "زێڕین", "یاقووتی", "ئەڵماس", "ئەفسانەیی"] },
-    ar: { coverPhoto: "الخلفية", lv_title: "مستواي", lv_only: "يرتفع مستواك فقط بإرسال الهدايا. سريع في البداية وأصعب لاحقاً.",
+    ar: { coverPhoto: "الخلفية", lv_title: "مستواي",
       lv_next: "🪙 {n} عملة حتى Lv {lv}", lv_max: "🏆 وصلت لأعلى مستوى", lv_perks: "مكافآت كل مستوى", lv_coins: "🪙 أرسلت {n} عملة",
       lv_came: "دخل البث", goal_title: "هدف اليوم", goal_text: "{goal} دقيقة من التحدث", goal_left: "{n} من {goal} دقيقة · بقي {left} للحفاظ على السلسلة",
       goal_done: "✅ أكملت هدف اليوم! نراك غداً 🔥", good_morning: "صباح الخير", good_evening: "مساء الخير", fit: "توافق {n}٪",
@@ -82,8 +82,7 @@ function openLevelSheet(p, isMe) {
       <div class="lv-bar"><i style="width:${pct.toFixed(1)}%"></i></div>
       <div class="lv-next">${L >= 100 ? esc(t("lv_max")) : esc(t("lv_next", { n: fmtC(LV_NEED[L + 1] - coins), lv: L + 1 }))}</div>
     </div>
-    <p class="muted small" style="margin:12px 2px">${esc(t("lv_only"))}</p>
-    <h2 class="section" style="margin-top:6px">${esc(t("lv_perks"))}</h2>
+    <h2 class="section" style="margin-top:18px">${esc(t("lv_perks"))}</h2>
     <div class="perks">${PERK_LV.map((lv) => `<div class="perk ${L >= lv ? "got" : ""}"><span class="ic">${PERK_IC[lv]}</span>
       <div class="pt"><b>${esc(t("perk" + lv))}</b><span>${lvHtml(LV_NEED[lv])}</span></div>${L >= lv ? '<span class="ok">✓</span>' : "🔒"}</div>`).join("")}</div>`);
 }
@@ -207,9 +206,9 @@ function partnerCard(p) {
    Installed, the app opens full screen like a normal app: no browser bar and no web address on top. */
 (() => {
   const W = {
-    en: { inst_t: "Install Learn Together", inst_s: "Opens like a real app: full screen, faster.", inst_b: "Install", inst_ios: "Tap ⎙ Share, then “Add to Home Screen”.", inst_later: "Later" },
-    ckb: { inst_t: "ئەپەکە دابەزێنە", inst_s: "وەک ئەپێکی ڕاستەقینە دەکرێتەوە: شاشەی تەواو و خێراتر.", inst_b: "دابەزاندن", inst_ios: "⎙ Share دابگرە، پاشان «Add to Home Screen».", inst_later: "دواتر" },
-    ar: { inst_t: "ثبّت التطبيق", inst_s: "يفتح كتطبيق حقيقي: شاشة كاملة وأسرع.", inst_b: "تثبيت", inst_ios: "اضغط ⎙ مشاركة ثم «إضافة إلى الشاشة الرئيسية».", inst_later: "لاحقاً" },
+    en: { inst_t: "Install Learn Together", inst_b: "Install", inst_ios: "Tap ⎙ Share, then “Add to Home Screen”.", inst_later: "Later" },
+    ckb: { inst_t: "ئەپەکە دابەزێنە", inst_b: "دابەزاندن", inst_ios: "⎙ Share دابگرە، پاشان «Add to Home Screen».", inst_later: "دواتر" },
+    ar: { inst_t: "ثبّت التطبيق", inst_b: "تثبيت", inst_ios: "اضغط ⎙ مشاركة ثم «إضافة إلى الشاشة الرئيسية».", inst_later: "لاحقاً" },
   };
   try { for (const [l, o] of Object.entries(W)) if (I18N[l]) Object.assign(I18N[l], o); } catch {}
 
@@ -223,7 +222,7 @@ function partnerCard(p) {
     if (!deferred && !isIOS) return; // this browser can't install: nothing to offer
     const bar = document.createElement("div");
     bar.id = "inst-bar";
-    bar.innerHTML = `<img src="icons/icon-192.png" alt=""><div class="it"><b>${esc(t("inst_t"))}</b><span>${esc(deferred ? t("inst_s") : t("inst_ios"))}</span></div>
+    bar.innerHTML = `<img src="icons/icon-192.png" alt=""><div class="it"><b>${esc(t("inst_t"))}</b>${deferred ? "" : `<span>${esc(t("inst_ios"))}</span>`}</div>
       ${deferred ? `<button type="button" class="btn sm" id="inst-go">${esc(t("inst_b"))}</button>` : ""}
       <button type="button" class="inst-x" id="inst-later" aria-label="${esc(t("inst_later"))}">✕</button>`;
     document.body.appendChild(bar);

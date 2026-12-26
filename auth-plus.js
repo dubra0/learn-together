@@ -268,7 +268,7 @@
   const MAIL = `<svg class="ap-ln" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="m3.8 7 8.2 6.200L20.200 7"/></svg>`;
   const EYE = `<svg class="ap-ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z"/><circle cx="12" cy="12" r="3"/><path class="sl" d="m4 20 16-16"/></svg>`;
   const back = (to) => `<button type="button" class="ap-back" data-ap="${to}" aria-label="${esc(t("back"))}"><svg class="ap-ln flip" viewBox="0 0 24 24" aria-hidden="true"><path d="m14.500 5-7 7 7 7"/></svg></button>`;
-  const pwField = (id, auto) => `<div class="ap-pw"><input class="ap-in1" id="${id}" type="password" autocomplete="${auto}" ${auto === "new-password" ? 'maxlength="72"' : ""} enterkeyhint="go"><button type="button" class="ap-eye" data-eye="${id}" aria-pressed="false">${EYE}</button></div>`;
+  const pwField = (id, auto) => `<div class="ap-pw"><input class="ap-in1" id="${id}" type="password" autocomplete="${auto}" ${auto === "new-password" ? 'maxlength="72" placeholder="8+"' : ""} enterkeyhint="go"><button type="button" class="ap-eye" data-eye="${id}" aria-pressed="false">${EYE}</button></div>`;
 
   const scr = document.getElementById("screen-name");
   const wrap = scr?.querySelector(".wrap");
@@ -292,7 +292,7 @@
     <section class="p" id="ap-mail" hidden>
       <div class="ap-top">${back("ap-start")}
         <div class="ap-seg" id="ap-seg" data-by="code">${["code", "pw"].map((w) => `<button type="button" data-way="${w}" aria-pressed="false"><small data-i18n="ap_by"></small><b data-i18n="${w === "pw" ? "ap_byPw" : "ap_byCode"}"></b></button>`).join("")}</div></div>
-      <h2 class="ap-h ap-au" id="ap-mail-t"></h2><p class="ap-s" id="ap-mail-s"></p>
+      <h2 class="ap-h ap-au" id="ap-mail-t"></h2>
       <form id="ap-mail-f" novalidate>
         <label class="ap-lab" for="ap-em" data-i18n="ap_emL"></label>
         <input class="ap-in1" id="ap-em" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="you@gmail.com">
@@ -311,11 +311,11 @@
       <div class="ap-code" id="ap-boxes"><span></span><span></span><span></span><span></span><span></span><span></span><input id="ap-c" inputmode="numeric" autocomplete="one-time-code"></div>
       <p class="ap-err" id="ap-c-err" role="alert" style="text-align:center"></p>
       <button type="button" class="ap-link" id="ap-resend" style="margin-top:20px" disabled></button>
-      <p class="ap-tip" data-i18n="ap_spam"></p>
+      <p class="ap-tip" id="ap-tip" data-i18n="ap_spam" hidden></p>
     </section>
     <section class="p" id="ap-new" hidden>
       <div class="ap-top" style="height:46px"></div>
-      <h2 class="ap-h ap-au" id="ap-new-t"></h2><p class="ap-s" data-i18n="ap_newS"></p>
+      <h2 class="ap-h ap-au" id="ap-new-t"></h2>
       <form id="ap-new-f" novalidate>
         <input class="ap-hid" id="ap-np-em" type="email" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
         <label class="ap-lab" for="ap-np" data-i18n="ap_pwL"></label>
@@ -386,7 +386,7 @@
       if (!W) return;
       if (mode === "form") {
         // (on short phones the horizon sinks a little, so it stays under the last button)
-        const end = scr.classList.contains("ap-auth") ? document.querySelector("#ap .p:not([hidden])")?.lastElementChild : null, R = lerp(W * .62, 470, 640);
+        const end = scr.classList.contains("ap-auth") ? [...(document.querySelector("#ap .p:not([hidden])")?.children || [])].filter((x) => !x.hidden).pop() : null, R = lerp(W * .62, 470, 640);
         goal = [Math.max(H * .782, Math.min(H * .9, end ? end.offsetTop + end.offsetHeight + 12 : 0)) + R, R, 14];
       }
       else {
@@ -625,7 +625,7 @@
     $("ap-seg").dataset.by = v;
     $("ap-seg").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.way === v));
     $("ap-doms").hidden = pw; $("ap-forgot").hidden = $("ap-pw-l").hidden = $("ap-pw").parentElement.hidden = !pw;
-    word("ap-mail-t", pw ? "ap_pwT" : "ap_emT"); word("ap-mail-s", pw ? "ap_pwS" : "ap_emS"); word("ap-send", pw ? "ap_signin" : "ap_send");
+    word("ap-mail-t", pw ? "ap_pwT" : "ap_emT"); word("ap-send", pw ? "ap_signin" : "ap_send");
     $("ap-em").autocomplete = pw ? "username" : "email";
     $("ap-em-err").textContent = "";
     globe.refit();
@@ -659,7 +659,7 @@
     const btns = [$("ap-send"), $("ap-forgot")]; btns.forEach((b) => (b.disabled = true));
     const ok = await sendCode(v); btns.forEach((b) => (b.disabled = false));
     if (!ok) return;
-    reset = forgot; $("ap-em-show").textContent = v; $("ap-c-err").textContent = ""; $("ap-c").value = ""; drawCode(); go("ap-code");
+    reset = forgot; $("ap-em-show").textContent = v; $("ap-c-err").textContent = ""; $("ap-c").value = ""; $("ap-tip").hidden = true; drawCode(); go("ap-code");
   }
   // 🧪 store review account (Google Play / App Store reviewers can't receive email codes): it always signs in with its password
   const REVIEW_EMAILS = ["review@learntogether.live"];
@@ -669,7 +669,7 @@
     if (by === "code" && REVIEW_EMAILS.includes(v)) { setBy("pw"); $("ap-pw").focus(); return; }
     if (by === "pw") passwordLogin(v); else toCode(v, false);
   });
-  $("ap-resend").addEventListener("click", () => { $("ap-c-err").textContent = ""; sendCode(email); });
+  $("ap-resend").addEventListener("click", () => { $("ap-c-err").textContent = ""; $("ap-tip").hidden = false; globe.refit(); sendCode(email); });   // asked for a second code → now the Spam folder is worth a look
 
   // ---------- the 6 digits: one input under six cells (the phone can fill or paste the whole code) ----------
   let checking = false;

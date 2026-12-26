@@ -10,42 +10,42 @@
 
 (() => {
   const W = {
-    en: { rc_card: "📞 Talk to someone new", rc_cardSub: "A random voice call with anyone in the world", rc_title: "📞 New friend",
-      rc_heroT: "Talk to someone new", rc_heroS: "Anyone, from any country · voice only", rc_online: "{n} people in calls now", rc_start: "📞 Start",
-      rc_free: "🆓 Free", rc_freeBig: "30 min", rc_freeSub: "a day · with 1 person or many, your choice", rc_pro: "⭐ Premium", rc_proBig: "5 hours", rc_proSub: "a day · 15,000 🪙 / month",
-      rc_tab: "Call", rc_today: "Today",rc_leftBig: "⏳ {n} min left", rc_usedOf: "You used {u} of {l} minutes today",rc_plus5: "➕ 5 min · 500 🪙", rc_buyPro: "⭐ Premium · 15,000 🪙", rc_coins: "🪙 Your coins: {n}", rc_rules18: "🔞 18+ only",
-      rc_rulesRep: "🚩 If someone is rude, report or block them with one tap", rc_searching: "Looking for someone…", rc_cancel: "Cancel",
+    en: { rc_card: "📞 Talk to someone new", rc_title: "📞 New friend",
+      rc_heroT: "Talk to someone new", rc_online: "{n} people in calls now", rc_start: "📞 Start",
+      rc_free: "🆓 Free", rc_freeBig: "30 min", rc_freeSub: "a day", rc_pro: "⭐ Premium", rc_proBig: "5 hours", rc_proSub: "a day · 15,000 🪙 / month",
+      rc_tab: "Call", rc_today: "Today", rc_leftBig: "⏳ {n} min left", rc_plus5: "➕ 5 min · 500 🪙", rc_buyPro: "⭐ Premium · 15,000 🪙", rc_coins: "🪙 Your coins: {n}", rc_rules18: "🔞 18+ only",
+      rc_searching: "Looking for someone…", rc_cancel: "Cancel",
       rc_topic: "💡 Something to talk about", rc_topicNext: "🔄 Another topic", rc_mic: "Mic", rc_speaker: "Sound", rc_gift: "Gift", rc_follow: "Follow",
       rc_next: "⏭️ Someone else", rc_end: "📵 End", rc_report: "🚩 Report", rc_block: "⛔ Block", rc_talked: "Talked for {t}", rc_how: "How was it?",
-      rc_new: "📞 Someone new", rc_back: "Back", rc_followBig: "＋ Follow, to talk again", rc_left: "{name} left the call",
-      rc_callOver: "⏱️ This call's 10 minutes are over", rc_callOverS: "Start a new call, or get ⭐ Premium for up to 5 hours a day",
-      rc_dayOver: "⏱️ Your 30 minutes for today are used up", rc_dayOverS: "You get 30 new minutes tomorrow, or buy more below",
+      rc_new: "📞 Someone new", rc_back: "Back", rc_followBig: "＋ Follow", rc_left: "{name} left the call",
+      rc_callOver: "⏱️ This call's 10 minutes are over",
+      rc_dayOver: "⏱️ Your 30 minutes for today are used up",
       rc_18T: "🔞 Are you 18 or older?", rc_18S: "Random calls are only for adults. Be kind: rude people get reported and removed.", rc_18Yes: "Yes, I'm 18+", rc_18No: "No",
       rc_inLive: "Leave the live room first", rc_noCoins: "🪙 Not enough coins", rc_bought5: "✅ +5 minutes added for today", rc_boughtPro: "⭐ Premium is on for 30 days",
       rc_proOn: "⭐ Premium until {d}", rc_fail: "Could not connect the call: ", rc_banned: "Your account is blocked.", rc_thanks: "Thanks! ⭐", rc_followed: "✅ Following" },
-    ckb: { rc_card: "📞 قسە لەگەڵ کەسێکی نوێ", rc_cardSub: "پەیوەندی دەنگی هەڕەمەکی لەگەڵ هەر کەسێک لە جیهاندا", rc_title: "📞 هاوڕێی نوێ",
-      rc_heroT: "قسە لەگەڵ کەسێکی نوێ بکە", rc_heroS: "هەر کەسێک لە هەر وڵاتێک · تەنها بە دەنگ", rc_online: "{n} کەس ئێستا لە پەیوەندیدان", rc_start: "📞 دەست پێبکە",
-      rc_free: "🆓 بەخۆڕایی", rc_freeBig: "30 خولەک", rc_freeSub: "ڕۆژانە · لەگەڵ ١ کەس یان چەند کەس، بە ئارەزووی خۆت", rc_pro: "⭐ Premium", rc_proBig: "5 کاتژمێر", rc_proSub: "ڕۆژانە · 15,000 🪙 لە مانگێکدا",
-      rc_tab: "پەیوەندی", rc_today: "ئەمڕۆ",rc_leftBig: "⏳ {n} خولەکت ماوە", rc_usedOf: "ئەمڕۆ {u} خولەکت لە {l} خولەک بەکارهێناوە",rc_plus5: "➕ 5 خولەک · 500 🪙", rc_buyPro: "⭐ Premium · 15,000 🪙", rc_coins: "🪙 سکەکانت: {n}", rc_rules18: "🔞 تەنها بۆ ١٨ ساڵ بەسەرەوە",
-      rc_rulesRep: "🚩 هەر کەسێک خراپ بوو، بە یەک دەستلێدان ڕاپۆرت یان بلۆکی بکە", rc_searching: "دەگەڕێین بۆ کەسێک…", rc_cancel: "پاشگەزبوونەوە",
+    ckb: { rc_card: "📞 قسە لەگەڵ کەسێکی نوێ", rc_title: "📞 هاوڕێی نوێ",
+      rc_heroT: "قسە لەگەڵ کەسێکی نوێ بکە", rc_online: "{n} کەس ئێستا لە پەیوەندیدان", rc_start: "📞 دەست پێبکە",
+      rc_free: "🆓 بەخۆڕایی", rc_freeBig: "30 خولەک", rc_freeSub: "ڕۆژانە", rc_pro: "⭐ Premium", rc_proBig: "5 کاتژمێر", rc_proSub: "ڕۆژانە · 15,000 🪙 لە مانگێکدا",
+      rc_tab: "پەیوەندی", rc_today: "ئەمڕۆ", rc_leftBig: "⏳ {n} خولەکت ماوە", rc_plus5: "➕ 5 خولەک · 500 🪙", rc_buyPro: "⭐ Premium · 15,000 🪙", rc_coins: "🪙 سکەکانت: {n}", rc_rules18: "🔞 تەنها بۆ ١٨ ساڵ بەسەرەوە",
+      rc_searching: "دەگەڕێین بۆ کەسێک…", rc_cancel: "پاشگەزبوونەوە",
       rc_topic: "💡 بابەتێک بۆ قسەکردن", rc_topicNext: "🔄 بابەتێکی تر", rc_mic: "مایک", rc_speaker: "دەنگ", rc_gift: "دیاری", rc_follow: "فۆڵۆو",
       rc_next: "⏭️ کەسێکی تر", rc_end: "📵 کۆتایی", rc_report: "🚩 ڕاپۆرت", rc_block: "⛔ بلۆک", rc_talked: "ماوەی قسەکردن: {t}", rc_how: "چۆن بوو؟",
-      rc_new: "📞 کەسێکی نوێ", rc_back: "گەڕانەوە", rc_followBig: "＋ فۆڵۆوی بکە بۆ ئەوەی جارێکی تر قسە بکەن", rc_left: "{name} پەیوەندییەکەی جێهێشت",
-      rc_callOver: "⏱️ ١٠ خولەکی ئەم پەیوەندییە تەواو بوو", rc_callOverS: "دەتوانیت پەیوەندییەکی نوێ بکەیت، یان بە ⭐ Premium ڕۆژانە تا ٥ کاتژمێر قسە بکە",
-      rc_dayOver: "⏱️ ٣٠ خولەکی ئەمڕۆت تەواو بوو", rc_dayOverS: "بەیانی دووبارە ٣٠ خولەکت دەبێت، یان لە خوارەوە زیاتر بکڕە",
+      rc_new: "📞 کەسێکی نوێ", rc_back: "گەڕانەوە", rc_followBig: "＋ فۆڵۆو", rc_left: "{name} پەیوەندییەکەی جێهێشت",
+      rc_callOver: "⏱️ ١٠ خولەکی ئەم پەیوەندییە تەواو بوو",
+      rc_dayOver: "⏱️ ٣٠ خولەکی ئەمڕۆت تەواو بوو",
       rc_18T: "🔞 تەمەنت ١٨ ساڵ یان زیاترە؟", rc_18S: "پەیوەندی هەڕەمەکی تەنها بۆ گەورەکانە. ڕێزدار بە: ئەوەی بێڕێزی بکات ڕاپۆرت دەکرێت و دەردەکرێت.", rc_18Yes: "بەڵێ، ١٨+ م", rc_18No: "نەخێر",
       rc_inLive: "سەرەتا لە لایڤەکە دەرچۆ", rc_noCoins: "🪙 سکەت بەس نییە", rc_bought5: "✅ +٥ خولەک زیاد کرا بۆ ئەمڕۆ", rc_boughtPro: "⭐ Premium بۆ ٣٠ ڕۆژ چالاک کرا",
       rc_proOn: "⭐ Premium تا {d}", rc_fail: "پەیوەندییەکە نەکرا: ", rc_banned: "ئەکاونتەکەت ڕاگیراوە.", rc_thanks: "سوپاس! ⭐", rc_followed: "✅ فۆڵۆوت کرد" },
-    ar: { rc_card: "📞 تحدث مع شخص جديد", rc_cardSub: "مكالمة صوتية عشوائية مع أي شخص في العالم", rc_title: "📞 صديق جديد",
-      rc_heroT: "تحدث مع شخص جديد", rc_heroS: "أي شخص من أي بلد · صوت فقط", rc_online: "{n} شخص في مكالمات الآن", rc_start: "📞 ابدأ",
-      rc_free: "🆓 مجاني", rc_freeBig: "30 دقيقة", rc_freeSub: "يومياً · مع شخص واحد أو عدة أشخاص، كما تشاء", rc_pro: "⭐ Premium", rc_proBig: "5 ساعات", rc_proSub: "يومياً · 15,000 🪙 شهرياً",
-      rc_tab: "اتصال", rc_today: "اليوم",rc_leftBig: "⏳ بقي {n} دقيقة", rc_usedOf: "استخدمت {u} من {l} دقيقة اليوم",rc_plus5: "➕ 5 دقائق · 500 🪙", rc_buyPro: "⭐ Premium · 15,000 🪙", rc_coins: "🪙 عملاتك: {n}", rc_rules18: "🔞 لمن هم فوق 18 فقط",
-      rc_rulesRep: "🚩 إذا أساء أحد، أبلغ عنه أو احظره بلمسة", rc_searching: "نبحث عن شخص…", rc_cancel: "إلغاء",
+    ar: { rc_card: "📞 تحدث مع شخص جديد", rc_title: "📞 صديق جديد",
+      rc_heroT: "تحدث مع شخص جديد", rc_online: "{n} شخص في مكالمات الآن", rc_start: "📞 ابدأ",
+      rc_free: "🆓 مجاني", rc_freeBig: "30 دقيقة", rc_freeSub: "يومياً", rc_pro: "⭐ Premium", rc_proBig: "5 ساعات", rc_proSub: "يومياً · 15,000 🪙 شهرياً",
+      rc_tab: "اتصال", rc_today: "اليوم", rc_leftBig: "⏳ بقي {n} دقيقة", rc_plus5: "➕ 5 دقائق · 500 🪙", rc_buyPro: "⭐ Premium · 15,000 🪙", rc_coins: "🪙 عملاتك: {n}", rc_rules18: "🔞 لمن هم فوق 18 فقط",
+      rc_searching: "نبحث عن شخص…", rc_cancel: "إلغاء",
       rc_topic: "💡 موضوع للحديث", rc_topicNext: "🔄 موضوع آخر", rc_mic: "الميكروفون", rc_speaker: "الصوت", rc_gift: "هدية", rc_follow: "متابعة",
       rc_next: "⏭️ شخص آخر", rc_end: "📵 إنهاء", rc_report: "🚩 إبلاغ", rc_block: "⛔ حظر", rc_talked: "مدة الحديث: {t}", rc_how: "كيف كانت؟",
-      rc_new: "📞 شخص جديد", rc_back: "رجوع", rc_followBig: "＋ تابعه لتتحدثا مجدداً", rc_left: "غادر {name} المكالمة",
-      rc_callOver: "⏱️ انتهت 10 دقائق هذه المكالمة", rc_callOverS: "ابدأ مكالمة جديدة أو احصل على ⭐ Premium حتى 5 ساعات يومياً",
-      rc_dayOver: "⏱️ انتهت دقائقك الثلاثون لليوم", rc_dayOverS: "تحصل على 30 دقيقة جديدة غداً، أو اشترِ المزيد بالأسفل",
+      rc_new: "📞 شخص جديد", rc_back: "رجوع", rc_followBig: "＋ متابعة", rc_left: "غادر {name} المكالمة",
+      rc_callOver: "⏱️ انتهت 10 دقائق هذه المكالمة",
+      rc_dayOver: "⏱️ انتهت دقائقك الثلاثون لليوم",
       rc_18T: "🔞 هل عمرك 18 أو أكثر؟", rc_18S: "المكالمات العشوائية للبالغين فقط. كن لطيفاً: من يسيء يُبلغ عنه ويُطرد.", rc_18Yes: "نعم، 18+", rc_18No: "لا",
       rc_inLive: "اخرج من البث أولاً", rc_noCoins: "🪙 عملاتك لا تكفي", rc_bought5: "✅ أضيفت 5 دقائق لليوم", rc_boughtPro: "⭐ تم تفعيل Premium لمدة 30 يوماً",
       rc_proOn: "⭐ Premium حتى {d}", rc_fail: "تعذر الاتصال: ", rc_banned: "حسابك محظور.", rc_thanks: "شكراً! ⭐", rc_followed: "✅ تمت المتابعة" },
@@ -152,7 +152,7 @@ const rcFmt = (n) => Number(n || 0).toLocaleString("en-US");
 function rcCardHtml() {
   return `<div class="goal-card rc-home" id="rc-open" role="button" tabindex="0">
     <canvas class="goal-cv" aria-hidden="true"></canvas>
-    <div class="rh-row"><span class="rh-globe">🌍</span><div><div class="g-big">${esc(t("rc_card"))}</div><small>${esc(t("rc_cardSub"))}</small></div></div>
+    <div class="rh-row"><span class="rh-globe">🌍</span><div class="g-big">${esc(t("rc_card"))}</div></div>
     <div class="rh-row2"><span class="rh-online" id="rc-home-online">…</span><button type="button" class="btn sm" id="rc-open-go">${esc(t("rc_start"))}</button></div>
   </div>`;
 }
@@ -163,7 +163,7 @@ async function rcFillCard(box) {
     const s = Array.isArray(data) ? data[0] : data;
     const el = box.querySelector("#rc-home-online");
     if (el && s) el.textContent = t("rc_online", { n: rcFmt(Math.max(1, s.o_online || 0)) });
-    else if (el) el.textContent = t("rc_cardSub");
+    else el?.remove();
   } catch {}
 }
 
@@ -176,16 +176,16 @@ function rcEl() {
   <div class="rc-v" id="rc-start">
     <div class="rc-top"><button type="button" class="x" id="rc-close" aria-label="close">✕</button><h2>${esc(t("rc_title"))}</h2>${window.ProPass?.cartBtn(true) || ""}</div>
     <div style="text-align:center"><span class="pill" id="rc-plan">${esc(t("rc_free"))}</span></div>
-    <div class="hero"><div class="g">🌍</div><h3>${esc(t("rc_heroT"))}</h3><p>${esc(t("rc_heroS"))}</p><div class="online" id="rc-online">…</div></div>
+    <div class="hero"><div class="g">🌍</div><h3>${esc(t("rc_heroT"))}</h3><div class="online" id="rc-online">…</div></div>
     <button type="button" class="btn big" id="rc-go">${esc(t("rc_start"))}</button>
     <div class="plans">
       <div class="plan"><b>${esc(t("rc_free"))}</b><span class="n">${esc(t("rc_freeBig"))}</span><span>${esc(t("rc_freeSub"))}</span></div>
       <div class="plan pro"><b>${esc(t("rc_pro"))}</b><span class="n">${esc(t("rc_proBig"))}</span><span>${esc(t("rc_proSub"))}</span></div>
     </div>
-    <div class="today"><div class="tr"><span>${esc(t("rc_today"))}</span><b id="rc-leftbig">…</b></div><div class="bar"><i id="rc-bar"></i></div><span id="rc-used">…</span></div>
+    <div class="today"><div class="tr"><span>${esc(t("rc_today"))}</span><b id="rc-leftbig">…</b></div><div class="bar"><i id="rc-bar"></i></div></div>
     <div class="buyrow"><button type="button" class="btn ghost" data-rcbuy="plus5">${esc(t("rc_plus5"))}</button><button type="button" class="btn amber" data-rcbuy="premium">${esc(t("rc_buyPro"))}</button></div>
     <div class="muted" id="rc-coins"></div>
-    <ul class="rules"><li>${esc(t("rc_rules18"))}</li><li>${esc(t("rc_rulesRep"))}</li></ul>
+    <ul class="rules"><li>${esc(t("rc_rules18"))}</li></ul>
   </div>
   <div class="rc-v dark" id="rc-search" hidden>
     <div class="radar"><i></i><i></i><i></i>${avHtml(profile?.name, profile?.avatar_url, "lg")}</div>
@@ -210,7 +210,7 @@ function rcEl() {
     <div class="done"><span id="rc-dav"></span><b id="rc-dname" dir="auto"></b><span class="muted" id="rc-dtime"></span>
       <div style="margin-top:6px;font-weight:800">${esc(t("rc_how"))}</div>
       <div class="stars" id="rc-stars">${"<button type=\"button\">⭐</button>".repeat(5)}</div></div>
-    <div class="limit" id="rc-limit" hidden><b id="rc-limit-t"></b><span class="muted" id="rc-limit-s"></span>
+    <div class="limit" id="rc-limit" hidden><b id="rc-limit-t"></b>
       <div class="buyrow"><button type="button" class="btn ghost" data-rcbuy="plus5">${esc(t("rc_plus5"))}</button><button type="button" class="btn amber" data-rcbuy="premium">${esc(t("rc_buyPro"))}</button></div>
       <span class="muted" id="rc-coins2"></span></div>
     <button type="button" class="btn ghost" id="rc-dfol">${esc(t("rc_followBig"))}</button>
@@ -304,7 +304,6 @@ function rcPaintStatus() {
   const noLimit = pro && (s.o_limit || 0) >= RC_NOLIMIT;   // ⭐ Pro: a whole day = no limit
   el.querySelector("#rc-bar").style.width = noLimit ? "0%" : Math.min(100, ((s.o_used || 0) / Math.max(1, s.o_limit || 1)) * 100) + "%";
   const usedM = Math.floor((s.o_used || 0) / 60), limM = Math.floor((s.o_limit || 0) / 60);
-  el.querySelector("#rc-used").textContent = noLimit ? "" : t("rc_usedOf", { u: rcFmt(usedM), l: rcFmt(limM) });
   el.querySelector("#rc-leftbig").textContent = noLimit ? "∞ " + t("rc_noLimit") : t("rc_leftBig", { n: rcFmt(Math.max(0, limM - usedM)) });
   window.MePlus?.callBadge(noLimit ? Infinity : Math.max(0, limM - usedM)); // ⏳ the same number on the 📞 button
   const c = t("rc_coins", { n: rcFmt(s.o_coins) });
@@ -502,7 +501,6 @@ function rcShowDone(p, talked, why) {
   const lim = el.querySelector("#rc-limit");
   lim.hidden = !(why === "call" || why === "day");
   el.querySelector("#rc-limit-t").textContent = why === "day" ? t("rc_dayOver") : t("rc_callOver");
-  el.querySelector("#rc-limit-s").textContent = why === "day" ? t("rc_dayOverS") : t("rc_callOverS");
   el.querySelector("#rc-dfol").hidden = !p || following.has(p.id);
   el.querySelector(".done").hidden = !p;
   rcView("done");

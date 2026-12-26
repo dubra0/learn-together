@@ -10,13 +10,13 @@
 
 (() => {
   const W = {
-    en: { pn_title: "Turn on notifications?", pn_text: "Know when friends go live, message you or send you a gift.", pn_on: "Turn on", pn_later: "Not now",
+    en: { pn_title: "Turn on notifications?", pn_on: "Turn on", pn_later: "Not now",
       pn_menu: "🔔 Notifications", pn_onState: "On", pn_offState: "Off", pn_done: "🔔 Notifications are on", pn_blocked: "Notifications are blocked. Allow them in your phone settings for this app.",
       pn_ios: "On iPhone, first add the app to your Home Screen (Share → Add to Home Screen), then turn notifications on.", pn_fail: "Could not turn on notifications: ", pn_offDone: "🔕 Notifications are off" },
-    ckb: { pn_title: "ئاگادارکردنەوە هەڵبکەیت؟", pn_text: "بزانە کەی هاوڕێکانت لایڤ دەکەن، نامەت بۆ دەنێرن یان دیاریت بۆ دەنێرن.", pn_on: "هەڵیبکە", pn_later: "ئێستا نا",
+    ckb: { pn_title: "ئاگادارکردنەوە هەڵبکەیت؟", pn_on: "هەڵیبکە", pn_later: "ئێستا نا",
       pn_menu: "🔔 ئاگادارکردنەوە", pn_onState: "هەڵکراوە", pn_offState: "کوژاوەتەوە", pn_done: "🔔 ئاگادارکردنەوە هەڵکرا", pn_blocked: "ئاگادارکردنەوە ڕێگری لێ کراوە. لە ڕێکخستنەکانی مۆبایلەکەت ڕێگەی پێ بدە بۆ ئەم ئەپە.",
       pn_ios: "لە iPhone، سەرەتا ئەپەکە بخە سەر شاشەی سەرەکی (Share ← Add to Home Screen)، پاشان ئاگادارکردنەوە هەڵبکە.", pn_fail: "نەتوانرا ئاگادارکردنەوە هەڵبکرێت: ", pn_offDone: "🔕 ئاگادارکردنەوە کوژایەوە" },
-    ar: { pn_title: "تفعيل الإشعارات؟", pn_text: "اعرف متى يبدأ أصدقاؤك البث أو يراسلونك أو يرسلون لك هدية.", pn_on: "تفعيل", pn_later: "ليس الآن",
+    ar: { pn_title: "تفعيل الإشعارات؟", pn_on: "تفعيل", pn_later: "ليس الآن",
       pn_menu: "🔔 الإشعارات", pn_onState: "مفعّلة", pn_offState: "متوقفة", pn_done: "🔔 تم تفعيل الإشعارات", pn_blocked: "الإشعارات محظورة. اسمح بها من إعدادات الهاتف لهذا التطبيق.",
       pn_ios: "على iPhone أضف التطبيق أولاً إلى الشاشة الرئيسية (مشاركة ← إضافة إلى الشاشة الرئيسية) ثم فعّل الإشعارات.", pn_fail: "تعذر تفعيل الإشعارات: ", pn_offDone: "🔕 تم إيقاف الإشعارات" },
   };
@@ -89,7 +89,7 @@ function maybeAskPush() {
   if (document.getElementById("push-ask")) return;
   const card = document.createElement("div");
   card.id = "push-ask";
-  card.innerHTML = `<div class="pa-ic">🔔</div><div class="pa-t"><b>${esc(t("pn_title"))}</b><span>${esc(t("pn_text"))}</span></div>
+  card.innerHTML = `<div class="pa-ic">🔔</div><div class="pa-t"><b>${esc(t("pn_title"))}</b></div>
     <div class="pa-b"><button type="button" class="btn sm" id="pa-on">${esc(t("pn_on"))}</button><button type="button" class="btn sm line" id="pa-later">${esc(t("pn_later"))}</button></div>`;
   document.body.appendChild(card);
   card.querySelector("#pa-on").addEventListener("click", async () => { card.remove(); await enablePush(); });

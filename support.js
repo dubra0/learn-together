@@ -3,15 +3,15 @@
    Admins answer from admin-support.html. */
 (() => {
   const W = {
-    en: { sp_row: "Support", sp_title: "💬 Support", sp_sub: "Write to the Learn Together team. We usually answer within a few hours.", sp_team: "Learn Together Support",
+    en: { sp_row: "Support", sp_title: "💬 Support", sp_team: "Learn Together Support",
       sp_ph: "Write your message…", sp_send: "Send", sp_hello: "👋 Hi! How can we help you? Tell us about any problem, question or idea.", sp_tooMany: "Too many messages. Please wait a few minutes.",
       sp_fail: "Couldn't send: ", sp_new: "💬 Support answered you", sp_open: "Open",
       sp_onl: "We're here for you", sp_hi: "Hi, how can we help?", sp_q1: "My coins didn't arrive", sp_q2: "Withdrawing money", sp_q3: "A problem in a live", sp_q4: "Report someone", sp_q5: "I have an idea" },
-    ckb: { sp_row: "پشتگیری", sp_title: "💬 پشتگیری", sp_sub: "نامە بۆ تیمی Learn Together بنووسە. زۆربەی جار لە ماوەی چەند کاتژمێرێکدا وەڵام دەدەینەوە.", sp_team: "پشتگیری Learn Together",
+    ckb: { sp_row: "پشتگیری", sp_title: "💬 پشتگیری", sp_team: "پشتگیری Learn Together",
       sp_ph: "نامەکەت بنووسە…", sp_send: "ناردن", sp_hello: "👋 سڵاو! چۆن یارمەتیت بدەین؟ هەر کێشە، پرسیار یان بیرۆکەیەکت هەیە پێمان بڵێ.", sp_tooMany: "نامەی زۆرت نارد. تکایە چەند خولەکێک چاوەڕێ بکە.",
       sp_fail: "نەنێردرا: ", sp_new: "💬 پشتگیری وەڵامی دایتەوە", sp_open: "کردنەوە",
       sp_onl: "ئامادەین بۆ یارمەتیدانت", sp_hi: "سڵاو، چۆن یارمەتیت بدەین؟", sp_q1: "کۆینەکانم نەگەیشت", sp_q2: "ڕاکێشانی پارە", sp_q3: "کێشەیەک لە لایڤ", sp_q4: "ڕاپۆرتی کەسێک", sp_q5: "بیرۆکەیەکم هەیە" },
-    ar: { sp_row: "الدعم", sp_title: "💬 الدعم", sp_sub: "اكتب لفريق Learn Together. نرد عادة خلال ساعات قليلة.", sp_team: "دعم Learn Together",
+    ar: { sp_row: "الدعم", sp_title: "💬 الدعم", sp_team: "دعم Learn Together",
       sp_ph: "اكتب رسالتك…", sp_send: "إرسال", sp_hello: "👋 مرحباً! كيف نساعدك؟ أخبرنا بأي مشكلة أو سؤال أو فكرة.", sp_tooMany: "رسائل كثيرة. انتظر بضع دقائق.",
       sp_fail: "تعذّر الإرسال: ", sp_new: "💬 ردّ عليك الدعم", sp_open: "فتح",
       sp_onl: "نحن هنا لمساعدتك", sp_hi: "مرحباً، كيف نساعدك؟", sp_q1: "لم تصل عملاتي", sp_q2: "سحب الأموال", sp_q3: "مشكلة في البث", sp_q4: "الإبلاغ عن شخص", sp_q5: "لدي فكرة" },
@@ -45,7 +45,6 @@
   #lt-sup .sp-list{flex:1;padding:14px}
   .sup-hello{text-align:center;padding:18px 14px;margin-bottom:6px;border-radius:22px;background:rgba(255,255,255,.055);border:1px solid rgba(245,201,90,.2)}
   .sup-hello h2{margin:10px 0 4px;font-size:1.15rem;font-weight:900}
-  .sup-hello p{margin:0;color:#b9ad98;font-size:.85rem}
   .sup-quick{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
   .sup-quick button{padding:8px 13px;border-radius:999px;border:1px solid rgba(245,201,90,.3);background:rgba(0,0,0,.3);color:#f6efe0;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer}
   #lt-sup .sp-me{background:linear-gradient(135deg,#fff7d1 0%,#f5c95a 40%,#b47a1e 100%)}
@@ -100,7 +99,7 @@
     pageEl = document.createElement("div"); pageEl.id = "lt-sup"; pageEl.setAttribute("role", "dialog");
     pageEl.innerHTML = `<div class="sup-top"><button type="button" class="sup-back" aria-label="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
         <span class="sup-team">${HEAD}</span><div class="sup-who"><b>${esc(t("sp_team"))}</b><small>${esc(t("sp_onl"))}</small></div></div>
-      <div class="sp-list" id="sp-list"><div class="sup-hello"><span class="sup-team big">${HEAD}</span><h2>${esc(t("sp_hi"))}</h2><p>${esc(t("sp_sub"))}</p>
+      <div class="sp-list" id="sp-list"><div class="sup-hello"><span class="sup-team big">${HEAD}</span><h2>${esc(t("sp_hi"))}</h2>
         <div class="sup-quick">${["sp_q1", "sp_q2", "sp_q3", "sp_q4", "sp_q5"].map((k) => `<button type="button" data-q="${esc(t(k))}">${esc(t(k))}</button>`).join("")}</div></div></div>
       <form class="sp-form" id="sp-form"><textarea id="sp-in" rows="1" maxlength="2000" placeholder="${esc(t("sp_ph"))}" aria-label="${esc(t("sp_ph"))}"></textarea>
         <button type="submit" aria-label="${esc(t("sp_send"))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 20 4l-6 16-3-7z"/></svg></button></form>`;

@@ -5,11 +5,11 @@
      The app never adds coins by itself, so nobody can fake a purchase. */
 (() => {
   const W = {
-    en: { ia_title: "🍎 Buy coins", ia_sub: "Paid with your Apple ID", ia_buy: "Buy", ia_wait: "⏳ Adding your coins…", ia_done: "✅ {n} coins added!", ia_late: "✅ Paid. Your coins arrive in a moment.",
+    en: { ia_title: "🍎 Buy coins", ia_buy: "Buy", ia_wait: "⏳ Adding your coins…", ia_done: "✅ {n} coins added!", ia_late: "✅ Paid. Your coins arrive in a moment.",
       ia_fail: "The purchase didn't go through: ", ia_cancel: "Purchase cancelled", ia_restore: "Not received? Check again", ia_none: "Coin packs aren't ready yet." },
-    ckb: { ia_title: "🍎 کڕینی کۆین", ia_sub: "پارەدان بە Apple ID ـەکەت", ia_buy: "کڕین", ia_wait: "⏳ کۆینەکانت زیاد دەکرێن…", ia_done: "✅ {n} کۆین زیاد کرا!", ia_late: "✅ پارە درا. کۆینەکانت بەم زووانە دەگەن.",
+    ckb: { ia_title: "🍎 کڕینی کۆین", ia_buy: "کڕین", ia_wait: "⏳ کۆینەکانت زیاد دەکرێن…", ia_done: "✅ {n} کۆین زیاد کرا!", ia_late: "✅ پارە درا. کۆینەکانت بەم زووانە دەگەن.",
       ia_fail: "کڕینەکە سەرکەوتوو نەبوو: ", ia_cancel: "کڕینەکە هەڵوەشایەوە", ia_restore: "نەگەیشت؟ دووبارە بپشکنە", ia_none: "پاکێجەکانی کۆین هێشتا ئامادە نین." },
-    ar: { ia_title: "🍎 شراء العملات", ia_sub: "الدفع عبر Apple ID", ia_buy: "شراء", ia_wait: "⏳ نضيف عملاتك…", ia_done: "✅ أضيفت {n} عملة!", ia_late: "✅ تم الدفع. ستصل عملاتك بعد قليل.",
+    ar: { ia_title: "🍎 شراء العملات", ia_buy: "شراء", ia_wait: "⏳ نضيف عملاتك…", ia_done: "✅ أضيفت {n} عملة!", ia_late: "✅ تم الدفع. ستصل عملاتك بعد قليل.",
       ia_fail: "لم تتم عملية الشراء: ", ia_cancel: "أُلغي الشراء", ia_restore: "لم تصل؟ تحقق مجدداً", ia_none: "باقات العملات غير جاهزة بعد." },
   };
   W.en.ia_first = "🎁 The extra coins are for your first purchase only"; W.ckb.ia_first = "🎁 سکەی زیادە تەنها بۆ یەکەم کڕینە"; W.ar.ia_first = "🎁 العملات الإضافية لأول عملية شراء فقط";
@@ -95,7 +95,7 @@
     async fill() {
       const box = document.getElementById("iap-box"); if (!box) return;
       box.className = "ia-box";
-      box.innerHTML = `<h3>${esc(t("ia_title"))}</h3><div class="s">${esc(t("ia_sub"))}</div><div class="ia-grid"><div class="muted small">…</div></div>`;
+      box.innerHTML = `<h3>${esc(t("ia_title"))}</h3><div class="s"></div><div class="ia-grid"><div class="muted small">…</div></div>`;
       let list = [];
       try { const again = !!ready; list = await setup(); if (again) await loadCoins().catch(() => {}); } catch (e) { box.querySelector(".ia-grid").innerHTML = `<div class="muted small">${esc(t("ia_none"))}</div>`; return; }
       if (!list.length) { box.querySelector(".ia-grid").innerHTML = `<div class="muted small">${esc(t("ia_none"))}</div>`; return; }
@@ -103,7 +103,7 @@
         const c = coinsOf[p.identifier];
         return `<button type="button" class="ia-p" data-i="${i}"><b>🪙 ${fmt(c.coins)}</b>${c.bonus ? `<span class="bn">+${esc(String(c.bonus))}%</span>` : ""}<span class="pr">${esc(p.priceString || "")}</span></button>`;
       }).join("");
-      if (list.some((p) => coinsOf[p.identifier].bonus)) box.querySelector(".s").insertAdjacentHTML("beforeend", `<br>${esc(t("ia_first"))}`);
+      if (list.some((p) => coinsOf[p.identifier].bonus)) box.querySelector(".s").textContent = t("ia_first");
       box.insertAdjacentHTML("beforeend", `<button type="button" class="ia-more" id="ia-recheck">${esc(t("ia_restore"))}</button>`);
       box.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => buy(list[Number(b.dataset.i)], b)));
       box.querySelector("#ia-recheck").addEventListener("click", async () => {

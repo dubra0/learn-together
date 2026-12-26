@@ -29,18 +29,18 @@
 
   const S3 = {
     en: { sp_via: "Signed in with {how}", sp_byEmail: "email code", sp_hidden: "Hidden email", ce_btn: "Change",
-      ce_title: "Change email", ce_now: "Now:", ce_new: "New email", ce_info: "Your account, coins and friends stay the same. Only the email changes.", ce_send: "Send code", ce_have: "I already have the code",
-      ce_codeNew: "Enter the code we sent to your NEW email:", ce_codeOld: "One more step. Enter the code we sent to your OLD email:", ce_ok: "Confirm", ce_spam: "No code? Look in your Spam folder.",
+      ce_title: "Change email", ce_now: "Now:", ce_new: "New email", ce_send: "Send code", ce_have: "I already have the code",
+      ce_codeNew: "Enter the code we sent to your NEW email:", ce_codeOld: "One more step. Enter the code we sent to your OLD email:", ce_ok: "Confirm",
       ce_bad: "That email doesn't look right. Example: you@gmail.com", ce_same: "This is already your email.", ce_taken: "This email already belongs to another account.", ce_wait: "Too many tries. Please wait a minute and try again.",
       ce_wrong: "That code is wrong or expired.", ce_done: "✅ Email changed", ce_old: "The old Google account is still connected. Please write to support.", ce_fail: "Something went wrong: " },
     ckb: { sp_via: "چوویتە ژوورەوە بە {how}", sp_byEmail: "کۆدی ئیمەیڵ", sp_hidden: "ئیمەیڵی شاراوە", ce_btn: "گۆڕین",
-      ce_title: "گۆڕینی ئیمەیڵ", ce_now: "ئێستا:", ce_new: "ئیمەیڵی نوێ", ce_info: "ئەکاونت و کۆین و هاوڕێکانت وەک خۆیان دەمێننەوە. تەنها ئیمەیڵەکە دەگۆڕێت.", ce_send: "ناردنی کۆد", ce_have: "کۆدەکەم پێ گەیشتووە",
-      ce_codeNew: "ئەو کۆدە بنووسە کە ناردمان بۆ ئیمەیڵە نوێیەکەت:", ce_codeOld: "یەک هەنگاوی تر. ئەو کۆدە بنووسە کە ناردمان بۆ ئیمەیڵە کۆنەکەت:", ce_ok: "پشتڕاستکردنەوە", ce_spam: "کۆدەکەت نەگەیشت؟ سەیری بەشی Spam بکە.",
+      ce_title: "گۆڕینی ئیمەیڵ", ce_now: "ئێستا:", ce_new: "ئیمەیڵی نوێ", ce_send: "ناردنی کۆد", ce_have: "کۆدەکەم پێ گەیشتووە",
+      ce_codeNew: "ئەو کۆدە بنووسە کە ناردمان بۆ ئیمەیڵە نوێیەکەت:", ce_codeOld: "یەک هەنگاوی تر. ئەو کۆدە بنووسە کە ناردمان بۆ ئیمەیڵە کۆنەکەت:", ce_ok: "پشتڕاستکردنەوە",
       ce_bad: "ئیمەیڵەکە دروست نییە. بۆ نموونە: you@gmail.com", ce_same: "ئەمە ئێستا ئیمەیڵی خۆتە.", ce_taken: "ئەم ئیمەیڵە هی ئەکاونتێکی ترە.", ce_wait: "هەوڵی زۆرت دا. تکایە یەک خولەک چاوەڕێ بکە.",
       ce_wrong: "کۆدەکە هەڵەیە یان کاتی بەسەرچووە.", ce_done: "✅ ئیمەیڵەکە گۆڕدرا", ce_old: "ئەکاونتە کۆنەکەی Google هێشتا بەستراوە. تکایە بۆ پشتگیری بنووسە.", ce_fail: "هەڵەیەک ڕوویدا: " },
     ar: { sp_via: "سجّلت الدخول عبر {how}", sp_byEmail: "رمز البريد", sp_hidden: "بريد مخفي", ce_btn: "تغيير",
-      ce_title: "تغيير البريد", ce_now: "الآن:", ce_new: "البريد الجديد", ce_info: "حسابك وعملاتك وأصدقاؤك يبقون كما هم. البريد فقط يتغير.", ce_send: "إرسال الرمز", ce_have: "لدي الرمز",
-      ce_codeNew: "أدخل الرمز الذي أرسلناه إلى بريدك الجديد:", ce_codeOld: "خطوة أخيرة. أدخل الرمز الذي أرسلناه إلى بريدك القديم:", ce_ok: "تأكيد", ce_spam: "لم يصل الرمز؟ تحقق من مجلد Spam.",
+      ce_title: "تغيير البريد", ce_now: "الآن:", ce_new: "البريد الجديد", ce_send: "إرسال الرمز", ce_have: "لدي الرمز",
+      ce_codeNew: "أدخل الرمز الذي أرسلناه إلى بريدك الجديد:", ce_codeOld: "خطوة أخيرة. أدخل الرمز الذي أرسلناه إلى بريدك القديم:", ce_ok: "تأكيد",
       ce_bad: "البريد غير صحيح. مثال: you@gmail.com", ce_same: "هذا بريدك الحالي.", ce_taken: "هذا البريد مرتبط بحساب آخر.", ce_wait: "محاولات كثيرة. انتظر دقيقة ثم حاول مجدداً.",
       ce_wrong: "الرمز خاطئ أو منتهي.", ce_done: "✅ تم تغيير البريد", ce_old: "حساب Google القديم ما زال مرتبطاً. يرجى مراسلة الدعم.", ce_fail: "حدث خطأ: " },
   };
@@ -238,7 +238,7 @@
     openSheet(`<h1>✉️ ${esc(t("ce_title"))}</h1><form class="ce" id="ce" novalidate>
       ${old ? `<p>${esc(t("ce_now"))} <bdi>${esc(old)}</bdi></p>` : ""}
       <input id="ce-em" type="email" inputmode="email" autocomplete="email" placeholder="you@gmail.com" aria-label="${esc(t("ce_new"))}" value="${esc(me?.new_email || "")}">
-      <p class="muted small">${esc(t("ce_info"))}</p><p class="err" role="alert"></p>
+      <p class="err" role="alert"></p>
       <button class="btn block" type="submit">${esc(t("ce_send"))}</button>
       ${me?.new_email ? `<button class="btn line block" type="button" id="ce-have">${esc(t("ce_have"))}</button>` : ""}</form>`);
     const f = document.getElementById("ce"), err = f.querySelector(".err"), inp = document.getElementById("ce-em");
@@ -264,8 +264,7 @@
       <p>${esc(t(second ? "ce_codeOld" : "ce_codeNew"))}<br><bdi>${esc(second ? old : next)}</bdi></p>
       <input class="code" id="ce-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="${esc(t("ce_ok"))}">
       <p class="err" role="alert"></p>
-      <button class="btn block" type="submit">${esc(t("ce_ok"))}</button>
-      <p class="muted small">💡 ${esc(t("ce_spam"))}</p></form>`);
+      <button class="btn block" type="submit">${esc(t("ce_ok"))}</button></form>`);
     const f = document.getElementById("ce"), err = f.querySelector(".err"), inp = document.getElementById("ce-code");
     setTimeout(() => inp.focus(), 60);
     f.addEventListener("submit", async (e) => {

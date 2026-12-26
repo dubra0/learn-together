@@ -9,15 +9,15 @@
 (() => {
   const W2 = {
     en: { rl_title: "🎨 Room background", rl_free: "Free", rl_mine: "✓ Yours", rl_use: "✓ Use", rl_inUse: "✓ In use", rl_buy: "Buy for 🪙 {n}",
-      rl_noCoins: "🪙 Not enough coins", rl_hint: "Tap one to try it in the room. Everyone in the room sees it.", rl_bought: "✓ {name} is yours",
+      rl_noCoins: "🪙 Not enough coins", rl_bought: "✓ {name} is yours",
       rl_changed: "🎨 Room background changed", rl_menu: "🎨 Room background",
       rl_jade: "App green", rl_night: "Night", rl_sea: "Sea", rl_sunset: "Sunset", rl_galaxy: "Galaxy", rl_snow: "Snow", rl_cafe: "Café", rl_aurora: "Aurora", rl_gold: "Gold 👑" },
     ckb: { rl_title: "🎨 باکگراوندی ژوور", rl_free: "بەخۆڕایی", rl_mine: "✓ هی تۆیە", rl_use: "✓ بەکارهێنان", rl_inUse: "✓ ئێستا بەکاردێت", rl_buy: "کڕین بە 🪙 {n}",
-      rl_noCoins: "🪙 کۆینت بەس نییە", rl_hint: "دەست لە هەر یەکێک بدە بۆ ئەوەی لە ژوورەکەدا بیبینیت. هەموو ئەوانەی لە ژوورەکەدان دەیبینن.", rl_bought: "✓ {name} کڕدرا",
+      rl_noCoins: "🪙 کۆینت بەس نییە", rl_bought: "✓ {name} کڕدرا",
       rl_changed: "🎨 باکگراوندی ژوورەکە گۆڕا", rl_menu: "🎨 باکگراوندی ژوور",
       rl_jade: "سەوزی ئەپ", rl_night: "شەو", rl_sea: "دەریا", rl_sunset: "ئاوابوون", rl_galaxy: "گەردوون", rl_snow: "بەفر", rl_cafe: "کافێ", rl_aurora: "ئۆرۆرا", rl_gold: "زێڕین 👑" },
     ar: { rl_title: "🎨 خلفية الغرفة", rl_free: "مجاني", rl_mine: "✓ لك", rl_use: "✓ استخدام", rl_inUse: "✓ مستخدمة الآن", rl_buy: "شراء بـ 🪙 {n}",
-      rl_noCoins: "🪙 لا تكفي العملات", rl_hint: "اضغط على واحدة لتجربتها في الغرفة. يراها كل من في الغرفة.", rl_bought: "✓ أصبحت {name} لك",
+      rl_noCoins: "🪙 لا تكفي العملات", rl_bought: "✓ أصبحت {name} لك",
       rl_changed: "🎨 تغيّرت خلفية الغرفة", rl_menu: "🎨 خلفية الغرفة",
       rl_jade: "أخضر التطبيق", rl_night: "ليل", rl_sea: "بحر", rl_sunset: "غروب", rl_galaxy: "مجرة", rl_snow: "ثلج", rl_cafe: "مقهى", rl_aurora: "شفق", rl_gold: "ذهبي 👑" },
   };
@@ -214,8 +214,7 @@
             ${l.id === cur ? '<span class="rl-ok">✓</span>' : ""}${!owned.has(l.id) ? '<span class="rl-lock">🔒</span>' : ""}</span>
           <span class="rl-nm">${esc(t("rl_" + l.id))}</span></button>`).join("")}</div>
         ${have ? `<button type="button" class="rl-act use" ${picked === cur ? "disabled" : ""}>${esc(picked === cur ? t("rl_inUse") : t("rl_use"))}</button>`
-          : `<button type="button" class="rl-act" ${coins != null && coins < look.price ? "disabled" : ""}>${esc(coins != null && coins < look.price ? t("rl_noCoins") : t("rl_buy", { n: look.price.toLocaleString("en-US") }))}</button>`}
-        <p class="rl-hint">${esc(t("rl_hint"))}</p>`;
+          : `<button type="button" class="rl-act" ${coins != null && coins < look.price ? "disabled" : ""}>${esc(coins != null && coins < look.price ? t("rl_noCoins") : t("rl_buy", { n: look.price.toLocaleString("en-US") }))}</button>`}`;
       panel.querySelector(".rl-grid").scrollTop = pos;
       panel.querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.t; draw(); panel.querySelector(".rl-grid").scrollTop = 0; }));
       if (tab !== "o") fill();
@@ -259,19 +258,14 @@
 #screen-room.rl-on > .stage-head,#screen-room.rl-on > .stage-body,#screen-room.rl-on > .s-bottom{position:relative;z-index:1}
 #screen-room.rl-on > .ll-row{position:relative;z-index:1}
 #screen-room.video-mode > .rl-fx{display:none}
-/* 💬 comments stay easy to read over any picture: a nearly solid dark bubble and clear white writing.
-   (No glass blur here: it is heavy over a moving picture, and some phones then don't draw the bubble at all) */
-#screen-room.rl-on:not(.video-mode) .smsg .bub{background:rgba(14,8,24,.78);backdrop-filter:none;-webkit-backdrop-filter:none;border:1px solid rgba(255,255,255,.16);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.28)}
-#screen-room.rl-on:not(.video-mode) .smsg.mine .bub{background:linear-gradient(rgba(226,182,90,.24),rgba(226,182,90,.24)),rgba(14,8,24,.8);border-color:rgba(226,182,90,.6)}
-#screen-room.rl-on:not(.video-mode) .smsg.vip .bub{background:linear-gradient(90deg,rgba(217,119,6,.5),rgba(217,119,6,.08)),rgba(14,8,24,.8);border-color:rgba(250,204,21,.6)}
-#screen-room.rl-on:not(.video-mode) .smsg.sys .bub{background:rgba(14,8,24,.66);color:rgba(255,255,255,.92);border:0;box-shadow:none}
-#screen-room.rl-on:not(.video-mode) .smsg.sys.gift .bub{background:linear-gradient(90deg,#a81c5e,#5b2bb0);color:#fde68a}
-#screen-room.rl-on:not(.video-mode) .smsg.sys.red .bub{background:#8f1d1d;color:#fff}
-#screen-room.rl-on:not(.video-mode) .smsg.sys.lvup .bub{background:linear-gradient(90deg,#15803d,#0f3d26);color:#fff}
+/* 💬 comments stay easy to read over any picture: the same bubbles (live-look.js), nearly solid */
+#screen-room.rl-on:not(.video-mode){--cb:.84}
+#screen-room.rl-on:not(.video-mode) .smsg .bub{border-color:rgba(255,255,255,.16);box-shadow:0 2px 10px rgba(0,0,0,.28)}
+#screen-room.rl-on:not(.video-mode) .smsg:is(.mine,.vip,.host,.gift,.lvup,.red,.adml) .bub{border-color:rgba(243,206,120,.62)}
+#screen-room.rl-on:not(.video-mode) .smsg.sys .bub{color:rgba(255,255,255,.94);box-shadow:none}
 #screen-room.rl-on:not(.video-mode) .s-chat .smsg{animation-name:rlchat}
 @keyframes rlchat{from{transform:translateY(14px)}}
-#screen-room.rl-on:not(.video-mode) .smsg .quote{color:rgba(255,255,255,.82)}
-#screen-room.rl-on:not(.video-mode) .smsg.sys.gift .gx,#screen-room.rl-on:not(.video-mode) .seat .nm,#screen-room.rl-on:not(.video-mode) .aud-head{text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 8px rgba(0,0,0,.6)}
+#screen-room.rl-on:not(.video-mode) .seat .nm,#screen-room.rl-on:not(.video-mode) .aud-head{text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 8px rgba(0,0,0,.6)}
 #screen-room.rl-on:not(.video-mode) .seat.empty .nm,#screen-room.rl-on:not(.video-mode) .aud-head{color:rgba(255,255,255,.9)}
 #screen-room.rl-on:not(.video-mode) .seat.empty .ring2{background:rgba(14,8,24,.42);border-color:rgba(255,226,160,.6)}
 .rl-star{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff;animation:rltw 2.6s ease-in-out infinite alternate}
@@ -304,7 +298,6 @@
 .rl-act{border:0;border-radius:16px;flex:0 0 48px;height:48px;font:inherit;font-weight:900;font-size:15px;background:linear-gradient(135deg,#ffb23f,#ff8a3d);color:#2a1800;cursor:pointer}
 .rl-act.use{background:#2fd1b3;color:#04201a}
 .rl-act:disabled{opacity:.5;cursor:default}
-.rl-hint{margin:0;font-size:12px;color:#93a9a1;text-align:center}
 @media (prefers-reduced-motion:reduce){.rl-star,.rl-flake,.rl-bubble,.rl-glow,#rl-sheet .rl-panel{animation:none!important}}`;
   document.head.appendChild(css);
 

@@ -4,13 +4,13 @@
 (() => {
   const PRICE = 30000;
   const TXT = {
-    en: { sh_jet: "Entrance", vj_title: "Private Jet", vj_sub: "A gold private jet flies in with your name when you join a room. Everyone in the room sees it.",
+    en: { sh_jet: "Entrance", vj_title: "Private Jet",
       vj_try: "Try", vj_buy: "Buy · 🪙 {n} / 30 days", vj_more: "Add 30 days · 🪙 {n}", vj_until: "Active until {d}", vj_bought: "✅ Bought! Your jet is active for 30 days",
       vj_noCoins: "Not enough coins", vj_me: "You (try)" },
-    ckb: { sh_jet: "هاتنەژوورەوە", vj_title: "فڕۆکەی تایبەت", vj_sub: "کاتێک دێیتە ژوورێک، فڕۆکەیەکی زێڕین بە ناوی تۆوە دێتە ناوەوە. هەموو ئەوانەی لە ژوورەکەن دەیبینن.",
+    ckb: { sh_jet: "هاتنەژوورەوە", vj_title: "فڕۆکەی تایبەت",
       vj_try: "تاقیکردنەوە", vj_buy: "بیکڕە · 🪙 {n} / ٣٠ ڕۆژ", vj_more: "٣٠ ڕۆژی تر · 🪙 {n}", vj_until: "چالاکە تا {d}", vj_bought: "✅ کڕدرا! فڕۆکەکەت ٣٠ ڕۆژ چالاکە",
       vj_noCoins: "کۆینت بەس نییە", vj_me: "تۆ (تاقیکردنەوە)" },
-    ar: { sh_jet: "الدخول", vj_title: "طائرة خاصة", vj_sub: "عند دخولك أي غرفة تدخل طائرة ذهبية خاصة باسمك، ويراها كل من في الغرفة.",
+    ar: { sh_jet: "الدخول", vj_title: "طائرة خاصة",
       vj_try: "تجربة", vj_buy: "اشترِ · 🪙 {n} / 30 يوم", vj_more: "أضف 30 يوماً · 🪙 {n}", vj_until: "فعّال حتى {d}", vj_bought: "✅ تم الشراء! طائرتك فعّالة 30 يوماً",
       vj_noCoins: "العملات غير كافية", vj_me: "أنت (تجربة)" },
   };
@@ -23,8 +23,7 @@
   .vj-pic img{width:200px;height:200px;object-fit:contain;animation:vjF 3.2s ease-in-out infinite}
   .vj-pic span{font-size:64px}
   @keyframes vjF{50%{transform:translateY(-8px) rotate(-3deg)}}
-  .vj-card h2{margin:14px 0 4px;font-size:1.3rem;font-weight:900;color:#f5c95a}
-  .vj-card p{margin:0 0 12px;color:#b9ad98;font-size:.88rem;line-height:1.5}
+  .vj-card h2{margin:14px 0 12px;font-size:1.3rem;font-weight:900;color:#f5c95a}
   .vj-until{display:inline-block;margin-bottom:12px;padding:5px 12px;border-radius:999px;background:rgba(34,197,94,.15);color:#4ade80;font-weight:800;font-size:.82rem}
   .vj-acts{display:grid;grid-template-columns:1fr 2fr;gap:8px}
   .vj-acts button{height:48px;border-radius:14px;font:inherit;font-weight:900;cursor:pointer}
@@ -53,7 +52,6 @@
     box.innerHTML = `<div class="vj-card">
         <div class="vj-pic"><img data-g3="jet" alt="" src="${window.Gifts3D?.cachedThumb("jet") || ""}" ${window.Gifts3D?.cachedThumb("jet") ? "" : 'style="opacity:0"'}></div>
         <h2>✈️ ${esc(t("vj_title"))}</h2>
-        <p>${esc(t("vj_sub"))}</p>
         ${until ? `<span class="vj-until">${esc(t("vj_until", { d: until.toLocaleDateString() }))}</span>` : ""}
         <div class="vj-acts"><button type="button" class="ghost" data-a="try">${esc(t("vj_try"))}</button>
           <button type="button" class="gold" data-a="buy">${esc(t(until ? "vj_more" : "vj_buy", { n: fmt(PRICE) }))}</button></div>

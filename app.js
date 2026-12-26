@@ -178,8 +178,23 @@ function savedStart() {
 // all app files are read (so the first page is drawn complete, and its design never changes a moment later)
 const pageReady = new Promise((r) => (document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", () => r(), { once: true }) : r()));
 
+// 🚪 the sign-in on this phone really ended while the app is open (the password was changed on another phone, …).
+// Before, the app went on looking normal, but the server answered it like a stranger: the lives, chats and follows were
+// simply empty, with no error. Now it opens the sign-in page. In a live: only after the live, never in the middle of it.
+let leavingApp = false;
+function signInEnded() {
+  if (leavingApp || !me || store.get(SESSION_KEY)) return;
+  if (lk && currentRoom) return void setTimeout(signInEnded, 5000);
+  leavingApp = true;
+  try { localStorage.removeItem("me_profile_v1"); } catch {}
+  location.reload();
+}
+// out on THIS phone only — before, logging out on one phone also threw the person out on all their other phones
+const signOutHere = () => { leavingApp = true; return sb.auth.signOut({ scope: "local" }).catch(() => {}); };
+
 async function init() {
   sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY);
+  sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") setTimeout(signInEnded, 300); });   // not inside the callback: supabase waits for it
   await null;   // let the rest of this file be read first
   // ⚡ refresh / reopen: if this phone already knows me, open the app at once from what it saved,
   // and check with the server quietly behind it (before: a blank screen until 4–5 server answers came back)
@@ -200,7 +215,7 @@ async function init() {
         // only a real "this account is gone" answer signs out — no internet must never sign anyone out
         if (ue && (ue.status === 401 || ue.status === 403 || /not found|invalid|expired/i.test(ue.message || ""))) {
           try { localStorage.removeItem("me_profile_v1"); } catch {}
-          await sb.auth.signOut().catch(() => {}); location.reload(); return;
+          await signOutHere(); location.reload(); return;
         }
         if (!u?.user) return;
         me = u.user;
@@ -216,7 +231,7 @@ async function init() {
   if (session) {
     // the phone may remember a sign-in for an account that was deleted: forget it and start fresh
     const { data: u, error: ue } = await sb.auth.getUser();
-    if (ue || !u?.user) { await sb.auth.signOut().catch(() => {}); }
+    if (ue || !u?.user) { await signOutHere(); leavingApp = false; }
     else { me = u.user; await loadMyProfile(); }
   }
   await pageReady;   // the sign-in page (auth-plus.js) is read first: the old registration form never shows for a moment
@@ -257,14 +272,14 @@ async function loadMyProfile() {
    Onboarding
    ===================================================================== */
 const OB = [
-  { art: "🎙️", title: "ob1Title", text: "ob1Text" },
-  { art: "✋", title: "ob2Title", text: "ob2Text" },
-  { art: "🔥", title: "ob3Title", text: "ob3Text" },
+  { art: "🎙️", title: "ob1Title" },
+  { art: "✋", title: "ob2Title" },
+  { art: "🔥", title: "ob3Title" },
 ];
 let obIndex = 0;
 function renderOnboarding() {
   const s = OB[obIndex];
-  $("#ob-slide").innerHTML = `<div class="ob-art">${s.art}</div><h1>${esc(t(s.title))}</h1><p>${esc(t(s.text))}</p>`;
+  $("#ob-slide").innerHTML = `<div class="ob-art">${s.art}</div><h1>${esc(t(s.title))}</h1>`;
   $("#ob-dots").innerHTML = OB.map((_, i) => `<i class="${i === obIndex ? "on" : ""}"></i>`).join("");
   $("#ob-next").textContent = obIndex === OB.length - 1 ? t("getStarted") : t("next");
 }
@@ -533,7 +548,7 @@ function renderTab(force) {
 }
 
 /* ---------------- Rooms tab ---------------- */
-let roomsSeq = 0;
+let roomsSeq = 0, liveShown = 0;
 async function renderRoomsTab() {
   warmVoice(); // ⚡ get the voice server ready while the list shows
   const box = $("#tab-rooms");
@@ -547,7 +562,6 @@ async function renderRoomsTab() {
     ${typeof rcCardHtml === "function" ? "" : goalCardHtml()}` : `
     <div class="hero">
       <div class="hello">${esc(t("hello", { name }))}</div>
-      <div class="sub">${esc(t("appTagline"))}</div>
       <div class="stats"><span class="stat">🔥 ${profile?.streak || 0} ${esc(t("dayStreak"))}</span><span class="stat">⭐ ${profile?.xp || 0} ${esc(t("xp"))}</span></div>
     </div>`) + `
     <div class="chips" id="lang-chips">
@@ -600,6 +614,10 @@ const liveAlive = (r) => !r || (r.is_live !== false && (!r.last_seen || srvNow()
 function roomsCacheGet() {
   try { const o = JSON.parse(localStorage.getItem(ROOMS_CACHE) || "null"); return o && Date.now() - o.at < 10 * 60e3 && Array.isArray(o.rows) ? o.rows : null; } catch { return null; }
 }
+// is there a valid sign-in to ask the server with? (renew = get a new one now)
+async function hasPass(renew) {
+  try { return !!(renew ? await sb.auth.refreshSession() : await sb.auth.getSession()).data?.session; } catch { return false; }
+}
 async function fetchRoomRows() {
   const f = roomFilter, lv = roomLevel;
   const ask = () => {
@@ -615,6 +633,11 @@ async function fetchRoomRows() {
   const was = clockSkew;
   let [res] = await Promise.all([ask(), syncClock()]);
   if (Math.abs(clockSkew - was) > 60e3) res = await ask();
+  // an EMPTY answer can also mean "the server doesn't know who you are" (weak internet while the sign-in was being
+  // renewed): that is not "no lives". Look again once with a fresh sign-in; still nothing → say it as a net problem
+  if (!res.error && !(res.data || []).length && !(await hasPass())) {
+    if (await hasPass(true)) res = await ask(); else return { data: null, error: { message: "Failed to fetch" } };
+  }
   if (!res.error && !f && !lv) { try { localStorage.setItem(ROOMS_CACHE, JSON.stringify({ at: Date.now(), rows: (res.data || []).slice(0, 40) })); } catch {} }
   return res;
 }
@@ -639,8 +662,10 @@ function paintRooms(data, cached) {
   // 4 minutes, not less: a phone that puts the app in the background stops the host's heartbeat for a while
   // (a minimised app, a phone call) — before, the live vanished from the list then. A live that was really closed is is_live = false.
   // 🔴 every live that has started shows until its host ends it (or the host's app is gone 10 min)
-  const live = rows.filter((r) => startOf(r) <= now && liveAlive(r));
-  const upcoming = rows.filter((r) => startOf(r) > now && startOf(r) - now < D7).sort((a, b) => startOf(a) - startOf(b));
+  // (a live without a planned time is on from its first second — it never has to wait for this phone's clock)
+  const live = rows.filter((r) => (!r.starts_at || startOf(r) <= now) && liveAlive(r));
+  const upcoming = rows.filter((r) => r.starts_at && startOf(r) > now && startOf(r) - now < D7).sort((a, b) => startOf(a) - startOf(b));
+  liveShown = live.length;
   $("#live-list").innerHTML = live.length ? live.map(roomCard).join("")
     : `<div class="empty"><span class="big">🎧</span>${t("noRooms")}</div>`;
   $("#upcoming-wrap").hidden = !upcoming.length;
@@ -668,7 +693,7 @@ const fmtTime = (iso) => {
 const hostName = (r) => profileCache.get(r.host_id)?.name || r.host_name || t("guest");
 const hostPhoto = (r) => profileCache.get(r.host_id)?.avatar_url || r.host_avatar || null;
 function roomCard(r) {
-  const upcoming = r.starts_at && new Date(r.starts_at).getTime() > Date.now();
+  const upcoming = r.starts_at && new Date(r.starts_at).getTime() > srvNow();
   const mine = r.host_id === me.id;
   const tags = `<span class="tag ${upcoming ? "blue" : "live"}">${esc(upcoming ? t("startsAt", { time: fmtTime(r.starts_at) }) : "LIVE")}</span>
     <span class="tag">${esc(LANGS[r.language] || r.language)}</span><span class="tag blue">${esc(levelLabel(r.level))}</span>
@@ -722,11 +747,12 @@ function subscribeRooms() {
       })
       .subscribe();
   }
-  // every phone asks at its own moment, so thousands of phones never ask in the same second
+  // every phone asks at its own moment, so thousands of phones never ask in the same second.
+  // Nothing on the list yet → every 7–10 s (an empty answer weighs nothing), so the first live shows almost at once
   const again = () => setTimeout(() => {
     if (!document.hidden && !$("#screen-main").hidden && currentTab === "rooms") loadRooms();
     again();
-  }, 20000 + Math.random() * 10000);
+  }, liveShown ? 20000 + Math.random() * 10000 : 7000 + Math.random() * 3000);
   again();
 }
 /* 📡 the live I am in: its end and its note (only this one live, not all of them) */
@@ -843,7 +869,7 @@ async function openRoomLink(id, code) {
 async function renderPartnersTab() {
   const box = $("#tab-partners");
   const learning = (profile?.learning || []).map((l) => l.lang).filter(Boolean);
-  let html = `<h1>${esc(t("partnersTitle"))}</h1><p class="muted">${esc(t("partnersHint"))}</p>`;
+  let html = `<h1>${esc(t("partnersTitle"))}</h1>`;
   if (!profile?.native_lang || !learning.length) {
     html += `<div class="empty"><span class="big">🤝</span>${esc(t("setLangsFirst"))}<br><br><button class="btn sm" id="go-edit">${esc(t("editLangs"))}</button></div>`;
   } else html += `<div id="partner-list"><div class="empty">…</div></div>`;
@@ -1709,7 +1735,7 @@ async function planWarn() {
 // 🚪 log out: the account stays as it is; signing in again (same email / Google / Apple) brings everything back
 async function logOut() {
   if (!confirm(t("logOutQ"))) return;
-  try { await sb.auth.signOut(); } catch {}
+  await signOutHere();
   me = null; profile = null; following.clear(); blocked.clear();
   location.reload();   // back to the welcome screen
 }
@@ -1720,10 +1746,11 @@ async function deleteAccount() {
     await sb.storage.from("avatars").remove([`${me.id}/avatar.jpg`]).catch(() => {});
     const { error } = await sb.rpc("delete_my_account");
     if (error) { if (/owner_cannot_delete/.test(error.message)) return toast("👑 The owner account can't be deleted."); throw error; }
-    await sb.auth.signOut().catch(() => {});
+    await signOutHere();
     me = null; profile = null; following.clear(); blocked.clear();
     toast(t("deleted"));
     show("screen-name");
+    leavingApp = false;   // the same page stays open: a new account can be made here
   } catch (err) { toast(t("error") + (err?.message || err)); }
 }
 
@@ -1762,9 +1789,9 @@ async function openProfile(id, participant) {
         if (handUp(participant)) actions += `<button class="btn ghost" id="sh-speaker">${esc(t("allow"))}</button>`;
       }
       if (typeof safetyButtons === "function") actions += safetyButtons(participant); // 🛡️ mic off / stop chat
-      actions += window.Extras?.hostButtons(id) || "";   // 🛡️ make / remove assistant
+      actions += window.LiveHost?.hostButtons(id) || "";   // 🛡️ make admin / change the role
       actions += `<button class="btn danger-ghost" id="sh-kick">🚪 ${esc(t("removeFromRoom"))}</button>`;
-    } else if (inRoom) actions += window.Extras?.modButtons(id, participant) || "";   // 🛡️ I am an assistant
+    } else if (inRoom) actions += window.LiveHost?.modButtons(id, participant) || "";   // 🛡️ I am an admin here
     actions += `<button class="btn line" id="sh-report">🚩 ${esc(t("report"))}</button>`;
     actions += `<button class="btn danger-ghost" id="sh-block">${esc(blocked.has(id) ? t("unblock") : "⛔ " + t("block"))}</button>`;
   }
@@ -1772,6 +1799,7 @@ async function openProfile(id, participant) {
     <div class="profile-head">
       <span class="ring">${avHtml(p.name, p.avatar_url, "lg")}</span>
       <div class="nm" dir="auto">${esc(p.name)} ${flag(p.country)} ${lvHtml(p)}</div>
+      ${inRoom ? window.LiveHost?.chip(id) || "" : ""}
       ${p.bio ? `<div class="muted" dir="auto">${esc(p.bio)}</div>` : ""}
       <div class="muted small">${esc(langsLine(p))}</div>
     </div>
@@ -1788,10 +1816,11 @@ async function openProfile(id, participant) {
   $("#sh-speaker")?.addEventListener("click", async () => { closeSheet(); await setSpeaker(id, !speaker); });
   $("#sh-invite")?.addEventListener("click", async () => { closeSheet(); await inviteToStage(id); });
   if (typeof wireSafetyButtons === "function") wireSafetyButtons(id);
-  window.Extras?.wireProfileSheet(id, participant, p.name || t("guest"));
+  window.LiveHost?.wire(id, p.name || t("guest"));
   $("#sh-kick")?.addEventListener("click", async () => {
     if (!confirm(t("removeConfirm", { name: p.name }))) return;
     closeSheet(); await hostAction({ action: "kick", identity: id });
+    window.LiveHost?.dropped(id);
   });
 }
 async function toggleFollow(id) {
@@ -1994,7 +2023,7 @@ async function joinRoom(row, code) {
         }
       })
       .on(E.ParticipantDisconnected, (p) => {
-        pendingInvites.delete(p.identity); handSeen.delete(p.identity); renderPeople();
+        pendingInvites.delete(p.identity); renderPeople();
         // the host is gone: check soon whether the live was ended (in case the "end" message didn't arrive)
         if (lk === room && currentRoom && p.identity === currentRoom.host_id && !amHost()) { setTimeout(() => liveStillOpen(room), 3000); setTimeout(() => liveStillOpen(room, true), 150000); }   // 2.5 min: time for a host who only minimised the app to come back
       })
@@ -2028,6 +2057,7 @@ async function joinRoom(row, code) {
         }
         if ("topic" in changed) renderTopic();
         if ("battle" in changed) renderBattle();
+        if ("mods" in changed || "roles" in changed) window.LiveHost?.changed(p);   // 🛡️ the owner named or removed an admin
         // the battle score changes every second: no need to rebuild the whole stage for that
         if (Object.keys(changed).every((k) => k === "battle" || k === "topic")) return;
         renderPeople();
@@ -2058,12 +2088,12 @@ async function joinRoom(row, code) {
         }
         if (topic !== "control" || !msg) return;
         const fromHost = p.identity === currentRoom?.host_id;
-        if (msg.type === "modact") window.Extras?.onModAct(p, msg);   // 🛡️ an assistant asked the host's phone to do something
+        if (msg.type === "modact") window.LiveHost?.onModAct(p, msg);   // 🛡️ an admin asked the owner's phone to do something
         if (msg.type === "end" && fromHost) { toast(t("roomEnded")); leaveRoom(); }
         if (msg.type === "move" && fromHost && typeof msg.roomId === "string") followHostToBattle(msg.roomId);
         if (msg.type === "invite" && fromHost) showInvite(p);
         if (msg.type === "hand_down" && fromHost && handUp(room.localParticipant)) {
-          room.localParticipant.setAttributes({ hand: "0" }).catch(() => {}); toast(hw("down2")); setTimeout(renderPeople, 300);
+          room.localParticipant.setAttributes({ hand: "0" }).catch(() => {}); toast(window.LiveHost?.lowered() || t("lowerHand")); setTimeout(renderPeople, 300);
         }
         if (msg.type === "invite_accept" && amHost() && pendingInvites.has(p.identity)) {
           pendingInvites.delete(p.identity);
@@ -2116,7 +2146,6 @@ async function joinRoom(row, code) {
     // camera room: the host starts on camera
     if (canPub && row.video) await cameraOn();
     $("#mic-btn").disabled = false;
-    addSystem(t("connected"));
     window.showEntranceFor?.(me.id); // 🎉 Lv 25+: my own name shows for 2 s too
     startHeartbeat();   // host: "I'm here"; viewer: now and then "is the live still open?"
     watchRoom(row.id);
@@ -2275,12 +2304,14 @@ function startHeartbeat() {
     sentMics = mics; sentAt = Date.now();
     const row = { last_seen: new Date().toISOString() };
     if (!window.__noSpeakersCol) row.speakers = micPeople();
-    sb.from("rooms").update(row).eq("id", currentRoom.id).then(({ error }) => {
-      // the new column is not in the database yet (update-52 not run): keep the room alive without it
-      if (error && row.speakers && /speakers/i.test(error.message || "")) {
-        window.__noSpeakersCol = true;
-        sb.from("rooms").update({ last_seen: row.last_seen }).eq("id", currentRoom?.id).then(() => {});
-      }
+    const id = currentRoom.id;
+    sb.from("rooms").update(row).eq("id", id).then(({ error }) => {
+      if (!error) return;
+      // the server refused the names (column missing, or not allowed: "permission denied for table rooms"), or the line was weak:
+      // the "I'm still here" itself must never be lost — without it the live left everybody's list after 10 minutes
+      if (row.speakers && /speakers|permission denied/i.test(error.message || "")) window.__noSpeakersCol = true;
+      if (!row.speakers) { sentAt = 0; return; }   // weak line: again at the next beat
+      sb.from("rooms").update({ last_seen: row.last_seen }).eq("id", id).then(({ error: e2 }) => { if (e2) sentAt = 0; });
     });
   };
   beat();
@@ -2316,7 +2347,7 @@ function seatHtml(p, i) {
   const photo = (isMe ? profile?.avatar_url : null) || known?.avatar_url || meta.avatar || (isHost ? currentRoom.host_avatar : null);
   return `<button type="button" class="seat ${speaking ? "speaking" : ""} ${hasVideo ? "has-video" : ""}" data-pid="${esc(p.identity)}" ${blocked.has(p.identity) ? 'style="opacity:.4"' : ""}>
     <span class="ring2">${hasVideo ? `<span class="vslot" data-vid="${esc(p.identity)}"></span>` : avHtml(name, photo, "md")}${!p.isMicrophoneEnabled ? '<span class="muted-ic">🔇</span>' : ""}
-      ${meta.country ? `<span class="flag-b">${flag(meta.country)}</span>` : ""}${isHost ? '<span class="host-b">👑</span>' : ""}${!isHost && window.Extras?.isMod(p.identity) ? '<span class="mod-b">🛡️</span>' : ""}<span class="talk-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>
+      ${meta.country ? `<span class="flag-b">${flag(meta.country)}</span>` : ""}${isHost ? '<span class="host-b">👑</span>' : ""}${!isHost && window.LiveHost?.isMod(p.identity) ? '<span class="mod-b"></span>' : ""}<span class="talk-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>
     <span class="nm" dir="auto">${esc(name)}${vfId(p.identity)}${isMe ? " " + esc(t("you")) : ""}</span></button>`;
 }
 function vtileHtml(p) {
@@ -2328,16 +2359,17 @@ function vtileHtml(p) {
   const fighter = bt && !bt.done ? (p.identity === bt.a ? "fighter-a" : p.identity === bt.b ? "fighter-b" : "") : "";
   return `<div class="vtile ${speaking ? "speaking" : ""} ${hasVideo ? "has-video" : ""} ${fighter}" data-pid="${esc(p.identity)}">
     ${hasVideo ? `<span class="vslot2" data-vid="${esc(p.identity)}"></span>` : avHtml(name, meta.avatar, "lg")}
-    <span class="vlabel" dir="auto">${isHost ? "👑" : ""}${esc(name)}${vfId(p.identity)} ${flag(meta.country)}${isMe ? " " + esc(t("you")) : ""}${!p.isMicrophoneEnabled ? " 🔇" : ""}</span></div>`;
+    <span class="vlabel" dir="auto">${isHost ? "👑" : ""}${esc(name)}${vfId(p.identity)}${window.LiveHost?.isMod(p.identity) ? ' <i class="adm-i"></i>' : ""} ${flag(meta.country)}${isMe ? " " + esc(t("you")) : ""}${!p.isMicrophoneEnabled ? " 🔇" : ""}</span></div>`;
 }
 function audHtml(p) {
   const name = pName(p), meta = { ...partMeta(p), avatar: pPhoto(p) };
   return `<button type="button" class="aud" data-pid="${esc(p.identity)}" ${blocked.has(p.identity) ? 'style="opacity:.4"' : ""}>
-    ${avHtml(name, meta.avatar, "sm")}${handUp(p) ? '<span class="hand">✋</span>' : ""}${meta.country ? `<span class="fl">${flag(meta.country)}</span>` : ""}
+    ${avHtml(name, meta.avatar, "sm")}${meta.country ? `<span class="fl">${flag(meta.country)}</span>` : ""}
     <span class="nm" dir="auto">${esc(name)}${vfId(p.identity)}</span></button>`;
 }
 const AUD_SHOW = 12;
-function listenersSorted() { return allParticipants().filter((p) => !isSpeaker(p)).sort((a, b) => handUp(b) - handUp(a)); }
+// 🎙️ who asked for the mic is only for the owner of the live (live-host.js): there those people come first
+function listenersSorted() { const ls = allParticipants().filter((p) => !isSpeaker(p)); return amHost() ? ls.sort((a, b) => handUp(b) - handUp(a)) : ls; }
 /* ⚡ big lives (thousands of people): the stage is redrawn at most ~3 times a second, not on every single event */
 let rpTimer = 0, rpLast = 0;
 function renderPeople() {
@@ -2357,6 +2389,7 @@ function renderPeopleNow() {
   if (!lk || !currentRoom) return;
   window.RoomLooks?.sync();   // 🎨 the background the host chose
   const all = allParticipants();
+  window.LiveHost?.sync(all);   // 🛡️ the admins · 🎙️ the mic requests (owner only)
   const host = all.find((p) => p.identity === currentRoom.host_id) || null;
   const stage = [host, ...all.filter((p) => isSpeaker(p) && p !== host)].slice(0, MAX_STAGE);
   while (stage.length < MAX_STAGE) stage.push(null);
@@ -2405,7 +2438,6 @@ function renderPeopleNow() {
   $("#room-status").textContent = t("people", { n: all.length }) + (listeners.length ? ` · ${t("listeningCount", { n: listeners.length })}` : "");
   $("#room-eye").textContent = `👁 ${all.length >= 1000 ? (all.length / 1000).toFixed(1) + "K" : all.length}`;
   renderBattle();
-  renderHands(all);
 
   const local = lk.localParticipant, canSpeak = isSpeaker(local), micOn = local.isMicrophoneEnabled;
   $("#mic-btn").hidden = !canSpeak; $("#hand-btn").hidden = canSpeak; $("#topic-btn").hidden = !amHost();
@@ -2429,61 +2461,6 @@ function renderPeopleNow() {
   $("#hand-btn").classList.toggle("on", handUp(local));
   $("#hand-btn").title = handUp(local) ? t("lowerHand") : t("raiseHand");
 }
-
-/* ✋ raised hands: a small "✋ 10" button that shows ONLY while someone has a hand up.
-   Tapping it opens the list in the order the hands went up; the host can let each one speak, or put the hand down. */
-const handSeen = new Map();   // identity → when I first saw the hand up (keeps the order)
-const HW = {
-  ckb: { title: "✋ دەستی بەرزکراوە", none: "کەس دەستی بەرز نەکردووەتەوە", allow: "🎙️ بیهێنە سەر مایک", down: "✕", waiting: "چاوەڕێی خاوەنی لایڤە", down2: "خاوەنی لایڤ دەستەکەی داگرتیت" },
-  ar: { title: "✋ الأيدي المرفوعة", none: "لا أحد رفع يده", allow: "🎙️ إلى المايك", down: "✕", waiting: "بانتظار المضيف", down2: "أنزل المضيف يدك" },
-  en: { title: "✋ Raised hands", none: "No hands up", allow: "🎙️ To the mic", down: "✕", waiting: "Waiting for the host", down2: "The host lowered your hand" },
-};
-const hw = (k) => (HW[uiLang] || HW.en)[k];
-function handsList(all) {
-  const now = Date.now();
-  const up = (all || allParticipants()).filter((p) => handUp(p) && !isSpeaker(p));
-  const ids = new Set(up.map((p) => p.identity));
-  for (const id of [...handSeen.keys()]) if (!ids.has(id)) handSeen.delete(id);
-  up.forEach((p) => { if (!handSeen.has(p.identity)) handSeen.set(p.identity, now); });
-  return up.sort((a, b) => handSeen.get(a.identity) - handSeen.get(b.identity));
-}
-function renderHands(all) {
-  let btn = document.getElementById("hands-btn");
-  if (!btn) {
-    const head = document.getElementById("screen-room"); if (!head) return;
-    btn = document.createElement("button"); btn.type = "button"; btn.id = "hands-btn"; btn.hidden = true;
-    head.appendChild(btn);
-    btn.addEventListener("click", openHandsSheet);
-  }
-  const list = handsList(all);
-  btn.hidden = !list.length;
-  if (list.length) btn.innerHTML = `✋ <b>${list.length}</b>`;
-  // the list is open: keep it right as hands go up and down
-  if (document.getElementById("hands-sheet") && !$("#sheet").hidden) drawHandsSheet(list);
-}
-function openHandsSheet() {
-  openSheet(`<div id="hands-sheet"></div>`);
-  drawHandsSheet(handsList());
-}
-function drawHandsSheet(list) {
-  const box = document.getElementById("hands-sheet"); if (!box) return;
-  const host = amHost();
-  box.innerHTML = `<h1>${esc(hw("title"))} (${list.length})</h1>` + (list.length ? list.map((p, i) => {
-    const name = pName(p), meta = { ...partMeta(p), avatar: pPhoto(p) };
-    return `<div class="row-item hand-row" data-hpid="${esc(p.identity)}"><span class="hand-n">${i + 1}</span>${avHtml(name, meta.avatar, "sm")}
-      <div class="info"><div class="name" dir="auto">${esc(name)} ${flag(meta.country)}</div></div>
-      ${host ? `<button type="button" class="btn sm" data-hallow="${esc(p.identity)}">${esc(hw("allow"))}</button><button type="button" class="btn ghost sm" data-hdown="${esc(p.identity)}" aria-label="lower">${esc(hw("down"))}</button>` : ""}</div>`;
-  }).join("") + (host ? "" : `<p class="muted small" style="text-align:center">${esc(hw("waiting"))}</p>`) : `<div class="empty">${esc(hw("none"))}</div>`);
-}
-document.addEventListener("click", async (e) => {
-  const a = e.target.closest("[data-hallow]"), d = e.target.closest("[data-hdown]");
-  if (!(a || d) || !lk || !amHost()) return;
-  const id = (a || d).dataset.hallow || (a || d).dataset.hdown;
-  (a || d).disabled = true;
-  if (a) { await setSpeaker(id, true); }   // the server puts their hand down too
-  else await sendControl({ type: "hand_down" }, [id]);
-  setTimeout(renderPeople, 400);
-});
 
 /* taps inside the room */
 document.addEventListener("click", (e) => {
@@ -2839,7 +2816,7 @@ function openAudienceSheet() {
   openSheet(`<h1>🎧 ${esc(t("listeners"))} (${list.length})</h1>` + list.map((p) => {
     const name = pName(p), meta = { ...partMeta(p), avatar: pPhoto(p) };
     return `<div class="row-item" data-pid="${esc(p.identity)}">${avHtml(name, meta.avatar, "sm")}
-      <div class="info"><div class="name" dir="auto">${esc(name)} ${flag(meta.country)} ${handUp(p) ? "✋" : ""}</div></div></div>`;
+      <div class="info"><div class="name" dir="auto">${esc(name)}${window.LiveHost?.isMod(p.identity) ? ' <i class="adm-i"></i>' : ""} ${flag(meta.country)} ${amHost() && handUp(p) ? "✋" : ""}</div></div></div>`;
   }).join(""));
 }
 
@@ -2988,11 +2965,12 @@ try {
     fa: "✨ {name} و {n} نفر دیگر آمدند", de: "✨ {name} und {n} weitere sind da", fr: "✨ {name} et {n} autres sont arrivés", es: "✨ {name} y {n} más se unieron" }))
     if (I18N[l]) I18N[l].joinedMany = s;
 } catch {}
-function addSystem(text) {
+// gift = { from, emoji, qty, to, note } (wallet.js): drawn as a gift line instead of plain text
+function addSystem(text, gift) {
   const div = document.createElement("div");
   div.className = "smsg sys";
   div.innerHTML = `<div class="bub">${esc(text)}</div>`;
-  window.LiveLook?.decorateSys(div, text); // 🎁 gifts / 🧧 / ✨ entering get their own look
+  window.LiveLook?.decorateSys(div, text, gift); // 🎁 gifts / 🧧 / 🛡️ / level up get their own look
   chatPush(div);
 }
 function addChat(p, text, reply) {
@@ -3004,21 +2982,25 @@ function addChat(p, text, reply) {
   const mine = lk && p === lk.localParticipant, isHost = p.identity === currentRoom?.host_id;
   const name = pName(p);
   const div = document.createElement("div");
-  div.className = `smsg ${mine ? "mine" : ""} ${isHost ? "host" : ""}`;
+  div.className = `smsg ${mine ? "mine" : ""} ${isHost ? "host" : ""} ${window.LiveHost?.isMod(p.identity) ? "adm" : ""}`;
+  div.dataset.from = p.identity;   // 🛡️ becomes an admin later → the little shield appears on what they already wrote
   div.innerHTML = `${avHtml(name, pPhoto(p), "xs")}<div class="bub">
-    ${reply ? `<div class="quote" dir="auto">↩ ${esc(reply.name)}: ${esc(reply.text)}</div>` : ""}
-    <span class="who" dir="auto">${isHost ? "👑 " : ""}${esc(name)}${vfId(p.identity)}</span><span dir="auto">${esc(text)}</span></div>`;
-  div.querySelector(".bub").addEventListener("click", () => msgActions(name, text));
+    ${reply ? `<div class="quote"><bdi>${esc(reply.name)}</bdi>: <bdi>${esc(reply.text)}</bdi></div>` : ""}
+    <span class="who">${isHost ? '<i class="own-i"></i>' : ""}<span class="nm" dir="auto">${esc(name)}</span>${vfId(p.identity)}<i class="adm-b"></i></span><span class="tx" dir="auto">${esc(text)}</span></div>`;
+  div.querySelector(".bub").addEventListener("click", () => msgActions(name, text, p));
+  div.querySelector(".av").addEventListener("click", () => { const q = findParticipant(p.identity); if (q) openProfile(p.identity, q); });
   window.LiveLook?.decorateMsg(div, p); // Lv · 💎 VIP / nice ID
   chatPush(div, !!mine);
 }
-function msgActions(name, text) {
+function msgActions(name, text, p) {
   openSheet(`<div class="muted small" dir="auto" style="margin-bottom:8px"><b>${esc(name)}:</b> ${esc(text)}</div>
     <div class="menu" style="box-shadow:none">
       <button type="button" id="ma-reply">↩️ ${esc(t("reply"))}</button>
       <button type="button" id="ma-tr">🌐 ${esc(t("translate"))}</button>
       <button type="button" id="ma-save">⭐ ${esc(t("saveWord"))}</button>
+      ${window.LiveHost?.msgRows(p) || ""}
       <button type="button" id="ma-close">${esc(t("close"))}</button></div>`);
+  window.LiveHost?.wireMsg(p);
   $("#ma-reply").addEventListener("click", () => { closeSheet(); setReply(name, text); });
   $("#ma-tr").addEventListener("click", () => { closeSheet(); translateText(text); });
   $("#ma-save").addEventListener("click", () => { closeSheet(); saveWord(text); });
@@ -3075,6 +3057,7 @@ $("#room-more").addEventListener("click", () => {
   openSheet(`<div class="menu" style="box-shadow:none">
     <button type="button" id="rm-share">🔗 ${esc(t("share"))}</button>
     ${amHost() ? `<button type="button" id="rm-invite">🎙️ ${esc(t("inviteToStage"))}</button>` : ""}
+    ${amHost() && window.LiveHost ? `<button type="button" id="rm-admins">🛡️ ${esc(LiveHost.title())}</button>` : ""}
     ${amHost() && window.RoomLooks && !currentRoom?.video ? `<button type="button" id="rm-bg">${esc(t("rl_menu"))}</button>` : ""}
     ${amHost() && currentRoom?.video && !battleInfo() ? `<button type="button" id="rm-battle">⚔️ ${esc(t("battle"))}</button>` : ""}
     ${amHost() ? `<button type="button" id="rm-end" class="danger">⏹ ${esc(t("endRoom"))}</button>`
@@ -3085,6 +3068,7 @@ $("#room-more").addEventListener("click", () => {
   $("#rm-vstats")?.addEventListener("click", () => { closeSheet(); openVideoStats(); });
   $("#rm-share").addEventListener("click", () => { closeSheet(); $("#room-share").click(); });
   $("#rm-invite")?.addEventListener("click", openInvitePicker);
+  $("#rm-admins")?.addEventListener("click", () => LiveHost.openAdmins());
   $("#rm-bg")?.addEventListener("click", () => { closeSheet(); RoomLooks.openPicker(); });
   $("#rm-battle")?.addEventListener("click", openBattlePicker);
   $("#rm-end")?.addEventListener("click", () => { closeSheet(); endRoom(true); });
@@ -3114,6 +3098,7 @@ async function leaveRoom(stay) {
   const fromLive = liveMode;
   liveMode = false;
   if (me && profile) goMain(fromLive ? "feed" : "rooms");
+  window.LiveHost?.left();   // 💵 what the gifts brought is shown now, when the live is over
 }
 /* when the host leaves, the room ends for everyone */
 async function endRoom(ask) {
@@ -3269,7 +3254,7 @@ async function renderChatsTab() {
   const friends = mutualFriends();
   box.innerHTML = `<div class="chat-head"><h2>💬 ${esc(t("tabChats"))}</h2></div>
     <div class="friends-strip" id="friends-strip"></div>
-    <input class="chat-search" id="chat-search" type="search" placeholder="🔍 ${esc(t("searchChats"))}" autocomplete="off">
+    <input class="chat-search" id="chat-search" type="search" placeholder="${esc(t("searchChats"))}" autocomplete="off">
     <div id="inbox-list"><div class="empty">…</div></div>`;
   const inboxP = fillInbox($("#inbox-list")); // ⚡ the chat list loads at the same time as the friends row, not after it
   await loadProfiles(friends);
@@ -3305,7 +3290,7 @@ function paintInbox(box, list) {
         <div class="meta" dir="auto">${c.last.sender === me.id ? "↪ " : ""}${esc(snip)}</div></div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="small muted">${esc(shortTime(c.last.created_at))}</span>
         ${c.unread ? `<span class="unread">${c.unread}</span>` : ""}</div></div>`;
-  }).join("") : `<div class="empty"><span class="big">💬</span>${esc(t("noChats"))}<br><small>${esc(t("chatsHelp"))}</small></div>`;
+  }).join("") : `<div class="empty"><span class="big">💬</span>${esc(t("noChats"))}</div>`;
   box.querySelectorAll("[data-dm]").forEach((el) => el.addEventListener("click", () => openDm(el.dataset.dm)));
   window.Stories?.ringList(box);   // 📸 ring on the photo of people with a story
 }
@@ -4109,7 +4094,7 @@ function showLiveHint() {
   if (!liveMode || liveHintShown || liveQueue.length < 2) return;
   liveHintShown = true;
   const h = document.createElement("div");
-  h.className = "live-hint"; h.textContent = "⌃ " + t("swipeHint");
+  h.className = "live-hint"; h.textContent = "⌃"; h.setAttribute("role", "img"); h.setAttribute("aria-label", t("swipeHint"));
   $("#screen-room").appendChild(h);
   setTimeout(() => h.remove(), 3100);
 }
@@ -4507,7 +4492,7 @@ function renderBattle() {
   bar.hidden = false;
   bar.innerHTML = `<div class="bb-row"><span dir="auto">❤️ ${esc(nameOf(b.a))} ${b.sa || 0}</span><span class="bb-t" id="bb-time">⚔️</span><span dir="auto">${b.sb || 0} ${esc(nameOf(b.b))} 💙</span></div>
     <div class="bb-track"><div class="bb-fill" style="width:${pa}%"></div></div>
-    ${b.done || iFight ? "" : `<div class="bb-hint">${esc(t("tapToVote"))}</div>`}`;
+    ${b.done || iFight ? "" : `<div class="bb-hint" role="img" aria-label="${esc(t("tapToVote"))}">❤️ 👆 💙</div>`}`;
   document.querySelectorAll("#video-grid .vtile").forEach((x) => {
     x.classList.toggle("fighter-a", !b.done && x.dataset.pid === b.a);
     x.classList.toggle("fighter-b", !b.done && x.dataset.pid === b.b);
@@ -4705,7 +4690,7 @@ function showGift(m) {
   const g = giftById(m.g); if (!g) return;
   if (m.type === "giftshow" && m.from === me?.id) return; // I already saw my own gift when I sent it
   const fromName = m.fromName || nameOf(m.from), toName = nameOf(m.to);
-  addSystem(t("giftShow", { from: fromName, gift: `${g.e} ${t("g_" + g.id)}`, to: toName }));
+  addSystem(t("giftShow", { from: fromName, gift: `${g.e} ${t("g_" + g.id)}`, to: toName }), { from: fromName, emoji: g.e, qty: 1, to: toName });
   if (giftFxCount >= 3) return; // don't stack too many at once
   giftFxCount++;
   const box = document.createElement("div");

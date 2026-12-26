@@ -110,22 +110,22 @@ for (const [l, o] of Object.entries(I18N_W)) if (I18N[l]) Object.assign(I18N[l],
 /* 💵 money shown in dollars + 🪪 ID check (update-60). Other languages fall back to English. */
 const I18N_W2 = {
   en: { w_earn: "My earnings", w_ready: "Ready to withdraw", w_toMin: "{usd} more to reach the {min} minimum", w_canNow: "✅ You can withdraw now",
-    w_amountUsd: "Amount ($)", w_minUsd: "Minimum {n}", w_all: "All", w_noWait: "⚡ No waiting days · paid after a quick check",
-    w_toCoins: "Money → coins", w_coinsOut: "= {n} 🪙", w_gotUsd: "{name} sent you {gift} · +{usd}",
+    w_amountUsd: "Amount ($)", w_minUsd: "Minimum {n}", w_all: "All",
+    w_toCoins: "Money → coins", w_coinsOut: "= {n} 🪙",
     w_id_needed: "ID needed", w_id_review: "ID under review",
     w_idT: "🪪 Please verify your identity", w_idS: "Before we pay {usd}, we need to confirm it's really you. Your photos are private: only our team sees them, and they are deleted 30 days after the decision.",
     w_idFront: "ID front", w_idBack: "ID back", w_idSelfie: "Selfie holding your ID", w_idSend: "📤 Send for review",
     w_idAdd3: "Add all 3 photos.", w_idSent: "📤 Sent. We'll pay as soon as it's checked.", w_idUp: "Uploading…", w_e_not_needed: "This request doesn't need an ID any more." },
   ckb: { w_earn: "داهاتەکەم", w_ready: "ئامادەیە بۆ ڕاکێشان", w_toMin: "{usd} ی ماوە بۆ گەیشتن بە کەمترین بڕ ({min})", w_canNow: "✅ ئێستا دەتوانیت ڕایبکێشیت",
-    w_amountUsd: "بڕ ($)", w_minUsd: "کەمترین {n}", w_all: "هەمووی", w_noWait: "⚡ بێ چاوەڕوانی ڕۆژ · دوای پشکنینێکی خێرا دەدرێت",
-    w_toCoins: "پارە ← سکە", w_coinsOut: "= {n} 🪙", w_gotUsd: "{name} {gift} ی بۆ ناردیت · +{usd}",
+    w_amountUsd: "بڕ ($)", w_minUsd: "کەمترین {n}", w_all: "هەمووی",
+    w_toCoins: "پارە ← سکە", w_coinsOut: "= {n} 🪙",
     w_id_needed: "ناسنامە پێویستە", w_id_review: "ناسنامە لە پشکنیندایە",
     w_idT: "🪪 تکایە ناسنامەکەت بسەلمێنە", w_idS: "پێش ئەوەی {usd} بدەین، دەبێت دڵنیا بین کە خۆتیت. وێنەکانت تایبەتن: تەنها تیمەکەمان دەیانبینێت، و ٣٠ ڕۆژ دوای بڕیار دەسڕێنەوە.",
     w_idFront: "پێشەوەی ناسنامە", w_idBack: "پشتەوەی ناسنامە", w_idSelfie: "سێلفی لەگەڵ ناسنامەکەت", w_idSend: "📤 ناردن بۆ پشکنین",
     w_idAdd3: "هەر ٣ وێنەکە دابنێ.", w_idSent: "📤 نێردرا. دوای پشکنین پارەکەت دەدرێت.", w_idUp: "بارکردن…", w_e_not_needed: "ئەم داواکارییە ئیتر ناسنامەی ناوێت." },
   ar: { w_earn: "أرباحي", w_ready: "جاهز للسحب", w_toMin: "باقي {usd} للوصول إلى الحد الأدنى {min}", w_canNow: "✅ يمكنك السحب الآن",
-    w_amountUsd: "المبلغ ($)", w_minUsd: "الحد الأدنى {n}", w_all: "الكل", w_noWait: "⚡ بدون أيام انتظار · يُدفع بعد تحقق سريع",
-    w_toCoins: "مال ← عملات", w_coinsOut: "= {n} 🪙", w_gotUsd: "{name} أرسل لك {gift} · +{usd}",
+    w_amountUsd: "المبلغ ($)", w_minUsd: "الحد الأدنى {n}", w_all: "الكل",
+    w_toCoins: "مال ← عملات", w_coinsOut: "= {n} 🪙",
     w_id_needed: "الهوية مطلوبة", w_id_review: "الهوية قيد المراجعة",
     w_idT: "🪪 يرجى تأكيد هويتك", w_idS: "قبل دفع {usd} نحتاج للتأكد أنك أنت. صورك خاصة: يراها فريقنا فقط، وتُحذف بعد 30 يوماً من القرار.",
     w_idFront: "وجه الهوية", w_idBack: "ظهر الهوية", w_idSelfie: "سيلفي مع الهوية", w_idSend: "📤 إرسال للمراجعة",
@@ -368,7 +368,7 @@ async function sendBatch(q) {
     if (status !== "ok" && !sent) return toast(statusMsg(status));
     if (sent < q.qty) toast(t("w_noCoins"));
     if (!sent) return;
-    if (currentRoom && typeof addSystem === "function") addSystem(`🪙 ${profile?.name || ""} ${g.emoji}${sent > 1 ? " ×" + sent : ""} → ${toName}${note ? ` · 💌 “${note}”` : ""}`);
+    if (currentRoom && typeof addSystem === "function") giftLine(profile?.name || "", g.id, g.emoji, sent, toName, note);
     // 👑 my level comes from coins I gave: did these gifts take me to a new level?
     if (profile) {
       const before = coinLevel(profile.gift_coins || 0);
@@ -387,6 +387,11 @@ async function sendBatch(q) {
   } catch (err) { console.error(err); toast(t("error") + (err?.message || err)); loadWallet().then(paintCoins); }
 }
 
+/* 🎁 the gift's line in the live's comments (live-look.js draws it; the plain text is for older pieces that only read text) */
+function giftLine(from, gift, emoji, qty, to, note) {
+  const img = W.catalog.find((x) => x.id === gift)?.image_url || "";
+  addSystem(`🪙 ${from || ""} ${emoji}${qty > 1 ? " ×" + qty : ""} → ${to || ""}${note ? ` · 💌 “${note}”` : ""}`, { from: from || "", emoji, img, qty, to: to || "", note: note || "" });
+}
 /* everyone in the room sees a paid gift (it comes from the server, so it can't be faked) */
 /* Each phone listens only to: gifts in the live it is in + gifts sent to me.
    (Before, every phone heard every gift in the whole app — a big gift storm slowed everyone down.) */
@@ -423,7 +428,7 @@ function onGiftRow(payload) {
       if (row.room_id && currentRoom && row.room_id === currentRoom.id) window.TopGifters?.soon(); // 👑 top gifters strip
       if (row.room_id && currentRoom && row.room_id === currentRoom.id && row.from_id !== me.id) {
         if (notShown > 0) window.GiftFX?.play(row.gift_id, row.from_name, row.to_name, row.from_id, { qty: notShown, price: unit });
-        if (typeof addSystem === "function") addSystem(`🪙 ${row.from_name} ${emoji}${qty > 1 ? " ×" + qty : ""} → ${row.to_name}${row.note ? ` · 💌 “${row.note}”` : ""}`);
+        if (typeof addSystem === "function") giftLine(row.from_name, row.gift_id, emoji, qty, row.to_name, row.note);
         // in a battle, premium gifts count too (1 point per 10 coins)
         try {
           if (typeof amHost === "function" && amHost() && typeof hostBattle !== "undefined" && hostBattle && !hostBattle.done) {
@@ -436,8 +441,10 @@ function onGiftRow(payload) {
         // a gift for me from outside my current room (e.g. from my profile): I still see the animation
         const shownInRoom = row.room_id && currentRoom && row.room_id === currentRoom.id;
         if (!shownInRoom && row.from_id !== me.id && notShown > 0) window.GiftFX?.play(row.gift_id, row.from_name, row.to_name, row.from_id, { qty, price: unit });
-        // 💵 private to me: the gift's value in dollars (never shown to the room)
-        toast(t("w_gotUsd", { name: row.from_name || "", gift: `${emoji}${qty > 1 ? " ×" + qty : ""}`, usd: dUsd(row.diamonds) }) + (row.note ? ` · 💌 “${row.note}”` : ""));
+        // 💵 what it brought me is not said now: live-host.js shows it once, when the live is over.
+        // A gift from outside the live I'm in (my profile, a chat): who sent which gift, without the money
+        if (row.room_id) window.LiveHost?.gift(row);
+        if (!shownInRoom) toast(`${row.from_name || ""} ${emoji}${qty > 1 ? " ×" + qty : ""}${row.note ? ` · 💌 “${row.note}”` : ""}`);
         clearTimeout(onGiftRow._w); onGiftRow._w = setTimeout(loadWallet, 1500);   // once after a burst, not 100 times
       }
   }
@@ -525,7 +532,7 @@ async function openWallet() {
       <label class="lbl" for="w-acc">${esc(t("w_account"))}</label>
       <input id="w-acc" inputmode="tel" autocomplete="off" dir="ltr" placeholder="07xx xxx xxxx">
       <button type="button" class="btn block" id="w-req" style="margin-top:12px">${esc(t("w_request"))}</button>
-      <div class="muted small" style="margin-top:8px">${Number(w.hold_days) > 0 ? "⏳ " + esc(t("w_holdNote", { n: w.hold_days })) : esc(t("w_noWait"))}</div>
+      ${Number(w.hold_days) > 0 ? `<div class="muted small" style="margin-top:8px">⏳ ${esc(t("w_holdNote", { n: w.hold_days }))}</div>` : ""}
     </div>
 
     <div class="group-title" data-ws="cash">🧾 ${esc(t("w_myRequests"))}</div>

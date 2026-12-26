@@ -12,25 +12,19 @@
 (() => {
   const W = {
     en: { pe_title: "Edit", pe_done: "✓ Done", pe_trim: "Trim", pe_sound: "Sound", pe_text: "Text",
-      pe_trimHelp: "Drag the yellow handles. Only the part inside the yellow frame stays.", pe_secs: "{n} s",
-      pe_vSound: "Video sound", pe_soundOn: "🔊 Sound on", pe_soundOff: "🔇 Sound off", pe_vol: "Volume",
-      pe_soundHelp: "You can remove the video's sound completely, or turn it down.",
+      pe_secs: "{n} s", pe_vSound: "Video sound", pe_soundOn: "🔊 Sound on", pe_soundOff: "🔇 Sound off", pe_vol: "Volume",
       pe_addText: "Add text", pe_editText: "Edit text", pe_ph: "Write here…", pe_plain: "Plain", pe_boxed: "In a box", pe_size: "Size",
-      pe_add: "＋ Add", pe_ok: "✓ Done", pe_del: "🗑️ Delete", pe_textHelp: "Drag the text with your finger to put it anywhere. Tap it to change it.",
+      pe_add: "＋ Add", pe_ok: "✓ Done", pe_del: "🗑️ Delete",
       pe_maxTexts: "You can add up to 6 texts.", pe_editBtn: "✏️ Edit" },
     ckb: { pe_title: "دەستکاری", pe_done: "✓ تەواو", pe_trim: "بڕین", pe_sound: "دەنگ", pe_text: "نووسین",
-      pe_trimHelp: "دەستکە زەردەکان ڕابکێشە. تەنها بەشی ناو چوارچێوە زەردەکە دەمێنێتەوە.", pe_secs: "{n} چرکە",
-      pe_vSound: "دەنگی ڤیدیۆکە", pe_soundOn: "🔊 دەنگ هەیە", pe_soundOff: "🔇 دەنگ لابراوە", pe_vol: "بەرزیی دەنگ",
-      pe_soundHelp: "دەتوانیت دەنگی ڤیدیۆکە بە تەواوی لابەریت، یان کەمی بکەیتەوە.",
+      pe_secs: "{n} چرکە", pe_vSound: "دەنگی ڤیدیۆکە", pe_soundOn: "🔊 دەنگ هەیە", pe_soundOff: "🔇 دەنگ لابراوە", pe_vol: "بەرزیی دەنگ",
       pe_addText: "نووسین زیاد بکە", pe_editText: "دەستکاریی نووسین", pe_ph: "لێرە بنووسە…", pe_plain: "نووسینی ئاسایی", pe_boxed: "لەناو چوارچێوە", pe_size: "قەبارە",
-      pe_add: "＋ زیادکردن", pe_ok: "✓ تەواو", pe_del: "🗑️ سڕینەوە", pe_textHelp: "دوای زیادکردن، نووسینەکە بە پەنجە ڕابکێشە بۆ هەر شوێنێک. لێی بدە بۆ دەستکاری.",
+      pe_add: "＋ زیادکردن", pe_ok: "✓ تەواو", pe_del: "🗑️ سڕینەوە",
       pe_maxTexts: "زۆرترین ٦ نووسین دەتوانیت دابنێیت.", pe_editBtn: "✏️ دەستکاری" },
     ar: { pe_title: "تعديل", pe_done: "✓ تم", pe_trim: "قص", pe_sound: "الصوت", pe_text: "نص",
-      pe_trimHelp: "اسحب المقبضين الأصفرين. يبقى فقط الجزء داخل الإطار الأصفر.", pe_secs: "{n} ث",
-      pe_vSound: "صوت الفيديو", pe_soundOn: "🔊 الصوت يعمل", pe_soundOff: "🔇 الصوت مُزال", pe_vol: "مستوى الصوت",
-      pe_soundHelp: "يمكنك إزالة صوت الفيديو بالكامل أو خفضه.",
+      pe_secs: "{n} ث", pe_vSound: "صوت الفيديو", pe_soundOn: "🔊 الصوت يعمل", pe_soundOff: "🔇 الصوت مُزال", pe_vol: "مستوى الصوت",
       pe_addText: "أضف نصاً", pe_editText: "تعديل النص", pe_ph: "اكتب هنا…", pe_plain: "عادي", pe_boxed: "داخل إطار", pe_size: "الحجم",
-      pe_add: "＋ إضافة", pe_ok: "✓ تم", pe_del: "🗑️ حذف", pe_textHelp: "اسحب النص بإصبعك إلى أي مكان. اضغط عليه لتعديله.",
+      pe_add: "＋ إضافة", pe_ok: "✓ تم", pe_del: "🗑️ حذف",
       pe_maxTexts: "يمكنك إضافة 6 نصوص كحد أقصى.", pe_editBtn: "✏️ تعديل" },
   };
   try { for (const [l, o] of Object.entries(W)) if (I18N[l]) Object.assign(I18N[l], o); } catch {}
@@ -146,7 +140,6 @@
 #pe .pe-panel{background:#0f1f1a;border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:12px;max-width:440px;width:100%;margin:0 auto}
 #pe .pe-panel h2{margin:0;font-size:14px;font-weight:800;display:flex;justify-content:space-between;gap:8px}
 #pe .pe-panel h2 small{font-weight:600;color:#8fa9a0;font-size:12px;font-variant-numeric:tabular-nums}
-#pe .pe-muted{color:#8fa9a0;font-size:12.5px;margin:0;line-height:1.6}
 #pe .pe-tools{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;max-width:440px;width:100%;margin:0 auto}
 #pe .pe-tools button{border:0;background:#0f1f1a;border-radius:16px;padding:9px 2px 7px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:700;color:#8fa9a0}
 #pe .pe-tools button b{font-size:19px;line-height:1.1}
@@ -321,15 +314,13 @@
           panel.innerHTML = `<h2>${esc(t("pe_trim"))} <small class="pe-tl"></small></h2>
             <div class="pe-trim" dir="ltr"><div class="pe-strip">${"<span></span>".repeat(8)}</div>
               <div class="pe-shade pe-shl"></div><div class="pe-shade pe-shr"></div><div class="pe-win"></div>
-              <div class="pe-ph"></div><div class="pe-h pe-ha">‹</div><div class="pe-h pe-hb">›</div></div>
-            <p class="pe-muted">${esc(t("pe_trimHelp"))}</p>`;
+              <div class="pe-ph"></div><div class="pe-h pe-ha">‹</div><div class="pe-h pe-hb">›</div></div>`;
           if (S.dur) { layoutTrim(); wireTrim(); makeThumbs($$(".pe-strip")); }
         }
         if (tool === "sound") {
           panel.innerHTML = `<h2>${esc(t("pe_sound"))}</h2>
             <div class="pe-row"><label>${esc(t("pe_vSound"))}</label><button type="button" class="pe-tog ${S.mute ? "on" : ""}" id="pe-mute">${esc(S.mute ? t("pe_soundOff") : t("pe_soundOn"))}</button></div>
-            <div class="pe-row"><label for="pe-vol">${esc(t("pe_vol"))}</label><input type="range" id="pe-vol" min="0" max="100" value="${Math.round(S.vol * 100)}" ${S.mute ? "disabled" : ""}><output>${Math.round(S.vol * 100)}%</output></div>
-            <p class="pe-muted">${esc(t("pe_soundHelp"))}</p>`;
+            <div class="pe-row"><label for="pe-vol">${esc(t("pe_vol"))}</label><input type="range" id="pe-vol" min="0" max="100" value="${Math.round(S.vol * 100)}" ${S.mute ? "disabled" : ""}><output>${Math.round(S.vol * 100)}%</output></div>`;
           $$("#pe-mute").addEventListener("click", () => { S.mute = !S.mute; v.muted = S.mute; showTool("sound"); });
           $$("#pe-vol").addEventListener("input", (e) => { S.vol = e.target.value / 100; v.volume = S.vol; e.target.nextElementSibling.textContent = e.target.value + "%"; });
         }
@@ -341,8 +332,7 @@
             <div class="pe-seg"><button type="button" data-st="shadow" aria-pressed="${d.st === "shadow"}">${esc(t("pe_plain"))}</button>
               <button type="button" data-st="boxed" aria-pressed="${d.st === "boxed"}">${esc(t("pe_boxed"))}</button></div>
             <div class="pe-row"><label for="pe-sz">${esc(t("pe_size"))}</label><input type="range" id="pe-sz" min="40" max="140" value="${Math.round(d.f * 1000)}"><output>${Math.round(d.f * 1000)}</output></div>
-            <div class="pe-btns">${editing ? `<button type="button" class="del" id="pe-tdel">${esc(t("pe_del"))}</button>` : ""}<button type="button" class="pri" id="pe-tok">${esc(editing ? t("pe_ok") : t("pe_add"))}</button></div>
-            <p class="pe-muted">${esc(t("pe_textHelp"))}</p>`;
+            <div class="pe-btns">${editing ? `<button type="button" class="del" id="pe-tdel">${esc(t("pe_del"))}</button>` : ""}<button type="button" class="pri" id="pe-tok">${esc(editing ? t("pe_ok") : t("pe_add"))}</button></div>`;
           const sync = () => { if (editing) { const x = S.texts.find((y) => y.id === S.sel); if (x) Object.assign(x, { s: S.draft.s || " ", c: S.draft.c, st: S.draft.st, f: S.draft.f }); drawTexts(); } };
           $$("#pe-tin").addEventListener("input", (e) => { S.draft.s = e.target.value; sync(); });
           panel.querySelectorAll("[data-c]").forEach((b) => b.addEventListener("click", () => { S.draft.c = b.dataset.c; panel.querySelectorAll("[data-c]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); sync(); }));

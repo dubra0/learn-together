@@ -7,11 +7,11 @@
 (() => {
   const W = {
     en: { al_btn: "Continue with Apple", al_or: "or", al_link: "Save my account with Apple", al_linked: "Apple ID linked", al_linkedOk: "✅ Your account is saved with Apple",
-      al_taken: "This Apple ID already belongs to another account", al_fail: "Apple sign-in didn't work: ", al_pickName: "👋 Welcome! Now choose your name", al_only: "Sign in with Apple to start. Your account stays safe, even on a new phone." },
+      al_taken: "This Apple ID already belongs to another account", al_fail: "Apple sign-in didn't work: ", al_pickName: "👋 Welcome! Now choose your name" },
     ckb: { al_btn: "چوونەژوورەوە بە Apple", al_or: "یان", al_link: "پاراستنی ئەکاونتەکەم بە Apple", al_linked: "Apple ID بەستراوە", al_linkedOk: "✅ ئەکاونتەکەت بە Apple پارێزرا",
-      al_taken: "ئەم Apple ID ـە هی ئەکاونتێکی ترە", al_fail: "چوونەژوورەوە بە Apple سەرکەوتوو نەبوو: ", al_pickName: "👋 بەخێربێیت! ئێستا ناوێک هەڵبژێرە", al_only: "بۆ دەستپێکردن بە Apple بچۆ ژوورەوە. ئەکاونتەکەت پارێزراو دەبێت، تەنانەت لە مۆبایلێکی نوێش." },
+      al_taken: "ئەم Apple ID ـە هی ئەکاونتێکی ترە", al_fail: "چوونەژوورەوە بە Apple سەرکەوتوو نەبوو: ", al_pickName: "👋 بەخێربێیت! ئێستا ناوێک هەڵبژێرە" },
     ar: { al_btn: "المتابعة باستخدام Apple", al_or: "أو", al_link: "احفظ حسابي مع Apple", al_linked: "Apple ID مرتبط", al_linkedOk: "✅ حُفظ حسابك مع Apple",
-      al_taken: "معرّف Apple هذا مرتبط بحساب آخر", al_fail: "تعذّر تسجيل الدخول عبر Apple: ", al_pickName: "👋 أهلاً! اختر اسمك الآن", al_only: "سجّل الدخول عبر Apple للبدء. يبقى حسابك محفوظاً حتى على هاتف جديد." },
+      al_taken: "معرّف Apple هذا مرتبط بحساب آخر", al_fail: "تعذّر تسجيل الدخول عبر Apple: ", al_pickName: "👋 أهلاً! اختر اسمك الآن" },
   };
   try { for (const [l, o] of Object.entries(W)) if (I18N[l]) Object.assign(I18N[l], o); } catch {}
 

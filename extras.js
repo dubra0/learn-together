@@ -1,6 +1,6 @@
 /* =====================================================================
    Learn Together — extras (needs supabase/update-53-chat-profile-plus.sql for the 💬/👤 parts)
-   🎙️ live:    🛡️ room assistants (up to 2) · 📨 invite friends to the live · 📊 report when the live ends
+   🎙️ live:    📨 invite friends to the live   (admins and the report when a live ends are in live-host.js)
    💬 chat:    ↩️ swipe to reply · ↪️ forward · ⏱️ disappearing messages · 🎁 gifts in chat · 🎨 chat backgrounds
    👤 profile: 💞 CP couples
    Uses globals from app.js / wallet.js: sb, me, profile, lk, currentRoom, amHost, hostAction, sendControl, hostParticipant,
@@ -12,18 +12,11 @@
   const L = (ckb, en, ar) => (typeof uiLang !== "undefined" && uiLang === "ckb" ? ckb : typeof uiLang !== "undefined" && uiLang === "ar" ? ar || en : en);
   const fmt = (n) => Number(n || 0).toLocaleString("en-US");
   const $id = (id) => document.getElementById(id);
-  const UUID = /^[0-9a-f-]{36}$/i;
 
   const css = document.createElement("style");
   css.textContent = `
-  .mod-b{position:absolute;bottom:-2px;inset-inline-start:-2px;font-size:15px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
   .x-friends .row-item{cursor:default}
   .x-friends .row-item .btn{flex:none}
-  .x-rep{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
-  .x-rep div{border-radius:16px;padding:12px;background:var(--soft);text-align:center}
-  .x-rep b{display:block;font-size:1.35rem;font-weight:900;font-variant-numeric:tabular-nums}
-  .x-rep span{font-size:.78rem;color:var(--muted)}
-  .x-top .row-item{padding:8px 0}
   .x-card{display:flex;align-items:center;gap:10px;min-width:200px;padding:10px 12px;border-radius:16px;cursor:pointer;background:linear-gradient(160deg,#0e3b33,#0b1512);color:#eef7f3;border:1px solid rgba(47,209,179,.45)}
   .x-card .ic{font-size:26px}.x-card b{display:block}.x-card small{opacity:.8}
   .x-gift{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:130px;padding:12px 16px;border-radius:18px;text-align:center;position:relative;overflow:hidden;
@@ -39,7 +32,6 @@
   .dmsg .b{transition:transform .2s}
   .x-hint{position:absolute;top:50%;transform:translateY(-50%);inset-inline-start:-30px;font-size:18px;opacity:0;pointer-events:none}
   .dmsg{position:relative}
-  .x-vnote{align-self:center;margin:4px auto;padding:4px 12px;border-radius:999px;font-size:.75rem;font-weight:800;background:rgba(232,180,74,.16);color:#f7d98b}
   .x-hbtn.on{background:linear-gradient(180deg,#f7d98b,#d9a441)!important;color:#2a1a00!important}
   .x-gpick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
   .x-gpick button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:16px;padding:8px 2px;font:inherit;font-size:.72rem;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
@@ -72,60 +64,6 @@
   .x-sw.on{background:var(--brand)}.x-sw.on::after{inset-inline-start:23px}
   @media (prefers-reduced-motion:reduce){.x-gift .ge,.x-gift img,.x-gift::after,.pf2-cover.x-fx::before,.pf2-cover.x-fx i.x-sp,.x-cp .hrt{animation:none}}`;
   document.head.appendChild(css);
-
-  /* =================================================================
-     🛡️ ROOM ASSISTANTS — the host names up to 2; their list rides on the host's LiveKit attributes,
-     so everyone sees the 🛡️. An assistant's tap is sent to the host's phone, which does it (the server
-     still only takes orders from the host).
-     ================================================================= */
-  function modsList() {
-    try { const h = typeof hostParticipant === "function" ? hostParticipant() : null; return String(h?.attributes?.mods || "").split(",").filter((x) => UUID.test(x)); } catch { return []; }
-  }
-  const isMod = (id) => !!id && modsList().includes(id);
-  async function setMod(id, on, name) {
-    if (!lk || !amHost()) return;
-    let list = modsList().filter((x) => x !== id);
-    if (on) { if (list.length >= 2) return toast(L("زۆرترین ٢ یاریدەدەر", "Up to 2 assistants", "حتى مساعدَين")); list.push(id); }
-    try { await lk.localParticipant.setAttributes({ mods: list.join(",") }); } catch (e) { return toast(t("error") + (e?.message || e)); }
-    addSystem(on ? L(`🛡️ ${name} ئێستا یاریدەدەرە`, `🛡️ ${name} is now an assistant`, `🛡️ ${name} أصبح مساعداً`) : L(`${name} ئیتر یاریدەدەر نییە`, `${name} is no longer an assistant`, `${name} لم يعد مساعداً`));
-    try { renderPeople(); } catch {}
-  }
-  // buttons in the profile sheet of someone in the room
-  function hostButtons(id) {
-    if (!lk || !currentRoom || !amHost() || id === me?.id || id === currentRoom.host_id) return "";
-    return isMod(id) ? `<button class="btn ghost" id="x-mod-off">🛡️ ${esc(L("لابردنی یاریدەدەر", "Remove assistant", "إزالة المساعد"))}</button>`
-      : `<button class="btn ghost" id="x-mod-on">🛡️ ${esc(L("بیکە بە یاریدەدەر", "Make assistant", "اجعله مساعداً"))}</button>`;
-  }
-  function modButtons(id, participant) {
-    if (!lk || !currentRoom || amHost() || !isMod(me?.id) || id === me?.id || id === currentRoom.host_id || isMod(id)) return "";
-    const canChat = participant?.permissions ? participant.permissions.canPublishData !== false : true;
-    return `<div class="muted small" style="flex-basis:100%">🛡️ ${esc(L("وەک یاریدەدەر", "As an assistant", "كمساعد"))}</div>` +
-      (participant?.isMicrophoneEnabled ? `<button class="btn ghost" data-xmod="mute">🔇 ${esc(L("کوژاندنەوەی مایک", "Turn off mic", "إيقاف الميكروفون"))}</button>` : "") +
-      `<button class="btn ghost" data-xmod="chat" data-allow="${canChat ? "0" : "1"}">${esc(canChat ? L("🚫 ڕاگرتنی چات", "🚫 Stop chat", "🚫 إيقاف الدردشة") : L("💬 ڕێگەدان بە چات", "💬 Allow chat", "💬 السماح بالدردشة"))}</button>` +
-      `<button class="btn danger-ghost" data-xmod="kick">🚪 ${esc(L("دەرکردن لە ژوور", "Remove from room", "إخراج من الغرفة"))}</button>`;
-  }
-  function wireProfileSheet(id, participant, name) {
-    $id("x-mod-on")?.addEventListener("click", () => { closeSheet(); setMod(id, true, name); });
-    $id("x-mod-off")?.addEventListener("click", () => { closeSheet(); setMod(id, false, name); });
-    document.querySelectorAll("#sheet [data-xmod]").forEach((b) => b.addEventListener("click", () => {
-      const action = b.dataset.xmod;
-      if (action === "kick" && !confirm(L("لە ژوورەکە دەربکرێت؟", "Remove this person from the room?", "إخراج هذا الشخص؟"))) return;
-      closeSheet();
-      sendControl({ type: "modact", action, identity: id, allow: b.dataset.allow === "1" }, [currentRoom.host_id]);
-      toast(L("✅ نێردرا", "✅ Done", "✅ تم"));
-    }));
-  }
-  // on the host's phone: an assistant asked for something
-  function onModAct(p, msg) {
-    if (!amHost() || !p || !isMod(p.identity)) return;
-    const id = msg?.identity;
-    if (typeof id !== "string" || !UUID.test(id) || id === currentRoom.host_id || isMod(id)) return;
-    if (msg.action === "mute") hostAction({ action: "mute", identity: id });
-    else if (msg.action === "chat") hostAction({ action: "chat", identity: id, allow: !!msg.allow });
-    else if (msg.action === "kick") hostAction({ action: "kick", identity: id });
-    else return;
-    addSystem(`🛡️ ${p.name || t("guest")} · ${msg.action === "mute" ? "🔇" : msg.action === "kick" ? "🚪" : msg.allow ? "💬" : "🚫"}`);
-  }
 
   /* =================================================================
      📨 INVITE FRIENDS TO THE LIVE (a card in their chat, they join with one tap)
@@ -161,47 +99,11 @@
     }));
   }
 
-  /* =================================================================
-     📊 REPORT WHEN MY LIVE ENDS
-     ================================================================= */
-  let stat = null;
+  // the 📨 button is there only while I'm in a live
   setInterval(() => {
-    const host = typeof currentRoom !== "undefined" && currentRoom && typeof lk !== "undefined" && lk && amHost();
-    if (host) {
-      if (!stat || stat.id !== currentRoom.id) stat = { id: currentRoom.id, title: currentRoom.title || "", start: Date.now(), peak: 0, seen: new Set() };
-      try { const ps = allParticipants(); stat.peak = Math.max(stat.peak, ps.length - 1); ps.forEach((p) => p.identity !== me.id && stat.seen.add(p.identity)); } catch {}
-      stat.last = Date.now();
-    } else if (stat && (typeof currentRoom === "undefined" || !currentRoom)) {
-      const s = stat; stat = null;
-      if (s.last - s.start > 60e3) showReport(s).catch(() => {});
-    }
     const ib = $id("x-inv-btn"); if (ib) ib.hidden = !(typeof currentRoom !== "undefined" && currentRoom);
     addInviteButton();
   }, 3000);
-  async function showReport(s) {
-    const since = new Date(s.start).toISOString();
-    const [g, f] = await Promise.all([
-      sb.from("gift_sends").select("from_id,from_name,price,diamonds").eq("room_id", s.id).eq("to_id", me.id).gte("created_at", since).limit(2000),
-      sb.from("follows").select("follower", { count: "exact", head: true }).eq("followee", me.id).gte("created_at", since),
-    ]);
-    const rows = g.data || [];
-    const coins = rows.reduce((a, r) => a + (r.price || 0), 0), dia = rows.reduce((a, r) => a + (r.diamonds || 0), 0);
-    const by = new Map(); rows.forEach((r) => { const k = r.from_id || r.from_name; const o = by.get(k) || { n: r.from_name || t("guest"), id: r.from_id, c: 0 }; o.c += r.price || 0; by.set(k, o); });
-    const top = [...by.values()].sort((a, b) => b.c - a.c).slice(0, 3);
-    const mins = Math.round((s.last - s.start) / 60000), dur = `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, "0")}`;
-    openSheet(`<h1>📊 ${esc(L("لایڤەکەت تەواو بوو", "Your live has ended", "انتهى البث"))}</h1><div class="muted small" dir="auto">${esc(s.title)}</div>
-      <div class="x-rep">
-        <div><b>${dur}</b><span>⏱️ ${esc(L("ماوە (کاتژمێر:خولەک)", "Length (h:min)", "المدة"))}</span></div>
-        <div><b>${fmt(s.peak)}</b><span>👥 ${esc(L("زۆرترین بینەر پێکەوە", "Most viewers at once", "أعلى عدد مشاهدين"))}</span></div>
-        <div><b>${fmt(s.seen.size)}</b><span>👀 ${esc(L("کۆی بینەران", "People who came", "إجمالي الزوار"))}</span></div>
-        <div><b>+${fmt(f.count || 0)}</b><span>➕ ${esc(L("فۆڵۆوەری نوێ", "New followers", "متابعون جدد"))}</span></div>
-        <div><b>${fmt(coins)}</b><span>🎁 ${esc(L("کۆینی دیارییەکان", "Gift coins", "عملات الهدايا"))}</span></div>
-        <div><b>${fmt(dia)}</b><span>💎 ${esc(L("ئەڵماسی وەرگیراو", "Diamonds earned", "الألماس"))}</span></div>
-      </div>
-      ${top.length ? `<b>👑 ${esc(L("زۆرترین دیاری", "Top gifters", "أكثر المهدين"))}</b><div class="x-top">${top.map((x, i) => `<div class="row-item"><span style="font-size:22px">${["🥇", "🥈", "🥉"][i]}</span><div class="info"><div class="name" dir="auto">${esc(x.n)}</div></div><span class="pill">🪙 ${fmt(x.c)}</span></div>`).join("")}</div>` : ""}
-      <button class="btn block" type="button" id="x-rep-ok" style="margin-top:12px">${esc(t("close"))}</button>`);
-    $id("x-rep-ok")?.addEventListener("click", closeSheet);
-  }
 
   /* =================================================================
      💬 CHAT
@@ -216,10 +118,7 @@
   let vanishOn = false;
   const vanKey = () => "x_van_" + (typeof dmWith !== "undefined" && dmWith ? dmWith.id : "");
   function paintVanish() {
-    const b = $id("x-van-btn"); if (b) b.classList.toggle("on", vanishOn);
-    let n = $id("x-vnote");
-    if (vanishOn && !n) { n = document.createElement("div"); n.id = "x-vnote"; n.className = "x-vnote"; n.textContent = L("⏱️ نامە نوێیەکانت دوای بینین ون دەبن", "⏱️ Your new messages disappear after they are seen", "⏱️ رسائلك الجديدة تختفي بعد رؤيتها"); $id("dm-list")?.after(n); }
-    else if (!vanishOn && n) n.remove();
+    const b = $id("x-van-btn"); if (b) { b.classList.toggle("on", vanishOn); b.setAttribute("aria-pressed", vanishOn); }
   }
   // the chat background I chose (only on my phone)
   const BGS = [
@@ -417,8 +316,8 @@
         <b dir="auto">${esc(p.name || "")} & ${esc(other.name || "")}</b><small>${esc(L(`جووتی CP · ${days} ڕۆژ پێکەوە`, `CP couple · ${days} days together`, `ثنائي CP · ${days} يوم معاً`))}</small>
         ${isMe ? `<div class="acts"><button class="btn ghost" type="button" data-xcp="break">💔 ${esc(L("کۆتاییهێنان", "End", "إنهاء"))}</button></div>` : ""}</div>`;
     } else if (!isMe && me && p.id !== me.id) {
-      html += `<div class="x-cp"><b>💞 CP</b><small>${esc(L("بە ئەڵقەیەکی 💍 ٩٩٩ کۆینی داوای لێ بکە ببنە جووت. ئەگەر ڕەتی کردەوە، کۆینەکەت بۆ دەگەڕێتەوە.", "Ask with a 💍 999-coin ring to become a couple. If they say no, you get your coins back.", "اطلب بخاتم 💍 بـ999 عملة. إذا رفض تعود عملاتك."))}</small>
-        <div class="acts"><button class="btn" type="button" data-xcp="ask">💍 ${esc(L("داواکاریی CP", "Ask for CP", "طلب CP"))}</button></div></div>`;
+      html += `<div class="x-cp"><b>💞 CP</b>
+        <div class="acts"><button class="btn" type="button" data-xcp="ask">💍 ${esc(L("داواکاریی CP", "Ask for CP", "طلب CP"))} · 🪙 999</button></div></div>`;
     }
     // 💌 requests waiting for me
     if (isMe && inbox.length) {
@@ -454,5 +353,5 @@
     }));
   }
 
-  window.Extras = { isMod, hostButtons, modButtons, wireProfileSheet, onModAct, chatCard, decorate, sendExtra, dmOpen, forward, profile: profileExtras };
+  window.Extras = { chatCard, decorate, sendExtra, dmOpen, forward, profile: profileExtras };
 })();

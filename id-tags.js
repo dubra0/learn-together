@@ -94,9 +94,7 @@
     const can = (id) => special || owned.has(id);   // (a few people paid for one before it became free: it stays theirs)
     box.innerHTML = `<div class="idt-stage"><div class="idt-big"></div><b class="idt-name"></b></div>
       <div class="vf-acts"></div>
-      <div class="idt-grid">${TAGS.map((x) => `<button type="button" class="idt-card" data-g="${x.id}"><canvas width="480" height="144" aria-hidden="true"></canvas><b>${esc(name(x))}</b><small></small></button>`).join("")}</div>
-      <p class="vf-hint">${esc(special ? L3("چونکە ID ـی تایبەتت هەیە، هەر 50 ـیان بۆ تۆ بێبەرامبەرن. لە پشت ID ـەکەت لە پرۆفایلەکەت دەردەکەوێت و هەمووان دەیبینن. هەر کاتێک ویستت بیگۆڕە یان لایبەرە.", "You have a special ID, so all 50 are free for you. The background shows behind your ID on your profile and everyone sees it. Change it or take it off whenever you like.", "لديك معرّف مميز، لذلك كل الخلفيات الـ50 مجانية لك. تظهر خلف معرّفك في ملفك ويراها الجميع. غيّرها أو أزلها متى شئت.")
-        : L3("ID ـێکی تایبەت بکڕە، هەر 50 باکگراوندەکە بێبەرامبەر دەبن بۆ تۆ.", "Buy a special ID and all 50 backgrounds become free for you.", "اشترِ معرّفاً مميزاً وتصبح كل الخلفيات الـ50 مجانية لك."))}</p>`;
+      <div class="idt-grid">${TAGS.map((x) => `<button type="button" class="idt-card" data-g="${x.id}"><canvas width="480" height="144" aria-hidden="true"></canvas><b>${esc(name(x))}</b><small></small></button>`).join("")}</div>`;
     const cards = [...box.querySelectorAll(".idt-card")], big = box.querySelector(".idt-big");
     cards.forEach((c) => c.addEventListener("click", () => { pick = c.dataset.g; draw(); box.querySelector(".idt-stage").scrollIntoView({ block: "center", behavior: "smooth" }); }));
     // ⚡ a card gets its picture when it comes near the screen, one by one with a rest between them

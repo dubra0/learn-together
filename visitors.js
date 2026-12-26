@@ -4,21 +4,21 @@
    - ⚙️ Settings: "Anyone can message me" on / off (off = only people who follow each other, as before) */
 (() => {
   const W = {
-    en: { vis_title: "👁️ Profile visitors", vis_empty: "No visitors yet.", vis_note: "🟢 = new · visitors from the last 30 days", vis_new: "New",
+    en: { vis_title: "👁️ Profile visitors", vis_empty: "No visitors yet.", vis_new: "New",
       dm_menu: "💬 Anyone can message me", dm_on: "✅ On", dm_off: "Off", dm_onToast: "✅ Now anyone can message you", dm_offToast: "Only people who follow each other can message you now" },
-    ckb: { vis_title: "👁️ سەردانکەرانی پرۆفایل", vis_empty: "هێشتا کەس سەردانی نەکردوویت.", vis_note: "🟢 = نوێ · سەردانکەرانی ٣٠ ڕۆژی ڕابردوو", vis_new: "نوێ",
+    ckb: { vis_title: "👁️ سەردانکەرانی پرۆفایل", vis_empty: "هێشتا کەس سەردانی نەکردوویت.", vis_new: "نوێ",
       dm_menu: "💬 هەر کەسێک دەتوانێت نامەم بۆ بنێرێت", dm_on: "✅ داگیرساوە", dm_off: "کوژاوە", dm_onToast: "✅ ئێستا هەر کەسێک دەتوانێت نامەت بۆ بنێرێت", dm_offToast: "ئێستا تەنها ئەوانەی یەکتریان فۆڵۆو کردووە دەتوانن نامەت بۆ بنێرن" },
-    ar: { vis_title: "👁️ زوار الملف الشخصي", vis_empty: "لا زوار بعد.", vis_note: "🟢 = جديد · زوار آخر 30 يوماً", vis_new: "جديد",
+    ar: { vis_title: "👁️ زوار الملف الشخصي", vis_empty: "لا زوار بعد.", vis_new: "جديد",
       dm_menu: "💬 يمكن لأي شخص مراسلتي", dm_on: "✅ مفعّل", dm_off: "متوقف", dm_onToast: "✅ الآن يمكن لأي شخص مراسلتك", dm_offToast: "الآن فقط من يتابع كل منكما الآخر يمكنه مراسلتك" },
-    tr: { vis_title: "👁️ Profil ziyaretçileri", vis_empty: "Henüz ziyaretçi yok.", vis_note: "🟢 = yeni · son 30 günün ziyaretçileri", vis_new: "Yeni",
+    tr: { vis_title: "👁️ Profil ziyaretçileri", vis_empty: "Henüz ziyaretçi yok.", vis_new: "Yeni",
       dm_menu: "💬 Herkes bana mesaj atabilir", dm_on: "✅ Açık", dm_off: "Kapalı", dm_onToast: "✅ Artık herkes sana mesaj atabilir", dm_offToast: "Artık sadece karşılıklı takipleştiğin kişiler mesaj atabilir" },
-    fa: { vis_title: "👁️ بازدیدکنندگان پروفایل", vis_empty: "هنوز بازدیدکننده‌ای نیست.", vis_note: "🟢 = جدید · بازدیدکنندگان ۳۰ روز گذشته", vis_new: "جدید",
+    fa: { vis_title: "👁️ بازدیدکنندگان پروفایل", vis_empty: "هنوز بازدیدکننده‌ای نیست.", vis_new: "جدید",
       dm_menu: "💬 همه می‌توانند به من پیام دهند", dm_on: "✅ روشن", dm_off: "خاموش", dm_onToast: "✅ حالا همه می‌توانند به تو پیام دهند", dm_offToast: "حالا فقط کسانی که همدیگر را دنبال می‌کنید می‌توانند پیام دهند" },
-    de: { vis_title: "👁️ Profilbesucher", vis_empty: "Noch keine Besucher.", vis_note: "🟢 = neu · Besucher der letzten 30 Tage", vis_new: "Neu",
+    de: { vis_title: "👁️ Profilbesucher", vis_empty: "Noch keine Besucher.", vis_new: "Neu",
       dm_menu: "💬 Jeder darf mir schreiben", dm_on: "✅ An", dm_off: "Aus", dm_onToast: "✅ Jetzt kann dir jeder schreiben", dm_offToast: "Jetzt können dir nur gegenseitige Follower schreiben" },
-    fr: { vis_title: "👁️ Visiteurs du profil", vis_empty: "Aucun visiteur pour l'instant.", vis_note: "🟢 = nouveau · visiteurs des 30 derniers jours", vis_new: "Nouveau",
+    fr: { vis_title: "👁️ Visiteurs du profil", vis_empty: "Aucun visiteur pour l'instant.", vis_new: "Nouveau",
       dm_menu: "💬 Tout le monde peut m'écrire", dm_on: "✅ Activé", dm_off: "Désactivé", dm_onToast: "✅ Tout le monde peut maintenant t'écrire", dm_offToast: "Seuls les abonnés mutuels peuvent t'écrire maintenant" },
-    es: { vis_title: "👁️ Visitas al perfil", vis_empty: "Aún no hay visitas.", vis_note: "🟢 = nuevo · visitas de los últimos 30 días", vis_new: "Nuevo",
+    es: { vis_title: "👁️ Visitas al perfil", vis_empty: "Aún no hay visitas.", vis_new: "Nuevo",
       dm_menu: "💬 Cualquiera puede escribirme", dm_on: "✅ Activado", dm_off: "Desactivado", dm_onToast: "✅ Ahora cualquiera puede escribirte", dm_offToast: "Ahora solo quienes se siguen mutuamente pueden escribirte" },
   };
   try { for (const [l, o] of Object.entries(W)) if (I18N[l]) Object.assign(I18N[l], o); } catch {}
@@ -32,8 +32,7 @@
   .vis-row{display:flex;align-items:center;gap:10px;padding:10px 2px;cursor:pointer}
   .vis-row+.vis-row{border-top:1px solid var(--line)}
   .vis-row .info{flex:1;min-width:0}.vis-row .name{font-weight:800}.vis-row .meta{color:var(--muted);font-size:.8rem}
-  .vis-row .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;flex:none}
-  .vis-note{color:var(--muted);font-size:.8rem;text-align:center;margin:12px 0 4px}`;
+  .vis-row .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;flex:none}`;
   document.head.appendChild(css);
 
   let newCount = 0;
@@ -48,7 +47,7 @@
       try { const { data, error } = await sb.rpc("visitors_new_count"); if (!error) { newCount = Number(data) || 0; paint(); } } catch {}
     },
     async open() {
-      openSheet(`<h1>${esc(t("vis_title"))}</h1><div id="vis-list"><div class="empty">…</div></div><p class="vis-note">${esc(t("vis_note"))}</p>`);
+      openSheet(`<h1>${esc(t("vis_title"))}</h1><div id="vis-list"><div class="empty">…</div></div>`);
       const box = document.getElementById("vis-list");
       const { data, error } = await sb.rpc("my_visitors");
       if (!box?.isConnected) return;

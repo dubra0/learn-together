@@ -16,37 +16,31 @@
   const FULL = 86400, WARN = 900;
   const TXT = {
     en: { sh_badge: "Verified", sh_room: "Rooms", sh_call: "Calls", pp_cart: "Shop",
-      pp_badge_t: "Verified badge", pp_badge_s: "The blue tick next to your name, everywhere in the app",
-      pp_room_t: "Rooms without a limit", pp_room_s: "Talk in rooms as long as you like. Free: 60 minutes a day",
-      pp_call_t: "Calls without a limit", pp_call_s: "Call as long as you like, and choose men or women. Free: 12 minutes a day",
+      pp_badge_t: "Verified badge", pp_room_t: "Rooms without a limit", pp_call_t: "Calls without a limit",
       pp_month: "1 month", pp_year: "1 year", pp_days: "30 days", pp_instead: "instead of {n}", pp_free2: "2 months free",
       pp_buy: "Buy · {n} 🪙", pp_later: "Later", pp_until: "Yours until {d}", pp_ok: "✅ It's yours now", pp_noCoins: "🪙 Not enough coins",
       pp_warn: "⏳ Only 15 minutes left on the mic today", pp_over: "Your 60 minutes on the mic for today are used up. You can keep listening for free. New minutes at {h}.",
       pp_callWarn: "⏳ Only 2 minutes left", pp_left: "{n} minutes left on the mic today", pp_close: "Close",
       rc_freeBig: "12 min", rc_pro: "📞 Calls", rc_proBig: "No limit", rc_proSub: "5,000 🪙 a month · 50,000 🪙 a year", rc_buyPro: "∞ No limit",
-      rc_dayOver: "⏱️ Your 12 minutes for today are used up", rc_dayOverS: "You get 12 new minutes tomorrow, or buy calls without a limit",
+      rc_dayOver: "⏱️ Your 12 minutes for today are used up",
       rc_proOn: "∞ No limit until {d}", rc_noLimit: "No limit", mp_proOnly: "⭐ Choosing men or women comes with 📞 Calls without a limit" },
     ckb: { sh_badge: "نیشانە", sh_room: "ژوور", sh_call: "پەیوەندی", pp_cart: "سەبەتە",
-      pp_badge_t: "نیشانەی شین", pp_badge_s: "نیشانەی شین لە تەنیشت ناوت، لە هەموو شوێنێکی ئەپەکە",
-      pp_room_t: "ژوور، بێ سنوور", pp_room_s: "چەندت دەوێت لە ژوورەکان قسە بکە. بەخۆڕایی: ڕۆژانە 60 خولەک",
-      pp_call_t: "پەیوەندی، بێ سنوور", pp_call_s: "چەندت دەوێت پەیوەندی بکە، و پیاو یان ئافرەت هەڵبژێرە. بەخۆڕایی: ڕۆژانە 12 خولەک",
+      pp_badge_t: "نیشانەی شین", pp_room_t: "ژوور، بێ سنوور", pp_call_t: "پەیوەندی، بێ سنوور",
       pp_month: "1 مانگ", pp_year: "1 ساڵ", pp_days: "30 ڕۆژ", pp_instead: "لەبری {n}", pp_free2: "2 مانگ بەخۆڕایی",
       pp_buy: "کڕین · {n} 🪙", pp_later: "دواتر", pp_until: "هی تۆیە تا {d}", pp_ok: "✅ ئێستا هی تۆیە", pp_noCoins: "🪙 کۆینت بەس نییە",
       pp_warn: "⏳ ئەمڕۆ تەنها 15 خولەکت ماوە لەسەر مایک", pp_over: "60 خولەکی ئەمڕۆت لەسەر مایک تەواو بوو. هێشتا دەتوانیت بەخۆڕایی گوێ بگریت. خولەکی نوێ: کاتژمێر {h}.",
       pp_callWarn: "⏳ تەنها 2 خولەک ماوە", pp_left: "ئەمڕۆ {n} خولەکی ماوە لەسەر مایک", pp_close: "داخستن",
       rc_freeBig: "12 خولەک", rc_pro: "📞 پەیوەندی", rc_proBig: "بێ سنوور", rc_proSub: "مانگێک 5,000 🪙 · ساڵێک 50,000 🪙", rc_buyPro: "∞ بێ سنوور",
-      rc_dayOver: "⏱️ 12 خولەکی ئەمڕۆت تەواو بوو", rc_dayOverS: "بەیانی 12 خولەکی نوێت دەبێت، یان پەیوەندیی بێ سنوور بکڕە",
+      rc_dayOver: "⏱️ 12 خولەکی ئەمڕۆت تەواو بوو",
       rc_proOn: "∞ بێ سنوور تا {d}", rc_noLimit: "بێ سنوور", mp_proOnly: "⭐ هەڵبژاردنی پیاو یان ئافرەت لەگەڵ 📞 پەیوەندیی بێ سنوورە" },
     ar: { sh_badge: "التوثيق", sh_room: "الغرف", sh_call: "المكالمات", pp_cart: "المتجر",
-      pp_badge_t: "الشارة الزرقاء", pp_badge_s: "الشارة الزرقاء بجانب اسمك في كل مكان في التطبيق",
-      pp_room_t: "الغرف بلا حدود", pp_room_s: "تحدث في الغرف كما تشاء. مجاناً: 60 دقيقة يومياً",
-      pp_call_t: "المكالمات بلا حدود", pp_call_s: "اتصل كما تشاء، واختر رجالاً أو نساءً. مجاناً: 12 دقيقة يومياً",
+      pp_badge_t: "الشارة الزرقاء", pp_room_t: "الغرف بلا حدود", pp_call_t: "المكالمات بلا حدود",
       pp_month: "شهر واحد", pp_year: "سنة واحدة", pp_days: "30 يوماً", pp_instead: "بدلاً من {n}", pp_free2: "شهران مجاناً",
       pp_buy: "شراء · {n} 🪙", pp_later: "لاحقاً", pp_until: "لك حتى {d}", pp_ok: "✅ أصبحت لك الآن", pp_noCoins: "🪙 عملاتك لا تكفي",
       pp_warn: "⏳ بقي لك 15 دقيقة فقط على المايك اليوم", pp_over: "انتهت دقائقك الستون على المايك اليوم. يمكنك الاستماع مجاناً. دقائق جديدة الساعة {h}.",
       pp_callWarn: "⏳ بقيت دقيقتان فقط", pp_left: "بقي {n} دقيقة على المايك اليوم", pp_close: "إغلاق",
       rc_freeBig: "12 دقيقة", rc_pro: "📞 المكالمات", rc_proBig: "بلا حدود", rc_proSub: "5,000 🪙 شهرياً · 50,000 🪙 سنوياً", rc_buyPro: "∞ بلا حدود",
-      rc_dayOver: "⏱️ انتهت دقائقك الـ12 لليوم", rc_dayOverS: "تحصل على 12 دقيقة جديدة غداً، أو اشترِ المكالمات بلا حدود",
+      rc_dayOver: "⏱️ انتهت دقائقك الـ12 لليوم",
       rc_proOn: "∞ بلا حدود حتى {d}", rc_noLimit: "بلا حدود", mp_proOnly: "⭐ اختيار الرجال أو النساء يأتي مع 📞 المكالمات بلا حدود" },
   };
   try {
@@ -236,7 +230,7 @@
     const [m, y] = PRICE[kind];
     // ✔️ shows how it will look: my own name with the tick
     const name = kind === "badge" ? `<span class="pp-name" dir="auto">${esc((typeof profile !== "undefined" && profile?.name) || t("guest"))}${VF_SVG}</span>` : "";
-    return `<div class="pp-box"><div class="pp-top">${big(kind)}<h2>${esc(t(`pp_${kind}_t`))}</h2><p>${esc(sub || t(`pp_${kind}_s`))}</p>${name}<span class="pp-on" hidden></span></div>
+    return `<div class="pp-box"><div class="pp-top">${big(kind)}<h2>${esc(t(`pp_${kind}_t`))}</h2>${sub ? `<p>${esc(sub)}</p>` : ""}${name}<span class="pp-on" hidden></span></div>
       <div class="pp-plans"><button type="button" data-plan="month" aria-pressed="false"><span>${esc(t("pp_month"))}</span><b>${fmt(m)} 🪙</b><small>${esc(t("pp_days"))}</small></button>
         <button type="button" data-plan="year" aria-pressed="true"><em>${esc(t("pp_free2"))}</em><span>${esc(t("pp_year"))}</span><b>${fmt(y)} 🪙</b><small>${esc(t("pp_instead", { n: fmt(m * 12) }))}</small></button></div>
       <button type="button" class="pp-buy">${esc(t("pp_buy", { n: fmt(y) }))}</button>

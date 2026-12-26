@@ -4,16 +4,13 @@
       after 3 minutes it opens and each person can take the SAME amount (no random shares). No chat text. */
 (() => {
   const W2 = {
-    en: { wp_notePh: "💌 Add a message (optional)", wp_rp: "💎 Gem chest", wp_rpSub: "Put coins in this live. The chest opens after 3 minutes, then everyone here can take the same amount.",
-      wp_total: "Coins in total", wp_shares: "For how many people", wp_put: "💎 Put the chest", wp_noCoins: "🪙 You don't have enough coins", wp_bad: "At least 10 coins, and at least 1 coin for each person",
+    en: { wp_notePh: "💌 Add a message (optional)", wp_rp: "💎 Gem chest",      wp_total: "Coins in total", wp_shares: "For how many people", wp_put: "💎 Put the chest", wp_noCoins: "🪙 You don't have enough coins", wp_bad: "At least 10 coins, and at least 1 coin for each person",
       wp_slow: "Wait a moment before the next chest", wp_sent: "💎 Chest put in the live", wp_each: "Each person gets {n} 🪙 (all the same)",
       wp_already: "+{n} 🪙", wp_own: "💎", wp_empty: "😅", wp_wait: "⏳", wp_coins: "🪙 Your coins: {n}" },
-    ckb: { wp_notePh: "💌 نامەیەک بنووسە (ئارەزوومەندانە)", wp_rp: "💎 سندوقی گەوهەر", wp_rpSub: "کۆین لەم لایڤەدا دابنێ. سندوقەکە دوای ٣ خولەک دەکرێتەوە، پاشان هەموو کەسێکی ئێرە دەتوانێت هەمان بڕ ببات.",
-      wp_total: "کۆی کۆینەکان", wp_shares: "بۆ چەند کەس", wp_put: "💎 دانانی سندوق", wp_noCoins: "🪙 کۆینی پێویستت نییە", wp_bad: "لانیکەم ١٠ کۆین، و بۆ هەر کەسێک لانیکەم ١ کۆین",
+    ckb: { wp_notePh: "💌 نامەیەک بنووسە (ئارەزوومەندانە)", wp_rp: "💎 سندوقی گەوهەر",      wp_total: "کۆی کۆینەکان", wp_shares: "بۆ چەند کەس", wp_put: "💎 دانانی سندوق", wp_noCoins: "🪙 کۆینی پێویستت نییە", wp_bad: "لانیکەم ١٠ کۆین، و بۆ هەر کەسێک لانیکەم ١ کۆین",
       wp_slow: "کەمێک چاوەڕێ بکە پێش سندوقی داهاتوو", wp_sent: "💎 سندوقەکە دانرا", wp_each: "هەر کەسێک {n} 🪙 وەردەگرێت (هەمووان وەک یەک)",
       wp_already: "+{n} 🪙", wp_own: "💎", wp_empty: "😅", wp_wait: "⏳", wp_coins: "🪙 کۆینەکانت: {n}" },
-    ar: { wp_notePh: "💌 أضف رسالة (اختياري)", wp_rp: "💎 صندوق الجواهر", wp_rpSub: "ضع عملات في هذا البث. يُفتح الصندوق بعد 3 دقائق، ثم يأخذ كل من هنا المبلغ نفسه.",
-      wp_total: "مجموع العملات", wp_shares: "لكم شخص", wp_put: "💎 ضع الصندوق", wp_noCoins: "🪙 عملاتك لا تكفي", wp_bad: "10 عملات على الأقل، وعملة واحدة على الأقل لكل شخص",
+    ar: { wp_notePh: "💌 أضف رسالة (اختياري)", wp_rp: "💎 صندوق الجواهر",      wp_total: "مجموع العملات", wp_shares: "لكم شخص", wp_put: "💎 ضع الصندوق", wp_noCoins: "🪙 عملاتك لا تكفي", wp_bad: "10 عملات على الأقل، وعملة واحدة على الأقل لكل شخص",
       wp_slow: "انتظر قليلاً قبل الصندوق التالي", wp_sent: "💎 تم وضع الصندوق", wp_each: "كل شخص يأخذ {n} 🪙 (الجميع بالتساوي)",
       wp_already: "+{n} 🪙", wp_own: "💎", wp_empty: "😅", wp_wait: "⏳", wp_coins: "🪙 عملاتك: {n}" },
   };
@@ -243,7 +240,7 @@
     if (typeof currentRoom === "undefined" || !currentRoom) return;
     let coins = 0;
     try { const w = typeof loadWallet === "function" ? await loadWallet() : null; coins = w?.coins || 0; } catch {}
-    openSheet(`<h1>${esc(t("wp_rp"))}</h1><p class="muted small">${esc(t("wp_rpSub"))}</p>
+    openSheet(`<h1>${esc(t("wp_rp"))}</h1>
       <div class="rp-form"><label>${esc(t("wp_total"))}<input id="rp-total" type="number" inputmode="numeric" min="10" step="10" value="100"></label>
         <label>${esc(t("wp_shares"))}<input id="rp-shares" type="number" inputmode="numeric" min="1" max="100" value="5"></label></div>
       <div class="rp-each" id="rp-each"></div>

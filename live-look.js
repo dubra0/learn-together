@@ -4,7 +4,7 @@
    - seats in rows of 5, the note board, chat
    - bottom: 🔊 sound · 💬 write · (🎙️ / ✋) · 🎁 · ⌘ more tools
    - ⏻ → "Minimize" (keep listening while you use the app; a bubble brings you back) or "Exit"
-   - 💬 comments: Lv on every name, gold rows for 💎 VIP / nice IDs, gift banners */
+   - 💬 comments: Lv on every name, gold rows for 💎 VIP / nice IDs, gift lines */
 (() => {
   const W = {
     en: { ll_min: "Minimize", ll_exit: "Exit", ll_tools: "More", ll_back: "Back to the live", ll_soundOff: "🔈 Room sound off", ll_soundOn: "🔊 Room sound on",
@@ -52,6 +52,7 @@
   #screen-room #room-eye{display:none}
 
   /* 🏆 + people row */
+  #screen-room.video-mode > .ll-row{position:relative;z-index:3}   /* above the cameras (the number of people was behind them) */
   .ll-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 12px 6px}
   .ll-trophy{display:inline-flex;align-items:center;gap:8px;border:0;cursor:pointer;color:#ffd77a;font:inherit;font-weight:900;font-size:.9rem;
     padding:6px 22px 6px 12px;background:linear-gradient(90deg,rgba(90,70,40,.9),rgba(60,50,35,.55));clip-path:polygon(0 0,100% 0,88% 50%,100% 100%,0 100%);font-variant-numeric:tabular-nums}
@@ -87,23 +88,47 @@
   .ll-tools .s-round{width:52px;height:52px;flex:none}
   .ll-tools .s-round[hidden]{display:none}
 
-  /* 💬 live comments */
-  #screen-room .s-chat{gap:7px}
-  #screen-room .smsg .bub{background:rgba(0,0,0,.38);border-radius:16px;padding:6px 12px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.06)}
-  #screen-room .smsg .who{display:flex;align-items:center;gap:5px;flex-wrap:wrap;color:#f7d98b;font-size:.76rem;font-weight:800;margin:0 0 1px}
-  #screen-room .smsg.host .who{color:#fde68a}
-  #screen-room .ll-lvp{background:#22c55e;color:#04210f;border-radius:999px;padding:0 6px;font-size:.66rem;font-weight:900}
-  #screen-room .smsg .who .nid{font-size:.66rem;padding:0 7px;letter-spacing:1px}
-  #screen-room .smsg.vip .bub{background:linear-gradient(90deg,rgba(217,119,6,.38),rgba(0,0,0,.38));border-color:rgba(250,204,21,.45)}
-  #screen-room .smsg.mine .bub{background:rgba(226,182,90,.24);border-color:rgba(226,182,90,.35)}
-  #screen-room .smsg .bub > span[dir]:last-child{display:block;line-height:1.45}
-  #screen-room .smsg.sys .bub{background:rgba(0,0,0,.25);border-radius:999px;padding:3px 11px;font-size:.76rem;color:rgba(255,255,255,.72);border:0}
-  #screen-room .smsg.sys.gift{align-items:center}
-  #screen-room .smsg.sys.gift .bub{background:linear-gradient(90deg,rgba(219,39,119,.6),rgba(124,58,237,.4));color:#fde68a;font-weight:800}
-  #screen-room .smsg.sys.gift .gx{font-size:1.25rem;font-weight:900;font-style:italic;color:#fde047;text-shadow:0 0 10px rgba(253,224,71,.6);margin-inline-start:6px}
-  #screen-room .smsg.sys.red .bub{background:rgba(185,28,28,.45);color:#fecaca;font-weight:800}
-  #screen-room .smsg.sys.lvup .bub{background:linear-gradient(90deg,rgba(34,197,94,.45),rgba(0,0,0,.3));color:#dcfce7;font-weight:800}
-  #screen-room #chat-new{background:#e2b65a;color:#2a1a00;font-weight:900}
+  /* 💬 live comments: small photo with a fine ring, a calm dark glass bubble, the name in champagne gold and white writing.
+     --cb = how solid the bubble is (over a room picture nearly solid, so every word stays easy to read — room-looks.js).
+     No blur here: it is heavy, and some phones then don't draw the bubble at all */
+  #screen-room{--cb:.62}
+  #screen-room.video-mode{--cb:.6}
+  #screen-room .s-chat{gap:8px}
+  #screen-room .smsg{gap:8px;max-width:88%}
+  #screen-room .smsg > .av{flex:none;width:28px;height:28px;font-size:.72rem;margin:1px 1px 0;box-shadow:0 0 0 1px rgba(255,255,255,.3);cursor:pointer}
+  #screen-room .smsg:is(.host,.vip,.adm) > .av{box-shadow:0 0 0 1.5px #e3bb62}
+  #screen-room .smsg .bub{min-width:0;background:linear-gradient(180deg,rgba(32,25,40,var(--cb)),rgba(15,11,21,var(--cb)));border:1px solid rgba(255,255,255,.1);border-radius:16px;border-start-start-radius:5px;padding:5px 12px 7px;
+    color:#fff;font-size:.9rem;word-break:normal;overflow-wrap:anywhere}
+  #screen-room .smsg .who{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:0;color:#ecd5a0;font-size:.75rem;font-weight:800;line-height:1.6}
+  #screen-room .smsg .who .nm{min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #screen-room .smsg .who .vf{width:13px;height:13px;margin:0}
+  #screen-room .smsg .who .lvb{font-size:.6rem;line-height:1.55;padding:0 6px;border-radius:999px;box-shadow:none}
+  #screen-room .smsg .who .nid{font-size:.64rem;padding:0 7px;letter-spacing:.6px}
+  #screen-room .smsg .tx{display:block;line-height:1.5}
+  /* every line starts on the same side, whatever language it is written in */
+  html[dir="ltr"] #screen-room .smsg .tx{text-align:left}html[dir="rtl"] #screen-room .smsg .tx{text-align:right}
+  #screen-room .smsg .quote{max-width:100%;margin:3px 0 4px;padding:2px 8px;border-inline-start:2px solid #e3bb62;border-radius:4px;background:rgba(255,255,255,.07);color:rgba(255,255,255,.78);font-size:.76rem;line-height:1.6}
+  #screen-room .smsg.mine .bub{background:linear-gradient(rgba(226,182,90,.2),rgba(226,182,90,.12)),rgba(18,13,22,var(--cb));border-color:rgba(236,205,140,.34)}
+  #screen-room .smsg.vip .bub{background:linear-gradient(100deg,rgba(214,160,58,.4),rgba(214,160,58,.04) 72%),rgba(18,13,22,var(--cb));border-color:rgba(243,206,120,.55)}
+  #screen-room .smsg.host .bub{border-color:rgba(243,206,120,.62)}
+  #screen-room .smsg.host .who{color:#ffe0a0}
+
+  /* lines of the live itself: who came, gifts, levels, admins */
+  #screen-room .smsg.sys .bub{background:rgba(12,8,18,calc(var(--cb) - .2));border:0;border-radius:999px;padding:2px 11px;color:rgba(255,255,255,.8);font-size:.74rem;font-weight:600;line-height:1.7}
+  #screen-room .smsg.sys:is(.gift,.lvup,.red,.adml) .bub{display:flex;align-items:center;gap:6px;border:1px solid rgba(243,206,120,.42);font-weight:700;font-size:.78rem}
+  #screen-room .smsg.sys.gift .bub{flex-wrap:wrap;gap:3px 7px;padding:3px 13px 3px 4px;border-radius:18px;color:#fbeccb;background:linear-gradient(100deg,rgba(92,30,78,.92),rgba(40,18,58,.88))}
+  html[dir="rtl"] #screen-room .smsg.sys.gift .bub{padding:3px 4px 3px 13px}
+  #screen-room .smsg.sys.gift .ge{flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;font-size:1rem;line-height:1;background:radial-gradient(circle at 50% 35%,rgba(255,226,150,.42),rgba(255,226,150,.08));box-shadow:inset 0 0 0 1px rgba(243,206,120,.5)}
+  #screen-room .smsg.sys.gift .ge img{width:22px;height:22px;object-fit:contain}
+  #screen-room .smsg.sys.gift b{min-width:0;max-width:112px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:800}
+  #screen-room .smsg.sys.gift .ga{flex:none;width:13px;height:13px;color:#f3ce78}
+  html[dir="rtl"] #screen-room .smsg.sys.gift .ga{transform:scaleX(-1)}
+  #screen-room .smsg.sys.gift .gx{direction:ltr;font-size:1rem;font-weight:900;line-height:1.3;font-variant-numeric:tabular-nums;color:#ffd97a}
+  #screen-room .smsg.sys.gift .gn{flex:1 1 100%;padding-inline-start:35px;color:#fff;font-weight:600;overflow-wrap:anywhere}
+  #screen-room .smsg.sys.red .bub{color:#ffe7c2;background:linear-gradient(100deg,rgba(140,20,28,.92),rgba(70,10,20,.88))}
+  #screen-room .smsg.sys.lvup .bub{color:#ffe9b5;background:linear-gradient(100deg,rgba(104,72,18,.92),rgba(38,27,14,.88))}
+  #screen-room .smsg.sys.adml .bub{color:#ffe9b5;background:rgba(20,15,24,.8)}
+  #screen-room #chat-new{top:-40px;padding:5px 15px;font-size:12px;background:linear-gradient(180deg,#ffeab3,#e2b65a);color:#2a1a00;font-weight:900}
 
   /* ⏻ minimize / exit */
   .ll-exit{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;justify-content:center;gap:44px;
@@ -286,18 +311,22 @@
     if (!p?.identity) return;
     let i; try { i = await infoOf(p.identity); } catch { return; }
     const nm = div.querySelector(".who"); if (!nm) return;
-    if (i.lv && !nm.querySelector(".ll-lvp")) nm.insertAdjacentHTML("afterbegin", `<span class="ll-lvp">Lv.${i.lv}</span>`);
+    // the level in the colour it has everywhere in the app (bronze, silver, gold…)
+    if (i.lv && !nm.querySelector(".ll-lvp")) nm.insertAdjacentHTML("afterbegin", `<span class="lvb k${lvKind(i.lv)} ll-lvp">Lv.${i.lv}</span>`);
     const nice = i.pid && window.PeopleSearch?.niceTier(i.pid);
     if (nice) nm.insertAdjacentHTML("beforeend", ` ${PeopleSearch.idBadge(i.pid)}`);
     if (i.vip || nice) div.classList.add("vip");
   }
-  function decorateSys(div, text) {
-    const s = String(text || "");
-    if (s.startsWith("🪙")) {          // 🪙 Ahmed 🌹 ×10 → Lana · 💌 “…”
+  const ARROW = `<svg class="ga" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>`;
+  // gift = { from, emoji, img, qty, to, note }
+  function decorateSys(div, text, gift) {
+    const s = String(text || ""), bub = div.querySelector(".bub");
+    if (gift) {          // [🌹] Ahmed → Lana ×10 · 💌 “…”
       div.classList.add("gift");
-      const m = s.match(/×\s?([\d,]+)/);
-      if (m) div.insertAdjacentHTML("beforeend", `<span class="gx">×${esc(m[1])}</span>`);
+      bub.innerHTML = `<span class="ge">${gift.img ? `<img alt="" src="${esc(gift.img)}">` : esc(gift.emoji || "🎁")}</span><b dir="auto">${esc(gift.from)}</b>${ARROW}<b dir="auto">${esc(gift.to)}</b>${gift.qty > 1 ? `<span class="gx">×${Number(gift.qty).toLocaleString("en-US")}</span>` : ""}${gift.note ? `<span class="gn" dir="auto">💌 ${esc(gift.note)}</span>` : ""}`;
     } else if (s.startsWith("🧧")) div.classList.add("red");
+    else if (s.startsWith("🎉")) div.classList.add("lvup");
+    else if (s.startsWith("🛡️")) { div.classList.add("adml"); bub.innerHTML = `<i class="adm-i"></i>${esc(s.replace("🛡️", "").trim())}`; }
   }
 
   /* ⏻ */

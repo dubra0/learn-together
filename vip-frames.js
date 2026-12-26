@@ -12,15 +12,15 @@
     en: { vf_row: "VIP frames", vf_title: "👑 VIP frames", vf_colours: "🎨 Pick a colour", vf_all: "👑 All frames",
       vf_buy: "Buy for 🪙 {n}", vf_wear: "✓ Wear this", vf_wearing: "✓ You are wearing it", vf_off: "Take off frame",
       vf_noCoins: "🪙 Not enough coins", vf_bought: "✓ The frame is yours — all 10 colours", vf_worn: "👑 Frame on", vf_removed: "Frame taken off",
-      vf_hint: "Buy a frame once and all 10 colours are yours. Everyone sees it on your profile and in rooms.", vf_owned: "✓ Yours", vf_loading: "Drawing the frame…", vf_fail: "Couldn't draw this frame" },
+      vf_owned: "✓ Yours", vf_loading: "Drawing the frame…", vf_fail: "Couldn't draw this frame" },
     ckb: { vf_row: "چوارچێوەی VIP", vf_title: "👑 چوارچێوەی VIP", vf_colours: "🎨 ڕەنگێک هەڵبژێرە", vf_all: "👑 هەموو چوارچێوەکان",
       vf_buy: "کڕین بە 🪙 {n}", vf_wear: "✓ لەبەری بکە", vf_wearing: "✓ ئێستا لەبەرتە", vf_off: "لابردنی چوارچێوە",
       vf_noCoins: "🪙 کۆینت بەس نییە", vf_bought: "✓ چوارچێوەکە هی تۆیە، بە هەر ١٠ ڕەنگەکەوە", vf_worn: "👑 چوارچێوەکە لەبەرکرا", vf_removed: "چوارچێوەکە لابرا",
-      vf_hint: "یەک جار چوارچێوەیەک بکڕە، هەر ١٠ ڕەنگەکەی هی تۆ دەبن. هەمووان لەسەر پرۆفایلەکەت و لە ژوورەکاندا دەیبینن.", vf_owned: "✓ هی تۆیە", vf_loading: "چوارچێوەکە دروست دەبێت…", vf_fail: "نەتوانرا ئەم چوارچێوەیە پیشان بدرێت" },
+      vf_owned: "✓ هی تۆیە", vf_loading: "چوارچێوەکە دروست دەبێت…", vf_fail: "نەتوانرا ئەم چوارچێوەیە پیشان بدرێت" },
     ar: { vf_row: "إطارات VIP", vf_title: "👑 إطارات VIP", vf_colours: "🎨 اختر لوناً", vf_all: "👑 كل الإطارات",
       vf_buy: "شراء بـ 🪙 {n}", vf_wear: "✓ ارتدِه", vf_wearing: "✓ ترتديه الآن", vf_off: "إزالة الإطار",
       vf_noCoins: "🪙 لا تكفي العملات", vf_bought: "✓ الإطار لك بكل ألوانه العشرة", vf_worn: "👑 تم ارتداء الإطار", vf_removed: "تمت إزالة الإطار",
-      vf_hint: "اشترِ الإطار مرة واحدة وتصبح ألوانه العشرة لك. يراه الجميع في ملفك وفي الغرف.", vf_owned: "✓ لك", vf_loading: "جارٍ رسم الإطار…", vf_fail: "تعذّر عرض هذا الإطار" },
+      vf_owned: "✓ لك", vf_loading: "جارٍ رسم الإطار…", vf_fail: "تعذّر عرض هذا الإطار" },
   };
   try { for (const [l, o] of Object.entries(W2)) if (I18N[l]) Object.assign(I18N[l], o); } catch {}
 
@@ -355,8 +355,7 @@
       ${part(L3("💀 ترسناک", "💀 Scary", "💀 مخيفة"), JEWELS.slice(0, 2))}
       ${part(L3("🦁 ئاژەڵەکان", "🦁 Animals", "🦁 الحيوانات"), JEWELS.slice(2, 12))}
       ${part(L3("💎 گەوهەرەکان", "💎 Jewels", "💎 الجواهر"), JEWELS.slice(12))}
-      <div class="vf-colbox vf-old" hidden></div>
-      <p class="vf-hint">${esc(L3("یەک جار بیکڕە، بۆ هەمیشە هی تۆیە. هەمووان لەسەر پرۆفایل و پۆستەکانت دەیبینن.", "Buy a frame once and it is yours. Everyone sees it on your profile and posts.", "اشترِ الإطار مرة واحدة ويبقى لك. يراه الجميع في ملفك ومنشوراتك."))}</p></div>
+      <div class="vf-colbox vf-old" hidden></div></div>
       <div class="vf-page" data-page="talk" hidden></div></div>`;
     document.body.appendChild(el);
     el.querySelector(".vf-seg")?.addEventListener("click", (e) => {
@@ -485,7 +484,6 @@
 @keyframes vfspin{to{transform:rotate(360deg)}}
 .vf-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .vf-own{position:absolute;top:6px;inset-inline-end:6px;width:20px;height:20px;border-radius:50%;background:#f5c95a;color:#2a1a00;font-size:12px;font-weight:900;display:grid;place-items:center}
-.vf-hint{margin:0;font-size:12px;color:#a49c90;text-align:center;line-height:1.8}
 #me-vipframes{color:inherit}
 @media (prefers-reduced-motion:reduce){.vfx i,.vf-logo i{animation:none}}`;
   document.head.appendChild(css);

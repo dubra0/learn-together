@@ -305,8 +305,7 @@
     const photo = (cls) => avHtml(profile?.name, profile?.avatar_url, cls);
     box.innerHTML = `<div class="tb-stage"><span class="tb-host big"><canvas width="${TOP}" height="${TOP}"></canvas>${photo("lg")}</span><b class="tb-name"></b></div>
       <div class="vf-acts"></div>
-      <div class="tb-grid">${BGS.map((b) => `<button type="button" class="tb-card" data-b="${b.id}"><span class="tb-host"><img class="tb-pic" alt="" loading="lazy" decoding="async" src="${pic(b.id)}">${photo("md")}</span><b>${esc(name(b))}</b><small></small></button>`).join("")}</div>
-      <p class="vf-hint">${esc(L3("کاتێک لەسەر مایک قسە دەکەیت، ئەم باکگراوندە لە پشت وێنەکەت دەجووڵێت، و هەموو ژوورەکە دەیبینن. یەک جار بیکڕە، بۆ هەمیشە هی تۆیە.", "While you talk at the mic, this background moves behind your photo and everyone in the live sees it. Buy it once and it is yours.", "أثناء حديثك على المايك تتحرك هذه الخلفية خلف صورتك ويراها كل من في الغرفة. اشترها مرة واحدة وتبقى لك."))}</p>`;
+      <div class="tb-grid">${BGS.map((b) => `<button type="button" class="tb-card" data-b="${b.id}"><span class="tb-host"><img class="tb-pic" alt="" loading="lazy" decoding="async" src="${pic(b.id)}">${photo("md")}</span><b>${esc(name(b))}</b><small></small></button>`).join("")}</div>`;
     const big = box.querySelector(".tb-host.big canvas");
     box.querySelectorAll(".tb-card").forEach((c) => { c.addEventListener("click", () => { pick = c.dataset.b; draw(); box.querySelector(".tb-stage").scrollIntoView({ block: "center", behavior: "smooth" }); }); });
     let shown = "";
