@@ -1577,6 +1577,7 @@ $("#pf-back").addEventListener("click", () => {
   if (pfPrev === "screen-inbox") openInbox();
   else if (pfPrev === "screen-dm" && dmWith) show("screen-dm");
   else if (pfPrev === "screen-follows") { show("screen-follows"); renderFollowsPage(); }
+  else if (window.ProPages?.back(pfPrev)) return;   // the search page, or a hashtag's page
   else goMain();
 });
 $("#pf-more").addEventListener("click", () => {
@@ -3807,7 +3808,7 @@ async function freshenSaved(rows) {
     if (!p) continue;
     const like = el.querySelector("[data-like]"), n = el.querySelector("[data-likes]"), vw = el.querySelector("[data-views]");
     if (like) { like.classList.toggle("on", likedSet.has(p.id)); like.innerHTML = likeBtnInner(p); }
-    if (n) n.textContent = fmtNum(p.like_count); if (vw) vw.textContent = `👁 ${fmtNum(p.view_count)}`;
+    if (n) n.textContent = fmtNum(p.like_count); if (vw) vw.textContent = fmtNum(p.view_count);
   }
 }
 // 🔄 pull-to-refresh on the feed: the posts on screen stay until the fresh ones are ready, then they swap at once
@@ -4007,7 +4008,7 @@ function reelHtml(post, i) {
     </div>
     <div class="reel-info">
       <div class="nm" data-person="${esc(post.user_id)}" dir="auto">@${esc(u.name)} ${flag(u.country)} ${lvHtml(u)}</div>
-      <div class="tm">${esc(shortTime(post.created_at))}<span class="reel-stats">${vid || window.FeedPlus ? `<span data-views="${post.id}">👁 ${fmtNum(post.view_count)}</span>` : ""}<span>❤️ <span data-likes="${post.id}">${fmtNum(post.like_count)}</span></span></span></div>
+      <div class="tm">${esc(shortTime(post.created_at))}<span class="reel-stats">${vid || window.FeedPlus ? `<span>👁 <span data-views="${post.id}">${fmtNum(post.view_count)}</span></span>` : ""}<span>❤️ <span data-likes="${post.id}">${fmtNum(post.like_count)}</span></span></span></div>
       ${(img || vid) && post.body ? `<div class="cap" dir="auto">${esc(post.body)}</div>` : ""}
     </div>
   </section>`;
@@ -4093,7 +4094,7 @@ function reelObserver() {
 function pauseReels() { document.querySelectorAll("#tab-feed video").forEach((v) => v.pause()); }
 /* 🔇 pages that open OVER the feed (📞 call, 🛒 shop, 🎧 support, a story, the post viewer, the editor …): the feed's video and its
    sound stop the moment one opens, and go on when it closes (not a video the person paused with a tap) */
-const OVER_FEED = "body > :is(#rcall, #lt-shop, #lt-sup, #post-viewer, #st-view, #st-make, #pe, #vf-shop)";
+const OVER_FEED = "body > :is(#rcall, #lt-shop, #lt-sup, #post-viewer, #st-view, #st-make, #pe, #vf-shop, #pp-crop)";
 const feedOnTop = () => !document.hidden && currentTab === "feed" && !$("#screen-main").hidden && !$("#tab-feed").hidden && !document.querySelector(OVER_FEED);
 function resumeReel() {
   if (!feedOnTop()) return;
@@ -4122,7 +4123,7 @@ async function registerView(id) {
   const p = feedCache.get(id);
   if (p) {
     p.view_count = (p.view_count || 0) + 1;
-    document.querySelectorAll(`[data-views="${id}"]`).forEach((s) => (s.textContent = `👁 ${fmtNum(p.view_count)}`));
+    document.querySelectorAll(`[data-views="${id}"]`).forEach((s) => (s.textContent = fmtNum(p.view_count)));
   }
 }
 /* ---- share a post: to friends inside the app (as a chat message) or to other apps ---- */
@@ -4265,7 +4266,7 @@ function postHtml(post) {
       <div class="info"><div class="nm" dir="auto">${esc(u.name)} ${flag(u.country)} ${lvHtml(u)}</div><div class="tm">${esc(shortTime(post.created_at))}</div></div></div>
     ${post.body ? `<div class="post-body" dir="auto">${esc(post.body)}</div>` : ""}
     ${safeVideo(post.video_url) ? `<video class="post-video" src="${esc(post.video_url)}"${posterOf(post.video_url) ? ` poster="${esc(posterOf(post.video_url))}"` : ""} controls playsinline preload="metadata" data-pv="${post.id}"></video>
-      <div class="muted small" style="padding:4px 14px 0" data-views="${post.id}">👁 ${fmtNum(post.view_count)}</div>`
+      <div class="muted small" style="padding:4px 14px 0">👁 <span data-views="${post.id}">${fmtNum(post.view_count)}</span></div>`
       : post.image_url && safeAvatar(post.image_url) ? `<img class="post-img" src="${esc(post.image_url)}" alt="" loading="lazy">` : ""}
     <div class="post-f">
       <button type="button" class="${likedSet.has(post.id) ? "on" : ""}" data-like="${post.id}">${likeBtnInner(post)}</button>

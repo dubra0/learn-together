@@ -244,10 +244,15 @@
     },
     /* 🔍 the search. Before anything is typed: the people I looked for last, who is live now, and active people */
     open() {
-      openSheet(`<div class="ps"><div class="ps-top"><div class="ps-bar">${ICON.find}<input id="ps-in" type="search" enterkeyhint="search" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${esc(t("ps_ph"))}" placeholder="${esc(t("ps_ph"))}"><button type="button" class="ps-x" aria-label="${esc(t("ps_clear"))}" hidden>${ICON.x}</button></div></div>
-        <div id="ps-list"></div></div>`);
-      const inp = document.getElementById("ps-in"), list = document.getElementById("ps-list"), x = document.querySelector(".ps-x");
-      document.querySelector(".ps-bar").addEventListener("click", (e) => { if (!e.target.closest("button")) inp.focus(); });
+      if (window.ProPages) return window.ProPages.openFind();   // a page of its own (pro-pages.js)
+      openSheet(`<div id="ps-host"></div>`); window.PeopleSearch.mount(document.getElementById("ps-host"));
+    },
+    // draws the search into any place, and gives its bar back
+    mount(host) {
+      host.innerHTML = `<div class="ps"><div class="ps-top"><div class="ps-bar">${ICON.find}<input id="ps-in" type="search" enterkeyhint="search" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${esc(t("ps_ph"))}" placeholder="${esc(t("ps_ph"))}"><button type="button" class="ps-x" aria-label="${esc(t("ps_clear"))}" hidden>${ICON.x}</button></div></div>
+        <div id="ps-list"></div></div>`;
+      const inp = host.querySelector("#ps-in"), list = host.querySelector("#ps-list"), x = host.querySelector(".ps-x"), bar = host.querySelector(".ps-bar");
+      bar.addEventListener("click", (e) => { if (!e.target.closest("button")) inp.focus(); });
       let seq = 0, timer = 0;
       const start = async () => {
         const my = ++seq, here = () => my === seq && list.isConnected;
@@ -301,6 +306,7 @@
         else if (row) { remember(row.dataset.ps); closeSheet(); openProfile(row.dataset.ps); }
       });
       start();
+      return bar;
     },
   };
 })();

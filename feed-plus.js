@@ -116,7 +116,7 @@
   }
   function paint(id) {
     const post = feedCache.get(id);
-    document.querySelectorAll(`[data-fsave="${id}"]`).forEach((b) => { b.classList.toggle("fp-on", saved.has(id)); b.firstElementChild.textContent = saved.has(id) ? "🔖" : "📑"; });
+    document.querySelectorAll(`[data-fsave="${id}"]`).forEach((b) => { b.classList.toggle("fp-on", saved.has(id)); if (b.firstElementChild?.tagName === "SPAN") b.firstElementChild.textContent = saved.has(id) ? "🔖" : "📑"; });   // (a drawn icon is only coloured)
     document.querySelectorAll(`[data-frepost="${id}"]`).forEach((b) => { b.classList.toggle("fp-on", reposted.has(id)); b.lastElementChild.textContent = post?.repost_count || 0; });
   }
   async function toggleSave(id) {
@@ -352,12 +352,16 @@
       const { data } = await sb.from("reposts").select("post_id").eq("user_id", userId).order("created_at", { ascending: false }).limit(60);
       return postsByIds((data || []).map((r) => r.post_id));
     },
+    // 🔖 the posts I saved (newest first)
+    async savedList() {
+      const { data } = await sb.from("saved_posts").select("post_id").eq("user_id", me.id).order("created_at", { ascending: false }).limit(120);
+      const list = await postsByIds((data || []).map((r) => r.post_id));
+      list.forEach((p) => saved.add(p.id)); return list;
+    },
     // ⚙️ Settings → 🔖 Saved posts
     async openSaved() {
       openSheet(`<h1>${esc(t("fp_savedTitle"))}</h1><div id="fp-saved"><div class="empty">…</div></div>`);
-      const { data } = await sb.from("saved_posts").select("post_id").eq("user_id", me.id).order("created_at", { ascending: false }).limit(120);
-      const list = await postsByIds((data || []).map((r) => r.post_id));
-      list.forEach((p) => saved.add(p.id));
+      const list = await window.FeedPlus.savedList();
       const box = document.getElementById("fp-saved"); if (!box) return;
       box.innerHTML = list.length ? `<div class="fp-grid">${list.map(tileHtml).join("")}</div>` : `<div class="empty"><span class="big">🔖</span>${esc(t("fp_noSaved"))}</div>`;
       box.querySelectorAll("[data-ptile]").forEach((b) => b.addEventListener("click", () => {

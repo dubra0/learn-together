@@ -4,7 +4,7 @@
    instead of closing the whole app. On the home screen, Back closes the app as usual. */
 (() => {
   const visible = (el) => !!el && !el.hidden && el.offsetParent !== null;
-  const SUB = /^(screen-create|screen-edit|screen-saved|screen-settings|screen-compose|screen-follows|screen-profile|screen-inbox|screen-dm|screen-room)$/;
+  const SUB = /^(screen-create|screen-edit|screen-saved|screen-settings|screen-compose|screen-follows|screen-profile|screen-inbox|screen-dm|screen-room|screen-find|screen-tag|screen-cover)$/;
 
   // ---------- what "one step back" does ----------
   function currentScreen() { return [...document.querySelectorAll("body > .screen")].find((s) => !s.hidden) || null; }
@@ -17,7 +17,7 @@
     if (!scr || !SUB.test(scr.id)) return false;
     // (a profile has its own ‹ over the picture and hides the usual top bar, so its button is pressed even when hidden)
     const b = scr.id === "screen-room" ? document.getElementById("room-back") : scr.id === "screen-profile" ? document.getElementById("pf-back")
-      :[...scr.querySelectorAll("[data-back], #fw-back, #pf-back, #dm-back")].find(visible);
+      :[...scr.querySelectorAll("[data-back], .pp-back, #fw-back, #pf-back, #dm-back")].find(visible);
     if (b) { b.click(); return true; }
     return false;
   }

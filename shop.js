@@ -1,4 +1,5 @@
-/* 🛒 Shop: one page with 8 tabs — ✔️ blue tick · 🎙️ rooms · 📞 calls (pro.js) · ✈️ entrance (vip-jet.js) · 🪙 coins · 🪪 VIP ID · 👑 VIP frames · 💵 withdraw.
+/* 🛒 Shop: one page with 7 tabs — ✔️ blue tick · 🎙️ rooms · 📞 calls (pro.js) · 🪙 coins · 🪪 VIP ID · 👑 VIP frames · 💵 withdraw.
+   (The private jet is no longer sold; whoever bought it keeps it until its 30 days end — vip-jet.js.)
    It reuses the parts the app already has (wallet.js, people-search.js, vip-frames.js): their content is
    shown inside the shop instead of in a sheet, so buying, withdrawing and the server checks stay exactly the same. */
 (() => {
@@ -17,11 +18,10 @@
     cash: '<rect x="2" y="6" width="20" height="12" rx="3"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/>',
   };
   const ic = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
-  IC.jet = '<path d="M2 14l8-2 6-7c1-1 3-1 3 0s0 2-1 3l-7 6-2 8-2-1 0-6-4 1z"/>';
   IC.room = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>';
   IC.call = '<path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/>';
   IC.badge = '<path d="M12 1.6l2.5 1.9 3.1-.4 1.2 2.9 2.7 1.6-.5 3.1L22.4 12l-1.4 2.8.5 3.1-2.7 1.6-1.2 2.9-3.1-.4L12 22.4l-2.5-1.9-3.1.4-1.2-2.9-2.7-1.6.5-3.1L1.6 12 3 9.2l-.5-3.1 2.7-1.6 1.2-2.9 3.1.4z"/><path d="M7.6 12.3l3 3 5.9-6.1"/>';
-  const TABS = [["badge", "sh_badge"], ["room", "sh_room"], ["call", "sh_call"],["coins", "sh_coins"], ["id", "sh_id"], ["frames", "sh_frames"], ["jet", "sh_jet"], ["cash", "sh_cash"]];
+  const TABS = [["badge", "sh_badge"], ["room", "sh_room"], ["call", "sh_call"],["coins", "sh_coins"], ["id", "sh_id"], ["frames", "sh_frames"], ["cash", "sh_cash"]];
 
   const css = document.createElement("style");
   css.textContent = `
@@ -37,10 +37,11 @@
   #lt-shop .sh-top h1{flex:1;margin:0;font-size:1.35rem;font-weight:900;color:#f6efe0}
   .sh-bal{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(245,201,90,.3);font-weight:800;font-size:.9rem;color:#f6efe0}
   .sh-bal i{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7d1,#f5c95a 45%,#b47a1e)}
-  .sh-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0 14px 10px;padding:5px;border-radius:18px;background:rgba(0,0,0,.35);border:1px solid rgba(245,201,90,.2)}
+  .sh-tabs{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px 0;margin:0 14px 10px;padding:5px;border-radius:18px;background:rgba(0,0,0,.35);border:1px solid rgba(245,201,90,.2)}
   .sh-tabs button{height:64px;border:0;border-radius:14px;background:none;color:#b9ad98;font:inherit;font-size:.78rem;font-weight:800;cursor:pointer;display:grid;place-items:center;padding:4px 0}
   .sh-tabs svg{width:26px;height:26px}
-  .sh-tabs button{position:relative}
+  .sh-tabs button{position:relative;grid-column:span 3}
+  .sh-tabs button:nth-child(n+5){grid-column:span 4}   /* 4 in the first row, 3 in the second */
   .sh-dot{position:absolute;top:7px;inset-inline-end:12px;width:9px;height:9px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e}
   .sh-tabs button.on{background:linear-gradient(135deg,#fff7d1 0%,#f5c95a 40%,#b47a1e 100%);color:#2a1a00}
   .sh-body{flex:1;overflow-y:auto;padding:4px 14px calc(24px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
@@ -112,7 +113,6 @@
     if (k === "coins" || k === "cash") { if (typeof openWallet === "function") openWallet(); }
     else if (k === "id") window.PeopleSearch?.openNiceIds();
     else if (k === "frames") window.VipFrames?.openShop();
-    else if (k === "jet") window.VipJet?.render(body());
     else if (k === "badge" || k === "room" || k === "call") window.ProPass?.render(body(), k);
     setTimeout(() => { grabSheet(); if (k === "frames") grabFrames(); }, 0);
   }
