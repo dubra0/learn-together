@@ -37,6 +37,10 @@ try { var lp = JSON.parse(sessionStorage.getItem("lt_page") || "null"); if (!lp 
   }
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+/* ✋ holding a finger on the screen never selects or copies anything (words, photos, links); only the boxes you type in are normal (+ app.js) */
+html{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-select:text;user-select:text}
+img,a,video{-webkit-touch-callout:none;-webkit-user-drag:none}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans","Noto Sans Arabic",system-ui,sans-serif;
   font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
 html[dir="rtl"] body{font-family:"Noto Sans Arabic","Noto Sans",system-ui,sans-serif}
@@ -951,15 +955,19 @@ body:has(> .screen:not([hidden])) #boot{display:none}
   <header class="appbar">
     <button class="icon-btn" type="button" id="dm-back" aria-label="back"><svg class="flip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
     <button type="button" class="dm-who" id="dm-who"></button>
+    <span class="dm-flags" id="dm-flags"></span>
+    <button class="icon-btn" type="button" id="dm-more" aria-label="more"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
   </header>
   <div class="dm-body" id="dm-body"><div id="dm-list"></div></div>
   <div class="dm-bottom">
     <div class="notice small" id="dm-locked" hidden></div>
     <form class="dm-form" id="dm-form">
-      <input id="dm-input" maxlength="1000" autocomplete="off" dir="auto" data-i18n-ph="chatPh">
-      <button class="dm-rec" id="dm-photo" type="button" aria-label="photo">📷</button>
+      <div class="dm-pill">
+        <input id="dm-input" maxlength="1000" autocomplete="off" dir="auto" data-i18n-ph="chatPh">
+        <button class="dm-ic" id="dm-photo" type="button" aria-label="photo"></button>
+      </div>
       <input type="file" id="dm-photo-file" accept="image/*" hidden>
-      <button class="dm-rec" id="dm-rec" type="button" aria-label="voice">🎤</button>
+      <button class="dm-rec" id="dm-rec" type="button" aria-label="voice"></button>
       <button class="dm-send" type="submit" aria-label="send"><svg class="flip" viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.1 6.5L15 12 3.5 13.9z"/></svg></button>
     </form>
   </div>

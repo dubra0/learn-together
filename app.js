@@ -85,6 +85,11 @@ function applyI18n() {
   if (currentRoom) { setRoomHeader(currentRoom); renderPeople(); renderTopic(); }
 }
 
+/* ---------- ✋ holding a finger on the screen never selects, copies or saves anything (the boxes you type in work normally).
+   The app's own hold menus (a message, a post, my story) listen to the same event and still open. ---------- */
+const isTyping = (el) => !!(el?.nodeType === 3 ? el.parentElement : el)?.closest?.("input, textarea, [contenteditable]");
+for (const ev of ["contextmenu", "selectstart", "dragstart", "copy", "cut"]) document.addEventListener(ev, (e) => { if (!isTyping(e.target)) e.preventDefault(); }, true);
+
 /* ---------- toast ---------- */
 let toastTimer;
 function toast(msg, actionLabel, action) {
@@ -128,6 +133,7 @@ function show(id) {
   if (window.Shop?.isTab()) Shop.close(true, true);   // 🛒 the shop section gives way to any page that opens
   if (id !== "screen-main") pauseReels();
   document.querySelectorAll("body > .screen").forEach((s) => (s.hidden = s.id !== id));
+  wakeSoon();   // 🔆 does this page keep the screen on?
   document.getElementById("boot")?.remove();   // the loading look is no longer needed
   window.scrollTo(0, 0);
   // 🔄 remember the page, so a refresh opens it again
@@ -320,9 +326,9 @@ function shrinkPhoto(file, max = 256, square = true) {
     img.onload = () => {
       const c = document.createElement("canvas");
       if (square) {
-        c.width = c.height = max;
-        const s = Math.min(img.width, img.height);
-        c.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, max, max);
+        const s = Math.min(img.width, img.height), d = Math.min(max, s);
+        c.width = c.height = d;
+        c.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, d, d);
       } else {
         const k = Math.min(1, max / Math.max(img.width, img.height));
         c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
@@ -336,10 +342,12 @@ function shrinkPhoto(file, max = 256, square = true) {
   });
 }
 async function uploadPhoto(file) {
-  const blob = await shrinkPhoto(file);
-  const path = `${me.id}/avatar.jpg`;
-  const up = await sb.storage.from("avatars").upload(path, blob, { upsert: true, contentType: "image/jpeg", cacheControl: "604800" });
+  const path = `${me.id}/avatar.jpg`, big = `${me.id}/avatar-big.jpg`, box = sb.storage.from("avatars");
+  const put = async (to, max) => box.upload(to, await shrinkPhoto(file, max), { upsert: true, contentType: "image/jpeg", cacheControl: "604800" });
+  // 🔍 a second, sharp copy: only opened when somebody taps the photo on the profile (viewFace)
+  const [up, upBig] = await Promise.all([put(path, 256), put(big, 960).catch((error) => ({ error }))]);
   if (up.error) throw up.error;
+  if (upBig.error) box.remove([big]).catch(() => {});   // never leave an older big photo behind the new small one
   return sb.storage.from("avatars").getPublicUrl(path).data.publicUrl + "?v=" + Date.now();
 }
 
@@ -525,6 +533,7 @@ function renderTab(force) {
   document.querySelectorAll("#tabbar [data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === currentTab));
   ["rooms", "feed", "chats", "partners", "ranking", "me"].forEach((k) => ($("#tab-" + k).hidden = k !== currentTab));
   if (currentTab !== "feed") pauseReels();
+  wakeSoon();   // 🔆
   $("#screen-main").classList.toggle("feed-mode", currentTab === "feed");
   $("#screen-main").classList.toggle("me-mode", currentTab === "me"); // 👤 my profile: no top bar, the cover starts at the top
   $("#tab-feed").classList.toggle("reels", currentTab === "feed");
@@ -534,7 +543,7 @@ function renderTab(force) {
   // ⚡ a section seen before opens instantly, exactly as it was; only its live parts refresh quietly behind it
   if (!force && at && $("#tab-" + currentTab).childElementCount && currentTab !== "me") {
     if (currentTab === "rooms") { loadRooms(); warmVoice(); } // the live list changes often: refresh it in place
-    else if (currentTab === "chats" && Date.now() - at > 20e3 && $("#inbox-list")) { tabShownAt.chats = Date.now(); fillInbox($("#inbox-list"), true); }
+    else if (currentTab === "chats" && Date.now() - at > 20e3 && $("#inbox-list")) { tabShownAt.chats = Date.now(); fillInbox($("#inbox-list"), true); window.Stories?.fillRow($("#friends-strip")); }   // (the row: new stories, and 👁 who watched mine)
     else if (currentTab === "ranking" && rankMode === "xp" && Date.now() - at > 5 * 60e3) { tabShownAt.ranking = Date.now(); renderRankingTab(); }   // (before: the table stayed old until the app was closed)
     return;
   }
@@ -997,6 +1006,25 @@ const VF_SVG = `<svg class="vf" viewBox="0 0 24 24" role="img" aria-label="verif
 const vfHtml = (x) => (x && x.id && (window.VF_IDS?.has(x.id) || window.PRO_IDS?.has(x.id)) ? VF_SVG : "");
 // ✔️ by person id — used next to every name: live seats / camera / listeners / live chat, comments, chats, room cards
 const vfId = (id) => (id ? vfHtml({ id }) : "");
+/* ✒️ thin line drawings for the chat (instead of emojis, which look different on every phone) */
+const ICO = {
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',
+  pic: '<rect x="3.500" y="4.500" width="17" height="15" rx="3.500"/><circle cx="9" cy="10" r="1.500"/><path d="m4.500 17.500 4.600-4.200 3 2.600 3.600-3.700 4.300 4.200"/>',
+  gift: '<rect x="4" y="9" width="16" height="11" rx="2.500"/><path d="M3 9h18M12 9v11M12 9S10.500 4 8 4a2.500 2.500 0 0 0 0 5M12 9s1.500-5 4-5a2.500 2.500 0 0 1 0 5"/>',
+  post: '<rect x="5" y="3.500" width="14" height="17" rx="3"/><path d="M9 8.500h6M9 12.500h6M9 16.500h3"/>',
+  live: '<path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/>',
+  story: '<circle cx="12" cy="12" r="8.500" stroke-dasharray="4 2.700"/><circle cx="12" cy="12" r="3.200"/>',
+  bell: '<path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6M10 19.500a2.200 2.200 0 0 0 4 0"/>',
+  bellOff: '<path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6M10 19.500a2.200 2.200 0 0 0 4 0M4 3.500l16 17"/>',
+  clock: '<circle cx="12" cy="13.500" r="7.500"/><path d="M12 9.500v4l2.500 2M9.500 3h5"/>',
+  paint: '<path d="M12 3.500a8.500 8.500 0 1 0 0 17c1.600 0 2-1 1.600-2.200-.500-1.400.300-2.600 1.900-2.600h1.600a3.400 3.400 0 0 0 3.400-3.600C20.200 7.300 16.500 3.500 12 3.500z"/><path d="M8 11.500h.010M11 7.800h.010M15.500 8.800h.010" stroke-width="2.600"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4.500 20a7.500 7.500 0 0 1 15 0"/>',
+  flag: '<path d="M5.500 21V4M5.500 4.500c4-2 7 2 13 0v9c-6 2-9-2-13 0"/>',
+  ban: '<circle cx="12" cy="12" r="8.500"/><path d="m6 6 12 12"/>',
+  play: '<path d="M8.500 6v12l9.500-6z" fill="currentColor"/>',
+  pause: '<path d="M9 7v10M15 7v10" stroke-width="3"/>',
+};
+const ico = (k) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ""}</svg>`;
 const lvHtml = (x, noVf) => {
   const L = coinLevel(x), vf = noVf ? "" : vfHtml(x);   // on a profile page the ✔️ sits next to the name instead
   if (L >= 20 && window.LevelFX) return vf + LevelFX.badge(L);   // 👑 Lv 20–100: a new look every 2 levels (levels.js)
@@ -1104,7 +1132,7 @@ function profileCardHtml(p, o) {
     </div>
     <div class="pf2-head">
       <div class="pf2-avrow">
-        <button type="button" class="pf2-av${kind >= 5 ? " tier" + kind : ""}" ${isMe ? 'data-act="avatar"' : ""} aria-label="photo">
+        <button type="button" class="pf2-av${kind >= 5 ? " tier" + kind : ""}" aria-label="photo">
           ${avHtml(p.name, p.avatar_url, "lg")}${isMe ? `<span class="pf2-cam">📷</span>` : ""}
           <span class="pf2-lv" data-act="level">${lvHtml(p, true)}</span>
         </button>
@@ -1233,7 +1261,18 @@ function paintPfLive(root, liveData) {
 function wireProfileCard(root, p, isMe, rerender) {
   root._p = p; root._isMe = isMe; root._posts = null; root._pfTab = "posts";
   root.querySelectorAll('[data-act="edit"]').forEach((b) => b.addEventListener("click", openEditProfile));
-  root.querySelector('[data-act="avatar"]')?.addEventListener("click", (e) => { if (!e.target.closest(".pf2-lv")) pickPhoto("avatar"); });
+  // 🔍 a tap on the photo makes it big (a story now? → choose: the story or the photo) · on my own page 📷 changes it
+  root.querySelector(".pf2-av")?.addEventListener("click", (e) => {
+    if (e.target.closest(".pf2-lv")) return;
+    const pic = !!safeAvatar(p.avatar_url), story = !!window.Stories?.has(p.id);
+    if (isMe && (!pic || e.target.closest(".pf2-cam"))) return pickPhoto("avatar");
+    if (!story) return viewFace(p, isMe);
+    if (!pic) return Stories.openViewer([p.id], 0);
+    openSheet(`<div class="sp-hold"><button type="button" id="fc-story"><span>📸</span>${esc(t("st_watch"))}</button><button type="button" id="fc-photo"><span>🖼️</span>${esc(t("st_photoSee"))}</button></div>`);
+    const go = (fn) => () => { closeSheet(); setTimeout(fn, 120); };   // (the sheet first leaves the phone's Back history)
+    $("#fc-story").addEventListener("click", go(() => Stories.openViewer([p.id], 0)));
+    $("#fc-photo").addEventListener("click", go(() => viewFace(p, isMe)));
+  });
   root.querySelector('[data-act="cover"]')?.addEventListener("click", (e) => { e.stopPropagation(); pickPhoto("cover"); });
   // my own profile: tapping anywhere on the background area also changes it
   if (isMe) root.querySelector(".pf2-cover")?.addEventListener("click", (e) => { if (!e.target.closest("button")) pickPhoto("cover"); });
@@ -1551,6 +1590,27 @@ $("#pf-more").addEventListener("click", () => {
   $("#pm-close").addEventListener("click", closeSheet);
 });
 
+/* ---------------- 🔍 the profile photo, big: tap it on a profile (or on the card of somebody in a live) ---------------- */
+let faceEl = null;
+function viewFace(p, isMe) {
+  const u = safeAvatar(p?.avatar_url); if (!u || faceEl) return;
+  const v = faceEl = document.createElement("div"); v.className = "face-view";
+  v.innerHTML = `<button type="button" class="fv-x" aria-label="${esc(t("close"))}">✕</button>
+    <figure><span class="fv-pic"><img src="${esc(u)}" alt=""></span>
+      <figcaption dir="auto">${esc(p.name || "")}${p.id ? vfId(p.id) : ""} ${flag(p.country)}</figcaption>
+      ${isMe ? `<button type="button" class="fv-ch">📷 ${esc(t("st_photoNew"))}</button>` : ""}</figure>`;
+  document.body.appendChild(v);
+  // the small photo is there at once; the sharp one takes its place when it has arrived (photos put on from now have one)
+  if (/\/avatar\.jpg(\?v=\d+)?$/.test(u)) { const im = new Image(); im.onload = () => { const e = v.querySelector(".fv-pic img"); if (e) e.src = im.src; }; im.src = u.replace("/avatar.jpg", "/avatar-big.jpg"); }
+  history.pushState({ pv: 1, fv: 1 }, "");
+  v.addEventListener("click", (e) => {
+    if (e.target.closest(".fv-ch")) pickPhoto("avatar"); else if (e.target.closest(".fv-pic")) return;
+    if (history.state?.fv) history.back(); else closeFace();
+  });
+}
+function closeFace() { faceEl?.remove(); faceEl = null; }
+window.addEventListener("popstate", (e) => { if (!e.state?.fv) closeFace(); });   // the phone's Back closes it too
+
 /* ---------------- Profile photo gallery (up to 6) ---------------- */
 async function addGalleryPhoto(file) {
   if ((profile?.photos || []).length >= 6) return toast(t("photosMax"));
@@ -1743,7 +1803,7 @@ async function logOut() {
 async function deleteAccount() {
   if (!confirm(t("deleteConfirm"))) return;
   try {
-    await sb.storage.from("avatars").remove([`${me.id}/avatar.jpg`]).catch(() => {});
+    await sb.storage.from("avatars").remove([`${me.id}/avatar.jpg`, `${me.id}/avatar-big.jpg`]).catch(() => {});
     const { error } = await sb.rpc("delete_my_account");
     if (error) { if (/owner_cannot_delete/.test(error.message)) return toast("👑 The owner account can't be deleted."); throw error; }
     await signOutHere();
@@ -1808,6 +1868,7 @@ async function openProfile(id, participant) {
     ${badgesHtml(p)}
     <div class="actions">${actions}</div>`);
   document.querySelectorAll("#sheet [data-fl]").forEach((b) => b.addEventListener("click", () => openFollowList(id, b.dataset.fl)));
+  document.querySelector("#sheet .profile-head .ring")?.addEventListener("click", () => viewFace(p));   // 🔍
   $("#sh-msg")?.addEventListener("click", () => { closeSheet(); openDm(id); });
   $("#sh-msg-locked")?.addEventListener("click", () => toast(t("mutualOnly")));
   $("#sh-follow")?.addEventListener("click", () => toggleFollow(id).then(() => openProfile(id, participant)));
@@ -2236,21 +2297,34 @@ document.addEventListener("pointerdown", (e) => {
   prefetchToken(b.dataset.join, null);
 }, { passive: true, capture: true });
 
-/* 🔆 while in a live the screen stays on (the phone never dims or locks it).
-   The phone lets go of this when the app goes to the background, so it is asked for again on coming back. */
-let wakeWanted = false, wakeLock = null;
-async function keepAwake(on) {
-  wakeWanted = on;
-  if (!on) { const w = wakeLock; wakeLock = null; try { await w?.release(); } catch {} return; }
-  if (wakeLock || document.hidden || !("wakeLock" in navigator)) return;
+/* 🔆 the screen stays on (the phone never dims or locks it): in a live, on the 📞 call pages, and while watching the feed, a story or
+   a post. Everywhere else the phone may sleep normally.
+   The apps ask the phone itself (KeepAwake plugin, see package.json of the two apps); a browser uses its own wake lock, which it drops when the
+   page goes to the background — so it is asked for again on coming back. */
+let wakeLive = false, wakeOn = false, wakeLock = null, wakeWeb = false;
+function keepAwake(on) { wakeLive = on; wakeSoon(); }
+const wakeWanted = () => !document.hidden && (wakeLive || !!document.querySelector("body > :is(#rcall, #post-viewer, #st-view)") || feedOnTop());
+async function wakeSync() {
+  const want = wakeWanted(), P = window.Capacitor?.Plugins?.KeepAwake;
+  if (P?.keepAwake && !wakeWeb) {
+    if (want === wakeOn) return;
+    wakeOn = want;
+    try { await (want ? P.keepAwake() : P.allowSleep()); return; } catch { wakeWeb = true; }   // no answer from the phone: the browser's way
+  }
+  wakeOn = want;
+  if (!want) { const w = wakeLock; wakeLock = null; try { await w?.release(); } catch {} return; }
+  if (wakeLock || !("wakeLock" in navigator)) return;
   try {
     const w = await navigator.wakeLock.request("screen");
-    if (!wakeWanted) { w.release().catch(() => {}); return; }
+    if (!wakeOn || wakeLock) { w.release().catch(() => {}); return; }
     wakeLock = w;
     w.addEventListener("release", () => { if (wakeLock === w) wakeLock = null; });
-  } catch {}
+  } catch {}   // iPhone's browser says yes only after a touch: asked again at the next one
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden && wakeWanted && lk) keepAwake(true); });
+function wakeSoon() { if (!wakeSoon.t) wakeSoon.t = setTimeout(() => { wakeSoon.t = 0; wakeSync(); }, 80); }
+document.addEventListener("visibilitychange", wakeSoon);
+new MutationObserver(wakeSoon).observe(document.body, { childList: true });   // a page opened over the feed, or closed
+["touchend", "click"].forEach((ev) => document.addEventListener(ev, () => { if (wakeOn && !wakeLock) wakeSoon(); }, { passive: true, capture: true }));
 
 /* ⚡ the live screen is drawn at once with the host's photo and name, a soft gold pulse while it connects */
 function prePaintRoom(row) {
@@ -3214,14 +3288,44 @@ function subscribeMessages() {
 $("#top-chat").addEventListener("click", openInbox);
 $("#dm-back").addEventListener("click", () => { stopRecording(true); window.ChatPlus?.close(); openInbox(); });
 $("#dm-who").addEventListener("click", () => { if (dmWith) openProfile(dmWith.id); });
+/* ⋯ everything about this chat in one tidy list (the header itself keeps only the name) */
+$("#dm-more").addEventListener("click", () => {
+  if (!dmWith) return;
+  const id = dmWith.id, mute = $("#dm-mute"), van = $("#x-van-btn"), bg = $("#x-bg-btn");
+  const row = (k, ic, words, on) => `<button type="button" data-k="${k}"${k === "report" || k === "block" ? ' class="danger"' : ""}>${ico(ic)}<span>${esc(words)}</span>${on === undefined ? "" : `<i class="dm-sw${on ? " on" : ""}"></i>`}</button>`;
+  openSheet(`<div class="menu dm-menu">${row("profile", "user", t("cp_profile"))}${mute ? row("mute", "bell", t("cp_notif"), !window.ChatPlus?.isMuted(id)) : ""}${van ? row("van", "clock", van.title, van.classList.contains("on")) : ""}${bg ? row("bg", "paint", bg.title) : ""}${row("report", "flag", t("report"))}${row("block", "ban", blocked.has(id) ? t("unblock") : t("block"))}</div>`);
+  document.querySelector("#sheet .dm-menu").addEventListener("click", (e) => {
+    const k = e.target.closest("[data-k]")?.dataset.k; if (!k) return;
+    if (k === "bg") return bg.click();   // (these two open their own list in the same place)
+    if (k === "report") return openReport({ userId: id });
+    if (k === "mute" || k === "van") { (k === "mute" ? mute : van).click(); e.target.closest("[data-k]").querySelector(".dm-sw").classList.toggle("on"); return; }
+    closeSheet();
+    if (k === "profile") openProfile(id);
+    else toggleBlock(id).then(() => { if (blocked.has(id)) $("#dm-back").click(); });
+  });
+});
+// 🔕 ⏱️ small signs in the header: this chat is muted / its messages disappear
+function dmFlags() { $("#dm-flags").innerHTML = (dmWith && window.ChatPlus?.isMuted(dmWith.id) ? ico("bellOff") : "") + ($("#x-van-btn")?.classList.contains("on") ? ico("clock") : ""); }
 
 // ⚡ making a date writer is slow, so each one is made once and used for every message
 const dateWriters = new Map();
 function dateWriter(kind) {
   const k = uiLang + kind;
   if (!dateWriters.has(k)) dateWriters.set(k, new Intl.DateTimeFormat(uiLang, kind === "time" ? { hour: "2-digit", minute: "2-digit" }
-    : kind === "day" ? { weekday: "short", day: "numeric", month: "short" } : { day: "numeric", month: "short" }));
+    : kind === "weekday" ? { weekday: "long" } : { day: "numeric", month: "short" }));
   return dateWriters.get(k);
+}
+/* a day in people's words: Today · Yesterday · Monday · 12 Dec */
+const CKB_DAYS = ["یەکشەممە", "دووشەممە", "سێشەممە", "چوارشەممە", "پێنجشەممە", "هەینی", "شەممە"];
+function dayWords(iso) {
+  const d = new Date(iso), now = new Date(), ckb = uiLang === "ckb";
+  const n = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  try {
+    if (n === 0 || n === 1) { if (ckb) return n ? "دوێنێ" : "ئەمڕۆ"; const s = new Intl.RelativeTimeFormat(uiLang, { numeric: "auto" }).format(-n, "day"); return s.charAt(0).toUpperCase() + s.slice(1); }
+    if (n > 1 && n < 7) return ckb ? CKB_DAYS[d.getDay()] : dateWriter("weekday").format(d);
+    if (ckb || d.getFullYear() !== now.getFullYear()) return `${d.getDate()}/${d.getMonth() + 1}${d.getFullYear() !== now.getFullYear() ? "/" + d.getFullYear() : ""}`;
+    return dateWriter("date").format(d);
+  } catch { return d.toDateString(); }
 }
 const shortTime = (iso) => {
   const d = new Date(iso), now = new Date();
@@ -3252,9 +3356,9 @@ async function renderChatsTab() {
   const box = $("#tab-chats");
   const seq = ++chatsSeq;
   const friends = mutualFriends();
-  box.innerHTML = `<div class="chat-head"><h2>💬 ${esc(t("tabChats"))}</h2></div>
-    <div class="friends-strip" id="friends-strip"></div>
+  box.innerHTML = `<div class="chat-head"><h2>${esc(t("tabChats"))}</h2><span class="ch-new" id="ch-new" hidden></span></div>
     <input class="chat-search" id="chat-search" type="search" placeholder="${esc(t("searchChats"))}" autocomplete="off">
+    <div class="friends-strip" id="friends-strip"></div>
     <div id="inbox-list"><div class="empty">…</div></div>`;
   const inboxP = fillInbox($("#inbox-list")); // ⚡ the chat list loads at the same time as the friends row, not after it
   await loadProfiles(friends);
@@ -3281,16 +3385,27 @@ async function renderChatsTab() {
 // ⚡ the chat list from last time (kept on this phone, per account) shows at once; the fresh one replaces it
 const inboxKey = () => "inbox_cache_v1_" + (me?.id || "");
 function inboxCacheGet() { try { const o = JSON.parse(localStorage.getItem(inboxKey()) || "null"); return o && Array.isArray(o.list) ? o.list : null; } catch { return null; } }
+/* what a message is, in one line: [icon, words] — for the chat list, a reply and the message menu */
+function msgSnip(m) {
+  const b = m?.body ? String(m.body) : "";
+  if (!b) return ["mic", t("voiceMsg")];
+  if (dmPhotoPath(b)) return ["pic", t("cp_photo")];
+  if (sharedPostId(b)) return ["post", t("sharedPost")];
+  if (/^\[live:[0-9a-f-]{36}\]$/i.test(b)) return ["live", t("cp_live")];
+  if (/^\[gift:[a-z0-9_]{1,40}:\d{1,4}\]$/i.test(b)) return ["gift", t("gifts").replace(/^🎁\s*/, "")];
+  const st = window.Stories?.snippet(b);
+  return st ? ["story", st.replace(/^📸\s*/, "")] : ["", b];
+}
 function paintInbox(box, list) {
-  box.innerHTML = list.length ? list.map((c) => {
-    const p = profileCache.get(c.id) || c.p || { name: t("guest") };
-    const snip = c.last.body ? (dmPhotoPath(c.last.body) ? "📷" : sharedPostId(c.last.body) ? `📌 ${t("sharedPost")}` : window.Stories?.snippet(c.last.body) || c.last.body) : `🎤 ${t("voiceMsg")}`;
-    return `<div class="row-item" data-dm="${esc(c.id)}">${avHtml(p.name, p.avatar_url, "sm")}
-      <div class="info"><div class="name" dir="auto">${esc(p.name)}${vfId(c.id)} ${flag(p.country)}</div>
-        <div class="meta" dir="auto">${c.last.sender === me.id ? "↪ " : ""}${esc(snip)}</div></div>
-      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="small muted">${esc(shortTime(c.last.created_at))}</span>
-        ${c.unread ? `<span class="unread">${c.unread}</span>` : ""}</div></div>`;
-  }).join("") : `<div class="empty"><span class="big">💬</span>${esc(t("noChats"))}</div>`;
+  const news = list.filter((c) => c.unread).length, nb = $("#ch-new");
+  if (nb) { nb.hidden = !news; nb.textContent = t("cp_new", { n: news }); }
+  box.innerHTML = list.length ? `<div class="ch-list">${list.map((c) => {
+    const p = profileCache.get(c.id) || c.p || { name: t("guest") }, [ic, words] = msgSnip(c.last);
+    const today = new Date(c.last.created_at).toDateString() === new Date().toDateString();
+    return `<div class="ch-row${c.unread ? " new" : ""}" data-dm="${esc(c.id)}">${avHtml(p.name, p.avatar_url, "sm")}
+      <div class="ch-m"><div class="ch-a"><span class="ch-nm" dir="auto">${esc(p.name)}</span>${vfId(c.id)}<span class="ch-fl">${flag(p.country)}</span>${window.ChatPlus?.isMuted(c.id) ? ico("bellOff") : ""}<time>${esc(today ? shortTime(c.last.created_at) : dayWords(c.last.created_at))}</time></div>
+        <div class="ch-b">${c.last.sender === me.id ? `<span class="tk${c.last.read ? " rd" : ""}">${c.last.read ? "✓✓" : "✓"}</span>` : ""}${ic ? ico(ic) : ""}<span class="ch-s" dir="auto">${esc(words)}</span>${c.unread ? `<b class="ch-n">${c.unread > 99 ? "99+" : c.unread}</b>` : ""}</div></div></div>`;
+  }).join("")}</div>` : `<div class="empty"><span class="big">💬</span>${esc(t("noChats"))}</div>`;
   box.querySelectorAll("[data-dm]").forEach((el) => el.addEventListener("click", () => openDm(el.dataset.dm)));
   window.Stories?.ringList(box);   // 📸 ring on the photo of people with a story
 }
@@ -3313,7 +3428,7 @@ async function fillInbox(box, quiet) {
   }
   const list = ids.map((id) => {
     const c = convs.get(id), p = profileCache.get(id);
-    return { id, unread: c.unread, last: { sender: c.last.sender, body: c.last.body ? String(c.last.body).slice(0, 300) : "", created_at: c.last.created_at },
+    return { id, unread: c.unread, last: { sender: c.last.sender, body: c.last.body ? String(c.last.body).slice(0, 300) : "", created_at: c.last.created_at, read: !!c.last.read_at },
       p: p ? { name: p.name, avatar_url: p.avatar_url, country: p.country } : null };
   });
   try { localStorage.setItem(inboxKey(), JSON.stringify({ at: Date.now(), list: list.slice(0, 60) })); } catch {}
@@ -3342,12 +3457,12 @@ async function openDm(otherId) {
   dmFresh = [];
   const hit = dmSaved.get(otherId);
   const paint = (list) => {
-    lastDay = "";
+    lastDay = ""; lastMsg = null;
     // all messages are made first and put on the screen together, with one scroll at the end (before: a scroll after each one)
     const all = document.createDocumentFragment();
     list.forEach((m) => all.append(...dmBubble(m)));
     $("#dm-list").replaceChildren(all);
-    if (!list.length) $("#dm-list").innerHTML = `<div class="empty"><span class="big">👋</span>${esc(t("noMessages"))}</div>`;
+    if (!list.length) $("#dm-list").innerHTML = `<div class="empty dm-hi">${avHtml(who.name, who.avatar_url, "lg")}<b dir="auto">${esc(who.name)}</b><span>${esc(t("noMessages"))}</span></div>`;
   };
   const form = (ok) => { dmCanSend = ok; $("#dm-form").hidden = !ok; };
   if (hit) { form(hit.can); $("#dm-locked").hidden = hit.can; $("#dm-locked").textContent = t("mutualOnly"); paint(hit.list); scrollDm(); }
@@ -3387,7 +3502,7 @@ async function markRead(otherId) {
   refreshUnread();
 }
 function scrollDm() { const b = $("#dm-body"); b.scrollTop = b.scrollHeight; }
-let lastDay = "";
+let lastDay = "", lastMsg = null;
 function appendDm(m) {   // one new message at the bottom
   const list = $("#dm-list");
   list.querySelector(".empty")?.remove();
@@ -3402,21 +3517,23 @@ function dmBubble(m) {
   const parts = [];
   const day = new Date(m.created_at).toDateString();
   if (day !== lastDay) {
-    lastDay = day;
+    lastDay = day; lastMsg = null;
     const sep = document.createElement("div"); sep.className = "day-sep";
-    try { sep.textContent = dateWriter("day").format(new Date(m.created_at)); } catch { sep.textContent = day; }
+    sep.textContent = dayWords(m.created_at);
     parts.push(sep);
   }
   const mine = m.sender === me.id;
   const div = document.createElement("div");
-  div.className = "dmsg" + (mine ? " mine" : "");
-  const tm = `<div class="tm">${esc(shortTime(m.created_at))}${mine ? (window.ChatPlus ? `<span class="tk${m.read_at ? " rd" : ""}">${m.read_at ? "✓✓" : "✓"}</span>` : m.read_at ? " ✓✓" : "") : ""}</div>`;
+  // messages of one person within 5 minutes sit close together, as one group
+  const cont = lastMsg && lastMsg.sender === m.sender && new Date(m.created_at) - new Date(lastMsg.created_at) < 5 * 60e3;
+  lastMsg = m;
+  div.className = "dmsg" + (mine ? " mine" : "") + (cont ? " cont" : "");
+  const tm = `<div class="tm">${esc(dateWriter("time").format(new Date(m.created_at)))}${mine ? (window.ChatPlus ? `<span class="tk${m.read_at ? " rd" : ""}">${m.read_at ? "✓✓" : "✓"}</span>` : m.read_at ? " ✓✓" : "") : ""}</div>`;
   if (m.audio_path) {
-    div.innerHTML = `<div class="b">🎤 ${esc(t("voiceMsg"))}${m.audio_secs ? ` · ${m.audio_secs}s` : ""}<audio controls preload="none"></audio>${tm}</div>`;
-    sb.storage.from("voice-notes").createSignedUrl(m.audio_path, 3600).then(({ data }) => { if (data?.signedUrl) div.querySelector("audio").src = data.signedUrl; });
+    voiceBubble(div, m, tm);
   } else if (dmPhotoPath(m.body)) {
     // 📷 a photo (private: only the two people in the chat can open it)
-    div.innerHTML = `<div class="b dm-pic"><button type="button" class="dm-pic-in" aria-label="photo"><span class="sk">📷</span></button>${tm}</div>`;
+    div.innerHTML = `<div class="b dm-pic"><button type="button" class="dm-pic-in" aria-label="photo"><span class="sk">${ico("pic")}</span></button>${tm}</div>`;
     dmPhotoUrl(dmPhotoPath(m.body)).then((u) => {
       const b = div.querySelector(".dm-pic-in"); if (!b || !u) { if (b) b.innerHTML = "📷 ✕"; return; }
       b.innerHTML = `<img src="${esc(u)}" alt="" decoding="async">`;
@@ -3434,13 +3551,42 @@ function dmBubble(m) {
     div.querySelector(".dm-post").addEventListener("click", () => openPostById(pid));
     fillSharedCard(div.querySelector(".dm-post"), pid);
   } else {
-    div.innerHTML = `<div class="b"><div dir="auto">${esc(m.body)}</div>${tm}</div>`;
+    // the time sits at the end of the last line; one to three faces alone are shown big, without a bubble
+    const faces = /^[\p{Extended_Pictographic}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}\u{1f1e6}-\u{1f1ff}\s]+$/u.test(m.body || "") && !!Intl.Segmenter && [...new Intl.Segmenter().segment(m.body.replace(/\s/g, ""))].length <= 3;
+    div.innerHTML = `<div class="b txt${faces ? " faces" : ""}"><div class="bi" dir="auto">${esc(m.body)}${tm}</div></div>`;
     div.querySelector(".b").addEventListener("click", () => (window.ChatPlus ? ChatPlus.menu(m) : dmActions(m.body)));
   }
   window.ChatPlus?.decorate(div, m, mine); // ↩️ reply quote, 😍 reactions, hold for the menu
   window.Extras?.decorate(div, m, mine);   // ↩️ swipe to reply, ⏱️ disappearing
   parts.push(div);
   return parts;
+}
+/* 🎤 a voice message: play / pause, slim gold bars that fill while it plays (tap them to jump), and its length */
+let voiceNow = null;   // only one plays at a time
+function voiceBubble(div, m, tm) {
+  let s = Number(m.id) || 7;
+  const N = 26, clock = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, "0")}`, secs = Number(m.audio_secs) || 0;
+  const bars = Array.from({ length: N }, (_, i) => { s = (s * 9301 + 49297) % 233280; return `<i style="height:${Math.round(18 + (s / 233280) * (34 + 44 * Math.sin(((i + 1) / (N + 1)) * Math.PI)))}%"></i>`; }).join("");
+  div.innerHTML = `<div class="b vo"><div class="vo-in"><button type="button" class="vo-p" aria-label="${esc(t("voiceMsg"))}">${ico("play")}</button><span class="vo-w">${bars}</span><span class="vo-t">${clock(secs)}</span></div><audio preload="none"></audio>${tm}</div>`;
+  const a = div.querySelector("audio"), btn = div.querySelector(".vo-p"), wave = div.querySelector(".vo-w"), lbl = div.querySelector(".vo-t"), bs = [...wave.children];
+  const len = () => secs || (Number.isFinite(a.duration) ? a.duration : 0) || 1;
+  const url = sb.storage.from("voice-notes").createSignedUrl(m.audio_path, 3600).then(({ data }) => { if (data?.signedUrl) a.src = data.signedUrl; }, () => {});
+  const paint = () => { const p = a.currentTime / len(); bs.forEach((b, i) => b.classList.toggle("f", a.currentTime > 0 && i / N <= p)); lbl.textContent = clock(a.paused && !a.currentTime ? len() : a.currentTime); };
+  a.addEventListener("timeupdate", paint);
+  for (const ev of ["play", "pause", "ended"]) a.addEventListener(ev, () => { if (ev === "ended") a.currentTime = 0; btn.innerHTML = ico(a.paused ? "play" : "pause"); paint(); });
+  btn.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    if (!a.paused) return a.pause();
+    if (!a.src) await url;
+    if (voiceNow && voiceNow !== a) voiceNow.pause();
+    voiceNow = a;
+    a.play().catch((err) => { if (err?.name !== "AbortError") toast(t("loadFail")); });
+  });
+  wave.addEventListener("click", (e) => {
+    const r = wave.getBoundingClientRect(); let p = (e.clientX - r.left) / r.width;
+    if (getComputedStyle(wave).direction === "rtl") p = 1 - p;
+    if (a.currentTime || !a.paused) { try { a.currentTime = Math.max(0, Math.min(.98, p)) * len(); paint(); } catch {} } else btn.click();
+  });
 }
 function dmActions(text) {
   openSheet(`<div class="muted small" dir="auto" style="margin-bottom:8px">${esc(text)}</div>
@@ -3488,7 +3634,7 @@ $("#dm-photo-file").addEventListener("change", async (e) => {
   const file = e.target.files?.[0]; e.target.value = "";
   if (!file || !dmWith || !dmCanSend) return;
   if (!/^image\//.test(file.type || "image/")) return toast(t("error"));
-  const btn = $("#dm-photo"); btn.disabled = true; btn.textContent = "⏳";
+  const btn = $("#dm-photo"); btn.disabled = true; btn.classList.add("busy");
   let path = null;
   const to = dmWith.id;   // the photo goes to THIS person, also when another chat is opened while it uploads
   try {
@@ -3504,7 +3650,7 @@ $("#dm-photo-file").addEventListener("change", async (e) => {
   } catch (err) {
     if (path) sb.storage.from("dm-photos").remove([path]).catch(() => {});
     toast(/bucket|not found/i.test(err?.message || "") ? t("error") + "update-55" : t("error") + (err?.message || err));
-  } finally { btn.disabled = false; btn.textContent = "📷"; }
+  } finally { btn.disabled = false; btn.classList.remove("busy"); }
 });
 
 /* ---- voice messages: tap 🎤 to record, tap again to send (max 60 s) ---- */
@@ -3512,8 +3658,9 @@ let rec = null, recChunks = [], recStart = 0, recTimer = null, recStream = null,
 function recUi() {
   const b = $("#dm-rec");
   if (rec) { const s = Math.floor((Date.now() - recStart) / 1000); b.classList.add("rec"); b.textContent = `■ 0:${String(s).padStart(2, "0")}`; $("#dm-input").placeholder = t("recording"); }
-  else { b.classList.remove("rec"); b.textContent = "🎤"; $("#dm-input").placeholder = t("chatPh"); }
+  else { b.classList.remove("rec"); b.innerHTML = ico("mic"); $("#dm-input").placeholder = t("chatPh"); }
 }
+recUi(); $("#dm-photo").innerHTML = ico("pic");
 function stopRecording(cancel) { if (rec) { recCancel = !!cancel; rec.stop(); } }
 $("#dm-rec").addEventListener("click", async () => {
   if (rec) return stopRecording(false);

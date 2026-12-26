@@ -15,8 +15,9 @@
     // the steps of the sign-in page (email, code): the phone's Back presses their own ‹ button
     if (scr?.id === "screen-name") { const s = [...scr.querySelectorAll(".ap-back")].find(visible); if (s) s.click(); return !!s; }
     if (!scr || !SUB.test(scr.id)) return false;
-    const b = scr.id === "screen-room" ? document.getElementById("room-back")
-      : [...scr.querySelectorAll("[data-back], #fw-back, #pf-back, #dm-back")].find(visible);
+    // (a profile has its own ‹ over the picture and hides the usual top bar, so its button is pressed even when hidden)
+    const b = scr.id === "screen-room" ? document.getElementById("room-back") : scr.id === "screen-profile" ? document.getElementById("pf-back")
+      :[...scr.querySelectorAll("[data-back], #fw-back, #pf-back, #dm-back")].find(visible);
     if (b) { b.click(); return true; }
     return false;
   }

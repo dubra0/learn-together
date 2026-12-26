@@ -61,7 +61,7 @@
     switch (currentTab) {
       case "feed": return typeof refreshFeedQuiet === "function" ? { quiet: () => refreshFeedQuiet(), scroller: tab } : null;
       case "rooms": return { quiet: () => loadRooms(), scroller: null };                 // the list stays until the new one is ready
-      case "chats": return { quiet: () => fillInbox($id("inbox-list"), true), scroller: null };
+      case "chats": return { quiet: () => Promise.all([fillInbox($id("inbox-list"), true), window.Stories?.load(true).then(() => Stories.fillRow($id("friends-strip")))]), scroller: null };
       case "me": return { el: tab, job: () => renderMeTab(), scroller: null };
       case "ranking": return { el: tab, job: () => renderRankingTab(), scroller: null };
       case "partners": return { el: tab, job: () => renderPartnersTab(), scroller: null };

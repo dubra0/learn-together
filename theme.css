@@ -541,6 +541,17 @@ html[dir="rtl"] #screen-main:not([hidden]){animation-name:pgInR}
 .dm-photo-view{position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.92);display:grid;place-items:center;animation:vfup .2s ease-out}
 .dm-photo-view img{max-width:100vw;max-height:100vh;object-fit:contain}
 .dm-photo-view button{position:absolute;top:calc(env(safe-area-inset-top) + 12px);inset-inline-end:14px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:18px}
+/* 🔍 a profile photo, big (viewFace in app.js) */
+.face-view{position:fixed;inset:0;z-index:400;display:grid;place-items:center;background:radial-gradient(75% 55% at 50% 44%,rgba(72,50,14,.5),transparent 72%),rgba(6,4,12,.96);animation:fvIn .18s ease-out;cursor:zoom-out}
+.face-view figure{margin:0;display:grid;justify-items:center;gap:16px;animation:fvPop .24s cubic-bezier(.2,.9,.3,1)}
+.fv-pic{display:block;width:min(86vw,60vh,440px);aspect-ratio:1;padding:1.5px;border-radius:30px;background:linear-gradient(140deg,#fff3c4,#f5c95a 32%,#8a5b12 62%,#f5c95a);box-shadow:0 26px 70px rgba(0,0,0,.65);cursor:default}
+.fv-pic img{display:block;width:100%;height:100%;object-fit:cover;border-radius:28.5px;background:#120c1c}
+.face-view figcaption{max-width:86vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f6efe0;font-size:18px;font-weight:800}
+.fv-ch{border:1px solid rgba(245,201,90,.5);border-radius:999px;background:rgba(245,201,90,.1);color:#f5c95a;font:inherit;font-size:14px;font-weight:700;padding:10px 20px;cursor:pointer}
+.fv-x{position:absolute;top:calc(env(safe-area-inset-top) + 12px);inset-inline-end:14px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#fff;font-size:16px;cursor:pointer}
+@keyframes fvIn{from{opacity:0}}
+@keyframes fvPop{from{transform:scale(.82)}}
+@media (prefers-reduced-motion:reduce){.face-view,.face-view figure{animation:none}}
 #dm-photo:disabled{opacity:.6}
 /* 🎁 while the gift list is open: the gift animation plays BEHIND the list (the list stays clear on top,
    open, in the same place, ready for the next tap), and the dark veil is lifted so the animation is seen above it */

@@ -17,10 +17,12 @@
   css.textContent = `
   .x-friends .row-item{cursor:default}
   .x-friends .row-item .btn{flex:none}
-  .x-card{display:flex;align-items:center;gap:10px;min-width:200px;padding:10px 12px;border-radius:16px;cursor:pointer;background:linear-gradient(160deg,#0e3b33,#0b1512);color:#eef7f3;border:1px solid rgba(47,209,179,.45)}
-  .x-card .ic{font-size:26px}.x-card b{display:block}.x-card small{opacity:.8}
+  .x-card{display:flex;align-items:center;gap:12px;min-width:200px;padding:11px 14px 11px 13px;border-radius:19px;cursor:pointer;background:linear-gradient(160deg,#2a1e0c,#120c06);color:#f4efe3;border:1px solid rgba(232,180,74,.55)}
+  .x-card .ic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:linear-gradient(165deg,#fbeabd,#e2b660);color:#2a1a00}
+  .x-card .ic .ico{width:22px;height:22px}
+  .x-card b{display:block;font-size:.94rem}.x-card small{display:block;opacity:.75}
   .x-gift{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:130px;padding:12px 16px;border-radius:18px;text-align:center;position:relative;overflow:hidden;
-    background:linear-gradient(160deg,#2a1e0c,#120c06);color:#f4efe3;border:1px solid #e8b44a}
+    background:linear-gradient(160deg,#2a1e0c,#120c06);color:#f4efe3;border:1px solid rgba(232,180,74,.55)}
   .x-gift .ge{font-size:46px;line-height:1.1;animation:xPop .6s ease-out}
   .x-gift img{width:64px;height:64px;object-fit:contain;animation:xPop .6s ease-out}
   .x-gift::after{content:"";position:absolute;top:-50%;left:-40%;width:30%;height:200%;background:linear-gradient(90deg,transparent,rgba(255,240,200,.35),transparent);transform:rotate(20deg);animation:xSh 2.6s infinite}
@@ -119,6 +121,7 @@
   const vanKey = () => "x_van_" + (typeof dmWith !== "undefined" && dmWith ? dmWith.id : "");
   function paintVanish() {
     const b = $id("x-van-btn"); if (b) { b.classList.toggle("on", vanishOn); b.setAttribute("aria-pressed", vanishOn); }
+    dmFlags();
   }
   // the chat background I chose (only on my phone)
   const BGS = [
@@ -210,7 +213,7 @@
     let x = /^\[live:([0-9a-f-]{36})\]$/i.exec(body);
     if (x) {
       const roomId = x[1];
-      div.innerHTML = `<div class="b"><div class="x-card"><span class="ic">🎙️</span><span><b>${esc(mine ? L("بانگهێشتت کرد بۆ لایڤ", "You invited them to a live", "دعوتهم إلى بث") : L("بانگهێشتت کرا بۆ لایڤ", "You're invited to a live", "تمت دعوتك إلى بث"))}</b><small class="x-rt">…</small></span></div>${tm}</div>`;
+      div.innerHTML = `<div class="b"><div class="x-card"><span class="ic">${ico("live")}</span><span><b>${esc(mine ? L("بانگهێشتت کرد بۆ لایڤ", "You invited them to a live", "دعوتهم إلى بث") : L("بانگهێشتت کرا بۆ لایڤ", "You're invited to a live", "تمت دعوتك إلى بث"))}</b><small class="x-rt">…</small></span></div>${tm}</div>`;
       sb.from("rooms").select("*").eq("id", roomId).maybeSingle().then(({ data: r }) => {
         const s = div.querySelector(".x-rt"); if (!s) return;
         s.textContent = r ? (r.is_live ? `${r.title || ""} · ${L("ئێستا بچۆ ژوورەوە ›", "join now ›", "انضم الآن ›")}` : L("ئەم لایڤە تەواو بووە", "This live has ended", "انتهى هذا البث")) : "—";
@@ -288,10 +291,9 @@
     paintVanish();
     const form = $id("dm-form");
     if (form && !$id("x-gift-btn")) {
-      const b = document.createElement("button"); b.type = "button"; b.id = "x-gift-btn"; b.className = "dm-rec"; b.textContent = "🎁"; b.title = t("gifts");
-      b.style.flex = "none";
+      const b = document.createElement("button"); b.type = "button"; b.id = "x-gift-btn"; b.className = "dm-ic"; b.innerHTML = ico("gift"); b.title = t("gifts"); b.setAttribute("aria-label", b.title);
       b.addEventListener("click", openChatGift);
-      form.prepend(b);
+      $id("dm-photo").before(b);
     }
   }
 

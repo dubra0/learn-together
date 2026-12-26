@@ -16,30 +16,37 @@
       st_posted: "✓ Your story is shared. It stays for 24 hours.", st_reply: "Reply to {name}…", st_sent: "✓ Sent to {name}'s chat",
       st_seenBy: "👁 {n} watched", st_viewers: "Who watched", st_noViewers: "No one has watched yet.", st_del: "🗑️ Delete story",
       st_deleted: "Story deleted", st_paused: "❚❚ Paused", st_gone: "This story has ended", st_replyTo: "📸 Replied to your story",
-      st_myReply: "📸 You replied to their story", st_chatSnip: "📸 Story reply", st_fail: "Couldn't share: ", st_too: "You can have up to 20 stories at a time." },
+      st_myReply: "📸 You replied to their story", st_chatSnip: "📸 Story reply", st_fail: "Couldn't share: ", st_too: "You can have up to 20 stories at a time.",
+      st_watch: "Watch story", st_photoSee: "See photo", st_photoNew: "Change photo" },
     ckb: { st_mine: "ستۆریی من", st_add: "زیادکردن بۆ ستۆری", st_ph: "شتێک بنووسە…", st_photo: "📷 وێنە لە مۆبایل", st_post: "📸 بڵاوکردنەوە",
       st_posted: "✓ ستۆرییەکەت بڵاوکرایەوە. بۆ ٢٤ کاتژمێر دەمێنێتەوە.", st_reply: "وەڵامێک بنووسە بۆ {name}…", st_sent: "✓ لە چاتی {name} نێردرا",
       st_seenBy: "👁 {n} کەس بینیویانە", st_viewers: "کێ بینیویەتی", st_noViewers: "هێشتا کەس نەیبینیوە.", st_del: "🗑️ سڕینەوەی ستۆری",
       st_deleted: "ستۆرییەکە سڕایەوە", st_paused: "❚❚ وەستاوە", st_gone: "ئەم ستۆرییە تەواو بووە", st_replyTo: "📸 وەڵامی ستۆرییەکەتی دایەوە",
-      st_myReply: "📸 وەڵامی ستۆرییەکەیت دایەوە", st_chatSnip: "📸 وەڵامی ستۆری", st_fail: "نەتوانرا بڵاو بکرێتەوە: ", st_too: "زۆرترین ٢٠ ستۆری لە یەک کاتدا." },
+      st_myReply: "📸 وەڵامی ستۆرییەکەیت دایەوە", st_chatSnip: "📸 وەڵامی ستۆری", st_fail: "نەتوانرا بڵاو بکرێتەوە: ", st_too: "زۆرترین ٢٠ ستۆری لە یەک کاتدا.",
+      st_watch: "بینینی ستۆری", st_photoSee: "بینینی وێنە", st_photoNew: "گۆڕینی وێنە" },
     ar: { st_mine: "قصتي", st_add: "أضف إلى القصة", st_ph: "اكتب شيئاً…", st_photo: "📷 صورة من الهاتف", st_post: "📸 نشر",
       st_posted: "✓ تم نشر قصتك. تبقى 24 ساعة.", st_reply: "رد على {name}…", st_sent: "✓ أُرسل إلى محادثة {name}",
       st_seenBy: "👁 شاهدها {n}", st_viewers: "من شاهدها", st_noViewers: "لم يشاهدها أحد بعد.", st_del: "🗑️ حذف القصة",
       st_deleted: "تم حذف القصة", st_paused: "❚❚ متوقف", st_gone: "انتهت هذه القصة", st_replyTo: "📸 رد على قصتك",
-      st_myReply: "📸 رددت على قصته", st_chatSnip: "📸 رد على قصة", st_fail: "تعذر النشر: ", st_too: "يمكنك نشر 20 قصة كحد أقصى." },
+      st_myReply: "📸 رددت على قصته", st_chatSnip: "📸 رد على قصة", st_fail: "تعذر النشر: ", st_too: "يمكنك نشر 20 قصة كحد أقصى.",
+      st_watch: "شاهد القصة", st_photoSee: "عرض الصورة", st_photoNew: "تغيير الصورة" },
   };
   try { for (const [l, o] of Object.entries(W)) if (I18N[l]) Object.assign(I18N[l], o); } catch {}
 
   const BGS = ["linear-gradient(160deg,#0fa88f,#0c1a17)", "linear-gradient(160deg,#ffb23f,#ff5f6d)", "linear-gradient(160deg,#4f8cff,#1b2f66)",
     "linear-gradient(160deg,#ff5fa2,#7a1f5c)", "linear-gradient(160deg,#7a5cff,#21124d)", "linear-gradient(160deg,#13261f,#2fd1b3)"];
   const bgOf = (n) => BGS[Math.abs(Number(n) || 0) % BGS.length];
-  const STORY_RE = /^\[story:(\d{1,12})\]\s?([\s\S]*)$/;
+  const EYE = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const STORY_RE =/^\[story:(\d{1,12})\]\s?([\s\S]*)$/;
 
   // state
   let byUser = new Map();          // user_id → [stories, oldest first]
   const seen = new Set();          // story ids I watched
   const storyCache = new Map();    // id → story (also old ones, for chat cards)
   let loadedAt = 0, loading = null;
+  let myViews = [];                // 👁 who watched my stories: { story_id, viewer, seen_at }, newest first
+  const seenKey = () => "st_views_seen_" + (me?.id || "");   // the newest view I have already looked at (this phone)
+  const lookedAt = () => { try { return localStorage.getItem(seenKey()) || ""; } catch { return ""; } };
 
   async function load(force) {
     if (!sb || !me) return byUser;
@@ -59,14 +66,25 @@
       byUser = m;
       const ids = (data || []).map((s) => s.id);
       if (ids.length) {
-        const v = await sb.from("story_views").select("story_id").eq("viewer", me.id).in("story_id", ids.slice(-300));
+        const [v] = await Promise.all([
+          sb.from("story_views").select("story_id").eq("viewer", me.id).in("story_id", ids.slice(-300)),
+          loadViews(),
+        ]);
         (v.data || []).forEach((x) => seen.add(x.story_id));
-      }
+      } else myViews = [];
       loadedAt = Date.now();
       return byUser;
     })();
     try { return await loading; } finally { loading = null; }
   }
+  // 👁 everyone who watched the stories I have now (the database shows this only to the owner of the story)
+  async function loadViews() {
+    const mine = (byUser.get(me.id) || []).map((s) => s.id);
+    if (!mine.length) { myViews = []; return; }
+    const { data, error } = await sb.from("story_views").select("story_id,viewer,seen_at").in("story_id", mine).neq("viewer", me.id).order("seen_at", { ascending: false }).limit(1000);
+    if (!error) myViews = (data || []).filter((x) => !blocked?.has?.(x.viewer));
+  }
+  const viewsOf = (sid) => myViews.filter((x) => x.story_id === sid);
   const has = (uid) => (byUser.get(uid) || []).length > 0;
   const allSeen = (uid) => (byUser.get(uid) || []).every((s) => seen.has(s.id));
   const ringCls = (uid) => (has(uid) ? (allSeen(uid) ? "st-ring seen" : "st-ring new") : "");
@@ -82,8 +100,10 @@
     const mineHas = has(me.id);
     const av = (p, cls) => `<span class="st-av ${cls}">${avHtml(p?.name || "?", p?.avatar_url, "md")}</span>`;
     box.classList.add("st-row");
+    // 👁 how many people watched my stories (gold when somebody new did)
+    const n = new Set(myViews.map((x) => x.viewer)).size, news = n && myViews[0].seen_at > lookedAt();
     box.innerHTML = `<button type="button" class="st-c" data-st-mine="1">
-        ${av(profile, mineHas ? ringCls(me.id) : "st-add")}${!mineHas ? '<span class="st-plus">＋</span>' : ""}<span class="fn">${esc(t("st_mine"))}</span></button>` +
+        ${av(profile, mineHas ? "st-ring " + (news ? "new" : "seen") : "st-add")}${!mineHas ? '<span class="st-plus">＋</span>' : n ? `<span class="st-eye${news ? " new" : ""}">${EYE}${n}</span>` : ""}<span class="fn">${esc(t("st_mine"))}</span></button>` +
       withStory.map((id) => { const p = profileCache.get(id) || {}; return `<button type="button" class="st-c" data-st-user="${esc(id)}">${av(p, ringCls(id))}<span class="fn" dir="auto">${esc(p.name || t("guest"))}${typeof vfId === "function" ? vfId(id) : ""}</span></button>`; }).join("") +
       without.map((id) => { const p = profileCache.get(id) || {}; return `<button type="button" class="st-c" data-dm="${esc(id)}">${av(p, "")}<span class="fn" dir="auto">${esc(p.name || t("guest"))}${typeof vfId === "function" ? vfId(id) : ""}</span></button>`; }).join("");
     box.querySelector("[data-st-mine]").addEventListener("click", () => (has(me.id) ? openViewer([me.id], 0) : openMaker()));
@@ -113,15 +133,13 @@
     btn.classList.remove("st-new", "st-seen");
     if (!has(p.id)) return;
     btn.classList.add(allSeen(p.id) ? "st-seen" : "st-new");
-    if (isMe) return;   // my own photo button changes the picture; my story is in Chats
-    btn.addEventListener("click", (e) => { if (e.target.closest(".pf2-lv")) return; openViewer([p.id], 0); });
-  }
+  }   // (the tap itself: wireProfileCard in app.js)
 
   /* ---------- the full-screen viewer ---------- */
   let V = null;
   function closeViewer() {
     if (!V) return;
-    cancelAnimationFrame(V.raf); V.el.remove(); V = null;
+    cancelAnimationFrame(V.raf); V.el.remove(); V = null; document.body.classList.remove("st-open");
     document.querySelectorAll(".st-row").forEach((b) => fillRow(b));
     const il = document.getElementById("inbox-list"); if (il) ringList(il);
   }
@@ -131,7 +149,7 @@
     await loadProfiles(users);
     if (!V) {
       const el = document.createElement("div"); el.id = "st-view";
-      document.body.appendChild(el);
+      document.body.appendChild(el); document.body.classList.add("st-open");
       V = { el, raf: 0 };
       history.pushState({ st: 1 }, "");
     }
@@ -146,6 +164,7 @@
     const p = profileCache.get(uid) || { name: t("guest") };
     const mine = uid === me.id;
     const img = safeAvatar(s.image_url);
+    V.story = s;
     V.el.innerHTML = `<div class="sv-bars">${list.map((_, k) => `<i><b style="width:${k < V.si ? 100 : 0}%"></b></i>`).join("")}</div>
       <div class="sv-head"><button type="button" class="sv-who" data-sv-prof="1">${avHtml(p.name, p.avatar_url, "sm")}<span><b dir="auto">${esc(mine ? t("st_mine") : p.name)} ${flag(p.country)}</b><small>${esc(shortTime(s.created_at))}</small></span></button>
         ${mine ? `<button type="button" class="sv-ic" data-sv-add="1" aria-label="add">＋</button>` : ""}
@@ -155,13 +174,12 @@
         ${s.body ? `<div class="sv-txt${img ? " on-img" : ""}" dir="auto">${esc(s.body)}</div>` : ""}</div>
       <button type="button" class="sv-tap sv-l" aria-label="next"></button><button type="button" class="sv-tap sv-r" aria-label="back"></button>
       <div class="sv-foot">${mine
-        ? `<button type="button" class="sv-viewers" data-sv-views="1">👁 …</button><button type="button" class="sv-ic" data-sv-del="1" aria-label="delete">🗑️</button>`
+        ? `<button type="button" class="sv-viewers" data-sv-views="1"></button><button type="button" class="sv-ic" data-sv-del="1" aria-label="delete">🗑️</button>`
         : `<form class="sv-form"><input id="sv-in" maxlength="300" dir="auto" autocomplete="off" placeholder="${esc(t("st_reply", { name: p.name }))}"></form>
            <button type="button" class="sv-react" data-r="❤️">❤️</button><button type="button" class="sv-react" data-r="🔥">🔥</button>`}</div>`;
     // mark as watched
     if (!mine && !seen.has(s.id)) { seen.add(s.id); sb.from("story_views").insert({ story_id: s.id }).then(() => {}); }
-    if (mine) sb.from("story_views").select("viewer", { count: "exact", head: true }).eq("story_id", s.id)
-      .then(({ count }) => { const b = V?.el.querySelector("[data-sv-views]"); if (b) b.textContent = t("st_seenBy", { n: count || 0 }); });
+    if (mine) { paintViews(s); loadViews().then(() => { if (V?.story === s) paintViews(s); }); }
 
     // progress: 5 s for each
     const bar = V.el.querySelectorAll(".sv-bars i b")[V.si];
@@ -222,8 +240,16 @@
     if (V.ui > 0) { V.ui--; V.si = 0; return show(); }
     V.si = 0; show();
   }
-  // the phone's back button closes the viewer
-  addEventListener("popstate", () => { if (V) closeViewer(); });
+  // the phone's back button closes the viewer (closing the "who watched" sheet over it only goes back to the story)
+  addEventListener("popstate", (e) => { if (V && !e.state?.st) closeViewer(); });
+
+  /* 👁 at the bottom of my own story: the faces of the last people who watched it, and how many */
+  async function paintViews(s) {
+    const list = viewsOf(s.id), last = list.slice(0, 3).map((x) => x.viewer);
+    await loadProfiles(last);
+    const b = V?.story === s && V.el.querySelector("[data-sv-views]"); if (!b) return;
+    b.innerHTML = (last.length ? `<span class="sv-faces">${last.map((id) => { const q = profileCache.get(id) || {}; return avHtml(q.name || "?", q.avatar_url, "xs"); }).join("")}</span>` : EYE) + `<span>${esc(t("st_seenBy", { n: list.length }).replace(/^👁\s*/, ""))}</span>`;
+  }
 
   async function reply(s, p, text, quiet) {
     const { error } = await sb.rpc("story_reply", { p_story: s.id, p_text: text });
@@ -236,16 +262,25 @@
   }
   async function openViewers(s) {
     pause(true);
-    const { data } = await sb.from("story_views").select("viewer,seen_at").eq("story_id", s.id).order("seen_at", { ascending: false }).limit(300);
-    const ids = (data || []).map((x) => x.viewer);
-    await loadProfiles(ids);
-    openSheet(`<h1>${esc(t("st_viewers"))} · ${ids.length}</h1>
-      ${ids.length ? `<div class="list">${(data || []).map((x) => { const q = profileCache.get(x.viewer) || { name: t("guest") };
-        return `<div class="row-item" data-pp="${esc(x.viewer)}">${avHtml(q.name, q.avatar_url, "sm")}<div class="info"><div class="name" dir="auto">${esc(q.name)} ${flag(q.country)}</div>
-          <div class="meta">${esc(shortTime(x.seen_at))}</div></div></div>`; }).join("")}</div>` : `<div class="empty">${esc(t("st_noViewers"))}</div>`}`);
-    document.querySelectorAll("#sheet-body [data-pp]").forEach((r) => r.addEventListener("click", () => { closeSheet(); const id = r.dataset.pp; history.back(); setTimeout(() => openProfilePage(id), 60); }));
-    const unpause = () => { pause(false); document.getElementById("sheet-backdrop")?.removeEventListener("click", unpause); };
-    document.getElementById("sheet-backdrop")?.addEventListener("click", unpause);
+    // what they answered to this story (❤️ 🔥 or words) shows beside their name
+    const [, re] = await Promise.all([loadViews(), sb.from("messages").select("sender,body").eq("receiver", me.id).like("body", `[story:${s.id}]%`).order("id", { ascending: false }).limit(300)]);
+    const list = viewsOf(s.id), said = new Map();
+    (re.data || []).forEach((m) => { const x = parseReply(m.body)?.text || ""; if (!said.has(m.sender)) said.set(m.sender, /^(❤️|🔥)$/.test(x) ? x : "💬"); });
+    await loadProfiles(list.map((x) => x.viewer));
+    if (V?.story !== s) return;
+    if (myViews.length) try { localStorage.setItem(seenKey(), myViews[0].seen_at); } catch {}
+    openSheet(`<h1>${esc(t("st_viewers"))} · ${list.length}</h1>
+      ${list.length ? `<div class="ch-list">${list.map((x) => { const q = profileCache.get(x.viewer) || { name: t("guest") };
+        return `<div class="ch-row" data-pp="${esc(x.viewer)}">${avHtml(q.name, q.avatar_url, "sm")}<div class="ch-m"><div class="ch-a"><span class="ch-nm" dir="auto">${esc(q.name)}</span>${vfId(x.viewer)}<span class="ch-fl">${flag(q.country)}</span></div>
+          <div class="ch-b">${esc(shortTime(x.seen_at))}</div></div>${said.has(x.viewer) ? `<span class="sv-said">${said.get(x.viewer)}</span>` : ""}</div>`; }).join("")}</div>` : `<div class="empty">${esc(t("st_noViewers"))}</div>`}`);
+    // however the sheet is closed (outside, the phone's Back), the story goes on
+    const sheet = document.getElementById("sheet");
+    const ob = new MutationObserver(() => { if (!sheet.hidden) return; ob.disconnect(); pause(false); });
+    ob.observe(sheet, { attributes: true, attributeFilter: ["hidden"] });
+    document.querySelectorAll("#sheet-body [data-pp]").forEach((r) => r.addEventListener("click", () => {
+      closeSheet();
+      setTimeout(() => { if (V) history.back(); setTimeout(() => openProfilePage(r.dataset.pp), 80); }, 80);   // one step back at a time: the sheet, the story, then their page
+    }));
   }
   async function delStory(s) {
     pause(true);
@@ -350,18 +385,23 @@
   /* ---------- styles ---------- */
   const css = document.createElement("style");
   css.textContent = `
-.st-row{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none}
+.st-row{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 16px;scrollbar-width:none}
 .st-row::-webkit-scrollbar{display:none}
 .st-row .st-c{border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:5px;flex:0 0 auto;width:66px;position:relative;cursor:pointer;color:inherit}
 .st-row .fn{font-size:11.5px;font-weight:700;max-width:66px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.st-av{display:inline-grid;place-items:center;border-radius:50%;padding:3px;flex:0 0 auto}
+.st-row .fn{color:var(--muted)}
+.st-row [data-st-mine] .fn,.st-row [data-st-user] .fn{color:var(--ink)}
+.st-av{display:inline-grid;place-items:center;border-radius:50%;padding:2px;flex:0 0 auto}
 .st-av .av{border:2.5px solid var(--bg);box-shadow:none!important}
-.st-av.st-ring.new{background:conic-gradient(from 210deg,#ffb23f,#ff8a3d,#ff5fa2,#2fd1b3,#ffb23f)}
-.st-av.st-ring.seen{background:#9aa9a4}
-.st-av.st-add .av{border:2px dashed var(--line)}
-.st-av.sm{padding:2px;cursor:pointer}
-.st-plus{position:absolute;top:44px;inset-inline-end:4px;width:22px;height:22px;border-radius:50%;background:var(--brand);color:#fff;font-size:14px;font-weight:900;display:grid;place-items:center;border:2.5px solid var(--bg)}
-.pf2-av.st-new::before{background:conic-gradient(from 210deg,#ffb23f,#ff8a3d,#ff5fa2,#2fd1b3,#ffb23f)!important}
+.st-av.st-ring.new{background:conic-gradient(from 210deg,#fff3c4,#f5c95a 22%,#b47a1e 48%,#f5c95a 72%,#fff3c4)}
+.st-av.st-ring.seen{background:color-mix(in srgb,var(--muted) 45%,transparent)}
+.st-av.st-add .av{border:1.5px dashed color-mix(in srgb,var(--brand) 55%,transparent)}
+.st-av.sm{cursor:pointer}
+.st-plus{position:absolute;top:40px;inset-inline-end:5px;width:21px;height:21px;border-radius:50%;background:var(--grad);color:#2a1a00;font-size:13px;font-weight:900;display:grid;place-items:center;border:2px solid var(--bg)}
+.st-eye{position:absolute;top:43px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:3px;height:18px;padding:0 7px;border-radius:999px;background:var(--bg);border:1px solid var(--line);color:var(--muted);font-size:11px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.st-eye .ico{width:12px;height:12px}
+.st-eye.new{background:var(--grad);border-color:var(--bg);color:#2a1a00}
+.pf2-av.st-new::before{background:conic-gradient(from 210deg,#fff3c4,#f5c95a 22%,#b47a1e 48%,#f5c95a 72%,#fff3c4)!important}
 .pf2-av.st-seen::before{background:#9aa9a4!important;box-shadow:none!important}
 #st-view{position:fixed;inset:0;z-index:95;background:#000;color:#fff;animation:stz .2s ease-out;user-select:none}
 @keyframes stz{from{transform:scale(.94);opacity:0}}
@@ -385,7 +425,15 @@
 .sv-form input::placeholder{color:rgba(255,255,255,.7)}
 .sv-react{border:0;background:none;font-size:27px;width:44px;height:44px;cursor:pointer;transition:transform .15s}
 .sv-react:active{transform:scale(1.3)}
-.sv-viewers{flex:1;border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:999px;height:46px;font:inherit;font-weight:800;cursor:pointer}
+.sv-viewers{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid rgba(245,201,90,.45);background:rgba(0,0,0,.42);color:#fff;border-radius:999px;height:46px;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.sv-viewers .ico{width:20px;height:20px;color:#f5c95a}
+.sv-faces{display:flex}
+.sv-faces .av{border:1.5px solid #1a1206;box-shadow:0 0 0 1px #f5c95a;color:#f5c95a;background:#2a1d0c}
+.sv-faces .av + .av{margin-inline-start:-8px}
+.sv-said{flex:none;font-size:20px;line-height:1}
+/* the "who watched" list opens OVER the story (it opened behind it, so nobody could ever see it) */
+body.st-open #sheet-backdrop{z-index:97}
+body.st-open #sheet{z-index:98}
 .sv-paused{position:absolute;top:calc(70px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:4;background:rgba(0,0,0,.5);border-radius:999px;padding:3px 12px;font-size:12px;font-weight:700}
 .sv-fly{position:fixed;z-index:99;font-size:34px;pointer-events:none;animation:svfly 1.1s ease-out forwards}
 @keyframes svfly{to{transform:translateY(-240px) scale(1.6);opacity:0}}
@@ -410,7 +458,7 @@
 #st-make .mk-share:disabled{opacity:.5;cursor:default}
 .st-msg{max-width:240px}
 .st-lbl{font-size:11.5px;font-weight:800;opacity:.75;margin-bottom:6px}
-.st-thumb{display:grid;place-items:center;width:120px;aspect-ratio:9/16;border-radius:14px;border:0;padding:8px;color:#fff;background:#0c1a17;cursor:pointer;overflow:hidden;font:inherit}
+.st-thumb{display:grid;place-items:center;width:92px;aspect-ratio:9/16;border-radius:14px;border:0;padding:8px;color:#fff;background:#0c1a17;cursor:pointer;overflow:hidden;font:inherit}
 .st-th-in{font-size:12px;font-weight:800;text-align:center;line-height:1.4;word-break:break-word}
 .st-th-in.gone{opacity:.7;font-weight:700}
 .st-rtext{margin-top:6px;font-size:1rem;white-space:pre-wrap;word-break:break-word}

@@ -135,7 +135,7 @@ function closePostViewer() {
   pvObs?.disconnect(); pvObs = null;
   w.remove();
 }
-window.addEventListener("popstate", () => closePostViewer());
+window.addEventListener("popstate", (e) => { if (!e.state?.pv) closePostViewer(); });   // (closing a sheet that was open over it, like the comments, leaves the post where it is)
 // tapping a name inside the viewer opens a profile page: close the viewer first
 document.addEventListener("click", (e) => { if (e.target.closest("#post-viewer .reel [data-person]")) closePostViewer(); }, true);
 
