@@ -221,7 +221,7 @@
     tags.querySelectorAll(".ll-lv,.ll-id").forEach((x) => x.remove());
     const { lv, pid } = headInfo;
     const nice = pid && window.PeopleSearch?.niceTier(pid);
-    tags.insertAdjacentHTML("afterbegin", `${lv ? `<span class="tg ll-lv">Lv.${lv}</span>` : ""}${pid ? `<span class="tg ll-id">${nice ? PeopleSearch.idBadge(pid) : `ID:${esc(String(pid))}`}</span>` : ""}`);
+    tags.insertAdjacentHTML("afterbegin", `${!lv ? "" : lv >= 25 && window.LevelMark ? `<span class="tg ll-lv num">${LevelMark.html(lv)}</span>` : `<span class="tg ll-lv">Lv.${lv}</span>`}${pid ? `<span class="tg ll-id">${nice ? PeopleSearch.idBadge(pid) : `ID:${esc(String(pid))}`}</span>` : ""}`);
   }
   async function header() {
     build();
@@ -312,7 +312,7 @@
     let i; try { i = await infoOf(p.identity); } catch { return; }
     const nm = div.querySelector(".who"); if (!nm) return;
     // the level in the colour it has everywhere in the app (bronze, silver, gold…)
-    if (i.lv && !nm.querySelector(".ll-lvp")) nm.insertAdjacentHTML("afterbegin", `<span class="lvb k${lvKind(i.lv)} ll-lvp">Lv.${i.lv}</span>`);
+    if (i.lv && !nm.querySelector(".ll-lvp,.lvn")) nm.insertAdjacentHTML("afterbegin", i.lv >= 25 && window.LevelMark ? LevelMark.html(i.lv) + " " : `<span class="lvb k${lvKind(i.lv)} ll-lvp">Lv.${i.lv}</span>`);
     const nice = i.pid && window.PeopleSearch?.niceTier(i.pid);
     if (nice) nm.insertAdjacentHTML("beforeend", ` ${PeopleSearch.idBadge(i.pid)}`);
     if (i.vip || nice) div.classList.add("vip");

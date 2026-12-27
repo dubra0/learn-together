@@ -106,6 +106,25 @@ workflows:
           open(P, "w", encoding="utf-8").write(code.replace(link, "vendor/fonts/id-tags.css"))
           print("inside the app:", len(urls), "ID letter files")
           PY
+            # and the digits of the level numbers and their shows (level-marks.js puts this file's text into the page itself,
+            # so the addresses in it are counted from index.html)
+            WWW=$W python3 - <<'PY' || echo "level digits stay online"
+          import os, re, urllib.request
+          W = os.environ["WWW"]; P = os.path.join(W, "level-marks.js"); code = open(P, encoding="utf-8").read()
+          link = re.search(r'https://fonts\.googleapis\.com/css2[^"]+', code).group(0)
+          UA = {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"}
+          get = lambda u: urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=60).read()
+          css = get(link).decode("utf-8")
+          D = os.path.join(W, "vendor", "fonts"); os.makedirs(D, exist_ok=True)
+          urls = sorted(set(re.findall(r"url\((https://fonts\.gstatic\.com/[^)]+)\)", css)), key=len, reverse=True)
+          assert urls, "no font files found"
+          for i, u in enumerate(urls):
+              name = "lv%d.woff2" % i
+              open(os.path.join(D, name), "wb").write(get(u)); css = css.replace(u, "vendor/fonts/" + name)
+          open(os.path.join(D, "level-digits.css"), "w", encoding="utf-8").write(css)
+          open(P, "w", encoding="utf-8").write(code.replace(link, "vendor/fonts/level-digits.css"))
+          print("inside the app:", len(urls), "level digit files")
+          PY
           done
       - name: Install Capacitor
         script: |

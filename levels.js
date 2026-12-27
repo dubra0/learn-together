@@ -2,7 +2,8 @@
    👑 Level looks (same as the approved demo)
    - Lv 20–100: a new badge every 2 levels (41 looks); effects grow with the level
    - 🎉 level-up in a live: the name, big, in the middle (everyone sees it)
-   - 🚪 coming into a live: bigger the higher the level (Lv 100 stops the room)
+   - 🚪 coming into a live: Lv 20–24 a slim banner; Lv 25–100 the number's own 3-second show (level-shows.js)
+   - 👑 Lv 25–100: the mark is only the number (level-marks.js), without the word "Lv"
    - 🎁 a gift: name + badge + gift fly in like coming in, ~2 s, quick gifts count x2, x3 …
    Comments in the chat stay plain (no badge), as asked.
    Uses globals from app.js: coinLevel, me, profile, profileCache, getProfile, esc, t, avHtml, I18N
@@ -14,6 +15,9 @@
     ar: { lx_reached: "🎉 وصل إلى المستوى {lv}", lx_up: "LEVEL UP", lx_came: "دخل البث ✨", lx_legend: "🌟 أسطورة دخلت البث", lx_gift: "🎁 أرسل هدية إلى {name}", lx_sys: "🎉 {name} وصل إلى Lv {lv}" },
   };
   try { for (const [l, o] of Object.entries(W)) if (I18N[l]) Object.assign(I18N[l], o); } catch {}
+  // the small line under the name in a show (no emoji)
+  const CAME = { en: "came in", ckb: "هاتە ژوورەوە", ar: "دخل البث", tr: "odaya katıldı", fa: "وارد شد", de: "ist jetzt da", fr: "vient d'arriver", es: "ha entrado" };
+  try { for (const [l, s] of Object.entries(CAME)) if (I18N[l]) I18N[l].lx_in = s; } catch {}
 
   const SHAPES = {
     hex: "polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%)",
@@ -48,12 +52,14 @@
     ["#fff6c2", "#ff5f8f", "#2fd1b3", "#fff", "🌟", "star"],
   ];
   const ix = (L) => Math.min(40, Math.floor((Math.max(20, L) - 20) / 2));
-  const pal = (L) => { const s = STYLES[ix(L)]; return { a: s[0], b: s[1], c: s[2] }; };
+  const NEW = (L) => L >= 25 && window.LevelMark;   // 👑 from level 25 on: the number itself
+  const pal = (L) => { if (NEW(L)) return LevelMark.pal(L); const s = STYLES[ix(L)]; return { a: s[0], b: s[1], c: s[2] }; };
   const tier = (L) => (L >= 100 ? 9 : Math.max(0, Math.floor((L - 20) / 10)));
   const DECO = ["✨", "🍃", "👑", "🔥", "💗", "⚡", "💎", "🦅", "🦅", "🌟"];
   const lvOf = (x) => { try { return coinLevel(x); } catch { return 1; } };
 
   function badge(L, big) {
+    if (NEW(L)) return LevelMark.html(L);
     const s = STYLES[ix(L)];
     const fx = [L >= 40 && "fx-glow", L >= 60 && "fx-flow", L >= 80 && "fx-wing", L >= 100 && "lg100"].filter(Boolean).join(" ");
     const sh = (3.6 - (L - 20) * 0.025).toFixed(2) + "s";
@@ -106,23 +112,52 @@
     luT = setTimeout(() => lu.remove(), 3900);
   }
 
+  /* 🎆 Lv 25–100: the show of the level, one after another. level-shows.js is part of the app; it is read when a live opens */
+  let lib = null, playing = false; const line = [];
+  const loadShows = () => lib || (lib = new Promise((ok, no) => {
+    if (window.LevelShows) return ok();
+    const s = document.createElement("script"); s.src = "level-shows.js"; s.onload = () => (window.LevelShows ? ok() : no(new Error("level-shows")));
+    s.onerror = () => { s.remove(); no(new Error("level-shows.js")); }; document.head.appendChild(s);
+  }).catch((e) => { lib = null; throw e; }));
+  async function show(person, L) {
+    if (document.hidden) return;
+    if (line.length >= 2) return banner(person, L);   // many at once: the slim banner for the rest
+    line.push([person, L]); if (playing) return;
+    playing = true;
+    try {
+      while (line.length) {
+        const [p, l] = line.shift(), h = host(); if (!h || document.hidden) { line.length = 0; break; }
+        let ok = false;
+        try { await loadShows(); ok = await window.LevelShows.play(h, l, String(p.name || "").trim(), t("lx_in")); } catch (e) { console.warn(e); }
+        if (!ok) banner(p, l);   // a phone that can't draw it
+      }
+    } finally { playing = false; }
+  }
+
   /* 🚪 coming into the live */
   function entrance(person) {
+    const h = host(); if (!h || !person) return;
+    const L = lvOf(person);
+    if (window.LevelMark && !lib) (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => { loadShows().catch(() => {}); LevelMark.fonts(); });
+    if (L < 20) return;
+    if (NEW(L)) show(person, L); else banner(person, L);
+  }
+  function banner(person, L) {
     try {
-      const h = host(); if (!h || !person) return;
-      const L = lvOf(person); if (L < 20) return;
+      const h = host(); if (!h) return;
       const P = pal(L), en = document.createElement("div"); en.className = "lx-en";
       en.style.setProperty("--a", P.a); en.style.setProperty("--b", P.b); en.style.setProperty("--c", P.c);
       const dur = L >= 80 ? 3.4 : L >= 60 ? 3 : 2.6;
       en.style.setProperty("--dur", dur + "s"); en.style.setProperty("--y", "34%");
       let html = "";
-      if (L >= 100) {
+      if (L >= 100 && !NEW(L)) {
         html = `<div class="legend"><div class="box"><div class="crown">👑</div><div class="nm" dir="auto">${nm(person.name)}</div>
           <div class="bdg">${badge(L, true)}</div><div class="sub">${esc(t("lx_legend"))}</div></div></div>`;
       } else {
-        if (L >= 60) html += `<div class="sweep"></div><div class="pet">${L >= 90 ? "🦅" : L >= 80 ? "🦄" : L >= 70 ? "🐉" : "🦋"}</div>`;
+        if (NEW(L)) html += `<div class="sweep"></div>`;   // only light and the number, no animals
+        else if (L >= 60) html += `<div class="sweep"></div><div class="pet">${L >= 90 ? "🦅" : L >= 80 ? "🦄" : L >= 70 ? "🐉" : "🦋"}</div>`;
         html += `<div class="strip${L >= 40 ? " lg" : ""}">${avHtml(person.name, person.avatar_url, "xs")}
-          <span class="tx">${badge(L)} <span dir="auto">${nm(person.name)}</span><small>${esc(t("lx_came"))}</small></span>${L >= 80 ? "<span>🪽</span>" : ""}</div>`;
+          <span class="tx">${badge(L)} <span dir="auto">${nm(person.name)}</span><small>${esc(t("lx_came"))}</small></span>${L >= 80 && !NEW(L) ? "<span>🪽</span>" : ""}</div>`;
         const n = 10 + Math.round((L - 20) / 3);
         for (let i = 0; i < n; i++) html += `<span class="tr" style="inset-inline-start:${(4 + Math.random() * 70).toFixed(1)}%;--dx:${(Math.random() * 40 - 20).toFixed(0)}px;--dy:${(Math.random() * 40 - 10).toFixed(0)}px;animation-delay:${(0.05 + (i / n) * 0.5).toFixed(2)}s"></span>`;
       }
