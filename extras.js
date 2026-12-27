@@ -39,10 +39,19 @@
   .x-gpick button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:16px;padding:8px 2px;font:inherit;font-size:.72rem;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
   .x-gpick button span{font-size:28px}.x-gpick img{width:36px;height:36px;object-fit:contain}
   .x-gpick button.poor{opacity:.45}
-  .x-bgs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
-  .x-bgs button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:16px;padding:8px;font:inherit;font-size:.8rem;font-weight:800;cursor:pointer;display:flex;flex-direction:column;gap:6px}
-  .x-bgs button i{display:block;height:74px;border-radius:12px}
-  .x-bgs button.on{box-shadow:0 0 0 2px var(--brand)}
+  #sheet .x-bgh{margin:18px 0 8px;font-size:.95rem;font-weight:700;color:var(--ink)}#sheet .x-bgh::before{display:none}
+  .x-bgs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px}
+  .x-bgs button{min-width:0;border:0;background:none;color:var(--ink);padding:0;font:inherit;font-size:.82rem;font-weight:600;line-height:1.4;cursor:pointer;display:flex;flex-direction:column;gap:6px;text-align:center}
+  .x-bgs i{position:relative;display:block;aspect-ratio:3/4;border-radius:16px;background:var(--soft) no-repeat}
+  .x-bgs .on i{box-shadow:0 0 0 2px var(--bg),0 0 0 4.5px var(--gold,#f5c95a)}
+  .x-bgs em{position:absolute;inset:auto 6px 6px;padding:3px 0;border-radius:12px;background:rgba(14,8,22,.78);color:#fff;font-style:normal;font-size:.76rem;font-weight:700}
+  .x-bgs u{position:absolute;top:6px;inset-inline-end:6px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(160deg,#fff4c9,#f5c95a 42%,#c08a2c);color:#2a1a00;font-size:13px;font-weight:900;text-decoration:none}
+  .x-bg0{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:50px;margin-top:10px;padding:0 16px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);font:inherit;font-size:.92rem;font-weight:600;cursor:pointer}
+  .x-bg0.on{border-color:var(--gold,var(--brand))}.x-bg0 span{color:var(--gold,var(--brand));font-weight:900}
+  /* 🖼️ a photo behind the chat (the colours of the words over it are in pro-pages.js: .x-ph) */
+  #screen-dm{position:relative;isolation:isolate}
+  #screen-dm > .x-photo{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+  #screen-dm > .x-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,6,18,.4),rgba(10,6,18,.16) 24%,rgba(10,6,18,.16) 76%,rgba(10,6,18,.42))}
   .pf2-cover.x-fx{position:relative;overflow:hidden}
   .pf2-cover.x-fx::before{content:"";position:absolute;inset:0;background:linear-gradient(120deg,rgba(26,19,10,.75),rgba(232,180,74,.45),rgba(14,59,51,.7),rgba(26,19,10,.75));background-size:300% 300%;animation:xAur 8s ease-in-out infinite;pointer-events:none}
   .pf2-cover.x-fx.has-img::before{opacity:.55}
@@ -123,38 +132,48 @@
     const b = $id("x-van-btn"); if (b) { b.classList.toggle("on", vanishOn); b.setAttribute("aria-pressed", vanishOn); }
     dmFlags();
   }
-  // the chat background I chose (only on my phone)
-  const BGS = [
-    ["", L("سادە", "Plain", "عادي"), 0, ""],
-    ["gold", L("کۆشکی زێڕین", "Golden palace", "القصر الذهبي"), 5000, "radial-gradient(80% 60% at 70% 20%,rgba(232,180,74,.35),transparent 60%),linear-gradient(160deg,#1a130a,#07060a)"],
-    ["ocean", L("دەریای شین", "Deep ocean", "المحيط"), 6000, "radial-gradient(70% 50% at 30% 20%,rgba(47,209,179,.3),transparent 60%),linear-gradient(180deg,#06243a,#030c16)"],
-    ["garden", L("باخچەی گوڵ", "Flower garden", "حديقة الزهور"), 8000, "radial-gradient(60% 50% at 20% 80%,rgba(255,122,176,.35),transparent 60%),radial-gradient(60% 50% at 80% 20%,rgba(155,89,255,.3),transparent 60%),#1a0f1e"],
-    ["rose", L("گوڵی سوور", "Red rose", "الوردة الحمراء"), 9000, "radial-gradient(70% 50% at 50% 10%,rgba(229,72,77,.4),transparent 65%),linear-gradient(180deg,#2a0609,#0e0203)"],
-    ["stars", L("شەوی ئەستێرە", "Starry night", "ليلة النجوم"), 12000, "radial-gradient(1px 1px at 20% 30%,#fff,transparent),radial-gradient(1px 1px at 70% 60%,#fff,transparent),radial-gradient(1.5px 1.5px at 40% 80%,#fff,transparent),radial-gradient(1px 1px at 85% 15%,#fff,transparent),linear-gradient(180deg,#0b1a3a,#050814)"],
-  ];
-  // 🛍️ the owner's prices and what is hidden come from the admin page (coin-prices.js); the numbers above are the first ones
-  const BG1 = BGS.map((b) => b[2]), CPX = window.CoinPrices, coinTag = (n) => (n ? "🪙 " + fmt(n) : t("cx_free"));
-  CPX?.use((cp) => BGS.forEach((b, i) => { if (!b[0]) return; b[2] = cp.price("chat", b[0], BG1[i]); b[4] = !cp.on("chat", b[0]); }));
+  // 🎨 the chat background I chose (only on my phone): the same 18 moving photos as in the rooms (room-looks.js).
+  // They have their own prices (kind "chat"): first the cities 8,000 and the others free; the owner changes them in the
+  // admin page (coin-prices.js). One that costs coins is shown only when the server's list knows it (update-79).
+  const RL = window.RoomLooks, CPX = window.CoinPrices, coinTag = (n) => (n ? "🪙 " + fmt(n) : t("cx_free"));
+  const BGS = (RL?.list || []).map((l) => ({ id: l.id, first: l.id[0] === "c" ? 8000 : 0, price: 0, off: false }));
+  CPX?.use((cp) => BGS.forEach((b) => { b.price = cp.price("chat", b.id, b.first); b.off = !cp.on("chat", b.id) || (b.price > 0 && !cp.has("chat", b.id)); }));
   const cpPrice = () => CPX?.price("cp", "ring", 999) ?? 999;
-  const myBg = () => { try { return localStorage.getItem("x_chat_bg") || ""; } catch { return ""; } };
+  // the five older ones are gone; who used one sees the nearest free photo
+  const OLD_BG = { gold: "n_sunset", ocean: "n_dawn", garden: "g_sakura", rose: "g_lake", stars: "n_galaxy" };
+  const myBg = () => { let id = ""; try { id = localStorage.getItem("x_chat_bg") || ""; } catch {} id = OLD_BG[id] || id; return BGS.some((b) => b.id === id) ? id : ""; };
+  let bgOn = "", bgRest = 0;   // the one that moves now
   function applyBg() {
-    const scr = $id("screen-dm"); if (!scr) return;
-    const b = BGS.find((x) => x[0] === myBg());
-    scr.style.background = b && b[3] ? b[3] : "";
+    const scr = $id("screen-dm"), id = myBg(); if (!scr || !RL) return;
+    let box = scr.querySelector(":scope > .x-photo");
+    scr.classList.toggle("x-ph", !!id);
+    if (!id) { stopBg(); box?.remove(); return; }
+    if (scr.hidden || bgOn === id) return;
+    if (!box) { box = document.createElement("div"); box.className = "x-photo"; scr.prepend(box); }
+    clearTimeout(bgRest); bgOn = id; RL.put(box, id, () => bgOn === id && !scr.hidden);
   }
+  // the chat is closed: nothing is drawn any more, and a little later the phone's graphics memory is given back
+  function stopBg() {
+    if (!bgOn) return; bgOn = "";
+    if (document.querySelector("#screen-dm > .x-photo > canvas")) window.RoomScenes?.stop();
+    clearTimeout(bgRest); bgRest = setTimeout(() => { if (!bgOn && !document.querySelector(".rl-canvas")) window.RoomScenes?.free(); }, 20000);
+  }
+  if ($id("screen-dm")) new MutationObserver(() => ($id("screen-dm").hidden ? stopBg() : applyBg())).observe($id("screen-dm"), { attributes: true, attributeFilter: ["hidden"] });
+
   async function openBgs() {
     if (!(await hasV53())) return toast(L("ئەمە هێشتا ئامادە نییە", "Not ready yet", "غير جاهز بعد"));
-    const own = new Set([""]);
+    const own = new Set();
     try { const [{ data }] = await Promise.all([sb.from("chat_bg_owned").select("bg"), CPX?.load()]); (data || []).forEach((r) => own.add(r.bg)); } catch {}
-    const cur = myBg();
-    openSheet(`<h1>🎨 ${esc(L("باکگراوندی چات", "Chat background", "خلفية الدردشة"))}</h1>
-      <div class="x-bgs">${BGS.filter((b) => !b[4] || own.has(b[0])).map((b) => `<button type="button" data-xbg="${b[0]}" class="${b[0] === cur ? "on" : ""}"><i style="background:${b[3] || "var(--soft)"}"></i>${esc(b[1])}
-        <small>${own.has(b[0]) ? (b[0] === cur ? "✓ " + esc(L("دانراوە", "In use", "مستخدمة")) : esc(L("هی تۆیە", "Yours", "لك"))) : coinTag(b[2])}</small></button>`).join("")}</div>`);
+    const cur = myBg(), mine = (b) => !b.price || own.has(b.id), name = (b) => t("rl_" + b.id);
+    const part = (k) => { const l = BGS.filter((b) => b.id[0] === k && (!b.off || own.has(b.id))); return l.length ? `<h2 class="x-bgh">${esc(t("rl_t_" + k))}</h2><div class="x-bgs">${l.map((b) => `<button type="button" data-xbg="${b.id}" class="${b.id === cur ? "on" : ""}"><i style="${RL.thumb(b.id)}">${b.id === cur ? "<u>✓</u>" : ""}${mine(b) ? "" : `<em>${coinTag(b.price)}</em>`}</i>${esc(name(b))}</button>`).join("")}</div>` : ""; };
+    openSheet(`<h1>${esc(L("باکگراوندی چات", "Chat background", "خلفية الدردشة"))}</h1>
+      <button type="button" class="x-bg0${cur ? "" : " on"}" data-xbg="">${esc(L("سادە، بێ وێنە", "Plain, no picture", "عادي، بلا صورة"))}<span>${cur ? "" : "✓"}</span></button>
+      ${["n", "g", "c"].map(part).join("")}`);
     document.querySelectorAll("#sheet [data-xbg]").forEach((btn) => btn.addEventListener("click", async () => {
-      const id = btn.dataset.xbg, b = BGS.find((x) => x[0] === id);
-      if (!own.has(id)) {
-        if (b[2] && !confirm(L(`«${b[1]}» بە ${fmt(b[2])} کۆین بکڕیت؟`, `Buy “${b[1]}” for ${fmt(b[2])} coins?`, `شراء «${b[1]}» مقابل ${fmt(b[2])} عملة؟`))) return;
-        const args = { p_bg: id }, { data, error } = await sb.rpc("buy_chat_bg", CPX?.seen(args, b[2]) || args);
+      const id = btn.dataset.xbg, b = BGS.find((x) => x.id === id);
+      if (b && !mine(b)) {
+        if (!confirm(L(`«${name(b)}» بە ${fmt(b.price)} کۆین بکڕیت؟`, `Buy “${name(b)}” for ${fmt(b.price)} coins?`, `شراء «${name(b)}» مقابل ${fmt(b.price)} عملة؟`))) return;
+        const args = { p_bg: id }, { data, error } = await sb.rpc("buy_chat_bg", CPX?.seen(args, b.price) || args);
         const r = (Array.isArray(data) ? data[0] : data) || {};
         if (error) return toast(t("error") + error.message);
         if (await CPX?.moved(r.o_status)) return openBgs();

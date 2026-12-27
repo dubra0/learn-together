@@ -1,7 +1,7 @@
 // Service worker: makes the app open fast even on weak internet. Never caches Supabase / LiveKit traffic.
 //  - app files: always the saved copy; a new upload (new CACHE name below) brings the changed files
 //  - libraries with a fixed version (jsdelivr) and fonts: never change, so always from the saved copy
-const CACHE = "talk-together-v160";
+const CACHE = "talk-together-v161";
 // 📱 inside the Android app every file and gift video is already in the app: nothing to download or keep a second time
 const IN_APP = self.location.hostname === "localhost";
 // 🎁 gift videos + sounds come WITH the app: downloaded once when the app is installed/opened, then kept on the phone.
@@ -20,6 +20,8 @@ function trimMedia() {
     try { const box = await caches.open(MEDIA); const keys = await box.keys(); for (const k of keys.slice(0, Math.max(0, keys.length - MEDIA_MAX))) await box.delete(k); } catch {}
   }, 5000);
 }
+// 🏙️ the photos behind rooms and chats: each one is kept after the first time it is shown. A changed photo → bump this name.
+const ROOM_PICS = "room-pics-1";
 const FOREVER = ["cdn.jsdelivr.net", "fonts.gstatic.com", "fonts.googleapis.com"];
 
 self.addEventListener("install", (e) => {
@@ -55,7 +57,7 @@ async function moveLibs() {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     moveLibs().then(() => caches.keys())
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== LIBS && k !== "lt-next-v1" &&k !== GIFTS && k !== MEDIA && k !== "lt-videos-v1" && k !== "lt-prefs" && !k.startsWith("vip-frames") && k !== "gift-media-v1").map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== LIBS && k !== "lt-next-v1" &&k !== GIFTS && k !== MEDIA && k !== "lt-videos-v1" && k !== "lt-prefs" && !k.startsWith("vip-frames") && k !== ROOM_PICS && k !== "gift-media-v1").map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
   // ⚡ the big gift videos download a little later, so they don't slow down the app's first opening
@@ -175,8 +177,8 @@ self.addEventListener("fetch", (e) => {
 
   // 💎 frames: the videos are kept by vip-frames.js itself; the still pictures are kept here after the first time
   if (/\/frames\//.test(url.pathname)) return;
-  if (/\/frame-pics\//.test(url.pathname)) {
-    e.respondWith(caches.open("vip-frames-pics-1").then(async (box) => {
+  if (/\/(frame|room)-pics\//.test(url.pathname)) {
+    e.respondWith(caches.open(/\/room-pics\//.test(url.pathname) ? ROOM_PICS : "vip-frames-pics-1").then(async (box) => {
       const hit = await box.match(url.href); if (hit) return hit;
       const res = await fetch(req); if (res.ok && res.status === 200) box.put(url.href, res.clone()).catch(() => {});
       return res;

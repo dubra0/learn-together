@@ -665,6 +665,9 @@ async function vipids(box) {
 
 /* 🛍️ every other coin price of the app in one place (table coin_items, update-78): price, for sale or hidden */
 const KINDS = [["frame", "👑", "چوارچێوەکان"], ["talk", "🎙️", "باکگراوندی قسەکردن"], ["room", "🏙️", "باکگراوندی ژوور"], ["chat", "💬", "باکگراوندی چات"], ["pass", "✔️", "نیشانە، ژوور، پەیوەندی"], ["cp", "💍", "ئەڵقەی CP"]];
+// 🏙️ the photos of rooms and chats: their place in room-pics/all.webp (6 in a row, the same order as in room-looks.js)
+const SCN = ["c_erbil", "c_istanbul", "c_dubai", "c_paris", "c_london", "c_newyork", "c_cairo", "c_japan", "c_rome", "c_sydney", "n_sunset", "n_north", "n_dawn", "n_village", "n_galaxy", "g_sakura", "g_sea", "g_lake"];
+const scnCss = (id) => { const i = SCN.indexOf(id); return `background:url(room-pics/all.webp) ${i % 6 * 20}% ${((i / 6 | 0) * 4 + .5) / 9 * 100}%/600% auto`; };
 const LOOK = { "room:cafe": "linear-gradient(180deg,#6a4426,#24140c)", "room:galaxy": "radial-gradient(circle at 30% 30%,#7a5cff,transparent 70%),radial-gradient(circle at 80% 70%,#ff5fa2,transparent 70%),#07051a", "room:snow": "linear-gradient(180deg,#8fb0d2,#2c4566)",
   "room:aurora": "radial-gradient(circle at 30% 30%,#2fd1b3,transparent 60%),radial-gradient(circle at 80% 60%,#7a5cff,transparent 60%),#041a1f", "room:gold": "radial-gradient(circle at 50% 20%,#ffd76a,transparent 75%),#3a2600",
   "chat:gold": "radial-gradient(circle at 70% 20%,#a8812f,transparent 70%),#1a130a", "chat:ocean": "radial-gradient(circle at 30% 20%,#1f8f80,transparent 70%),#06243a", "chat:garden": "radial-gradient(circle at 20% 80%,#c25a86,transparent 65%),radial-gradient(circle at 80% 20%,#7a48c4,transparent 65%),#1a0f1e",
@@ -675,21 +678,21 @@ async function items(box) {
   const { data, error } = await sb.rpc("admin_coin_items");
   if (error) { box.innerHTML = `<div class="card">${/could not find|does not exist|schema cache/i.test(error.message) ? "سەرەتا SQL ـی <b>update-78-coin-prices</b> لە Supabase Run بکە، پاشان ئەم پەڕەیە نوێ بکەرەوە." : esc(error.message)}</div>`; return; }
   const all = (data || []).map((r) => ({ kind: r.o_kind, id: r.o_id, key: r.o_kind + ":" + r.o_id, name: r.o_name, grp: r.o_grp, sold: Number(r.o_sold), price: r.o_price, on: r.o_active, p0: r.o_price, on0: r.o_active }));
-  const byKey = new Map(all.map((i) => [i.key, i])), old = (i) => i.kind === "frame" && i.id[0] !== "x";
-  let scenes = {}; try { scenes = JSON.parse(localStorage.getItem("lt-rl-pics1") || "{}") || {}; } catch {}
+  const byKey = new Map(all.map((i) => [i.key, i])), old = (i) => (i.kind === "frame" ? i.id[0] !== "x" : (i.kind === "room" || i.kind === "chat") && !SCN.includes(i.id));   // old = only the older app versions still have it
+  const css = (i) => (old(i) || !(i.kind === "room" || i.kind === "chat") ? LOOK[i.key] ? "background:" + LOOK[i.key] : "" : scnCss(i.id));
   const pic = (i) => i.kind === "frame" && !old(i) ? `<img alt="" loading="lazy" src="frame-pics/${esc(i.id)}.webp">` : i.kind === "talk" ? `<img alt="" loading="lazy" src="frame-pics/talk${esc(i.id)}.webp">`
-    : i.kind === "room" && scenes[i.id] ? `<img alt="" src="${esc(scenes[i.id])}">` : LOOK[i.key] ? "" : i.kind === "pass" ? { b: "✔️", r: "🎙️", c: "📞", p: "➕" }[i.id[0]] : KINDS.find((k) => k[0] === i.kind)?.[1] || "🪙";
-  const card = (i) => `<div class="ci" data-k="${esc(i.key)}"><div class="ci-pic" ${LOOK[i.key] ? `style="background:${LOOK[i.key]}"` : ""}>${pic(i)}</div>
+    : css(i) ? "" : i.kind === "pass" ? { b: "✔️", r: "🎙️", c: "📞", p: "➕" }[i.id[0]] : KINDS.find((k) => k[0] === i.kind)?.[1] || "🪙";
+  const card = (i) => `<div class="ci" data-k="${esc(i.key)}"><div class="ci-pic" ${css(i) ? `style="${css(i)}"` : ""}>${pic(i)}</div>
       <div class="ci-nm"><b title="${esc(i.name)}">${esc(i.name)}</b><label class="sw" title="لە فرۆشدایە / شاراوەیە"><input type="checkbox" data-on aria-label="${esc(i.name)}: لە فرۆشدایە"><i></i></label></div>
       <div class="ci-pr"><input data-p inputmode="numeric" autocomplete="off" aria-label="نرخی ${esc(i.name)}"></div>
       <div class="ci-in"><span data-usd></span><span>${i.sold ? `${n(i.sold)} فرۆشراو` : ""}</span></div></div>`;
   const group = ([k, ico, title]) => {
-    const list = all.filter((i) => i.kind === k && !old(i)), olds = all.filter((i) => i.kind === k && old(i)); if (!list.length) return "";
+    const list = all.filter((i) => i.kind === k && !old(i)), olds = all.filter((i) => i.kind === k && old(i)); if (!list.length && !olds.length) return "";
     const subs = [...new Set(list.map((i) => i.grp))];
     return `<section data-g="${k}"><div class="ci-h"><h2>${ico} ${title} <small>${n(list.length)}</small></h2>
         ${list.length > 1 && k !== "pass" ? `<div class="ci-all"><input data-all inputmode="numeric" autocomplete="off" placeholder="یەک نرخ بۆ هەموو" aria-label="یەک نرخ بۆ هەموو"><button class="btn" data-set>دابنێ</button><button class="btn" data-pct="-10">−10٪</button><button class="btn" data-pct="10">+10٪</button></div>` : ""}</div>
       ${subs.map((s) => `<div data-sub>${s ? `<div class="ci-sub">${esc(s)}</div>` : ""}<div class="ci-grid">${list.filter((i) => i.grp === s).map(card).join("")}</div></div>`).join("")}
-      ${olds.length ? `<details class="ci-old"><summary>📦 ${n(olds.length)} چوارچێوەی کۆن (تەنها لە وەشانە کۆنەکانی ئەپدا دەفرۆشرێن)</summary><div class="ci-grid">${olds.map(card).join("")}</div></details>` : ""}</section>`;
+      ${olds.length ? `<details class="ci-old"><summary>📦 ${n(olds.length)} ${k === "frame" ? "چوارچێوەی کۆن (تەنها لە وەشانە کۆنەکانی ئەپدا دەفرۆشرێن)" : "باکگراوندی کۆن (لە ئەپی نوێدا نەماون)"}</summary><div class="ci-grid">${olds.map(card).join("")}</div></details>` : ""}</section>`;
   };
   box.innerHTML = `<div><div class="card"><h2>🛍️ نرخی هەموو شتەکان</h2>
       <div class="muted">نرخەکە بگۆڕە و 💾 پاشەکەوتی بکە. <b>0</b> = بەخۆڕایی. سویچەکە بکوژێنەرەوە = لە ئەپەکە دەشاردرێتەوە؛ ئەوانەی پێشتر کڕیویانە هەر هی خۆیان دەبێت.</div>
@@ -755,17 +758,6 @@ async function items(box) {
     bar.querySelector("b").textContent = `✅ ${n(done)} گۆڕانکاری پاشەکەوت کرا`; bar.querySelector("span").style.visibility = "hidden";
     setTimeout(() => { bar.querySelector("span").style.visibility = ""; paintBar(); }, 2200);
   });
-  // 🏙️ the little city pictures: the ones the app already drew on this phone, the others are drawn here one by one
-  const need = all.filter((i) => i.kind === "room" && i.id[1] === "_" && !scenes[i.id]);
-  if (need.length) {
-    if (!window.RoomScenes) await new Promise((ok) => { const s = document.createElement("script"); s.src = "room-scenes.js"; s.onload = s.onerror = ok; document.head.appendChild(s); });
-    for (const i of need) {
-      if (!cards.get(i.key).isConnected) break;
-      const u = window.RoomScenes?.thumb(i.id); if (u) cards.get(i.key).querySelector(".ci-pic").innerHTML = `<img alt="" src="${esc(u)}">`;
-      await new Promise((r) => setTimeout(r, 60));
-    }
-    window.RoomScenes?.free();
-  }
 }
 
 /* ⚙️ settings */

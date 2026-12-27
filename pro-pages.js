@@ -835,6 +835,13 @@
   && #screen-dm .dm-pill{height:48px;border:0;border-radius:24px;background:var(--psf2)}&& #screen-dm .dm-pill:focus-within{box-shadow:inset 0 0 0 1.4px var(--pg)}
   && #screen-dm .dm-pill .dm-ic{color:var(--pg)}
   && #screen-dm :is(.dm-send,.dm-rec:not(.rec)){width:48px;height:48px;flex:0 0 48px;background:linear-gradient(135deg,#f8e8bd,#d9b05f);color:#2b1c05}
+  /* a photo behind the chat (extras.js): always the night colours, in light mode too, and dark glass under every word */
+  html[lang] body #screen-dm.x-ph{${NIGHT};--ink:#f8f2e7;--muted:#ded6e2;--pmu:#e6dfe9;--line:rgba(255,255,255,.16);--card:rgba(20,13,30,.8);--soft:rgba(20,13,30,.84);--brand:#ecd092;--bg:#0b0814;--psf2:rgba(20,13,30,.8)}
+  && #screen-dm.x-ph > .appbar,&& #screen-dm.x-ph .dm-bottom{background:rgba(14,9,22,.62);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+  && #screen-dm.x-ph .dm-pill{background:rgba(255,255,255,.13)}
+  && #screen-dm.x-ph .day-sep{width:max-content;max-width:90%;margin-inline:auto;padding:3px 13px;border-radius:14px;background:rgba(20,13,30,.66);color:#f3edf5}
+  && #screen-dm.x-ph .dmsg .b.faces .tm{display:inline-block;padding:1px 9px;border-radius:10px;background:rgba(20,13,30,.66);color:#f3edf5;opacity:1}
+  && #screen-dm.x-ph .dm-hi,&& #screen-dm.x-ph #dm-list > .empty{margin:12vh auto 0;padding:26px 28px;width:max-content;max-width:86%;border:0;border-radius:26px;background:rgba(20,13,30,.72);color:#e6dfe9}
 
   /* ---- the profile ---- */
   && .pf2.pp{--h:calc(252px + env(safe-area-inset-top));color:var(--pink);font-size:15px}

@@ -4,6 +4,7 @@
      CoinPrices.use(fn)               fn runs now and again after every change; inside it:
      CoinPrices.price(kind, id, def)  the price (def = the file's own number, when nothing is known)
      CoinPrices.on(kind, id)          for sale or hidden
+     CoinPrices.has(kind, id)         the server's list knows it (so it can be bought)
      CoinPrices.seen(args, price)     what goes to the server with a purchase: the price the person saw, so nobody pays more
      CoinPrices.moved(status)         the server says the price changed meanwhile → new prices, a short message, true
    After a change "coin-prices" is sent on document: an open page draws itself again.
@@ -43,6 +44,7 @@
     use(fn) { subs.push(fn); run(fn); },
     price: (kind, id, def) => row(kind, id)?.[0] ?? def,
     on: (kind, id) => row(kind, id)?.[1] !== 0,
+    has: (kind, id) => !!row(kind, id),
     seen: (args, price) => (map ? { ...args, p_seen: price } : args),
     async moved(status) {
       if (status !== "price_changed" && status !== "off") return false;

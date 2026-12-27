@@ -65,11 +65,11 @@
     $("rc-title").placeholder = t("rc_name"); $("rc-title").setAttribute("aria-label", t("roomTitle"));
     $("rc-l1").textContent = t("rc_scene"); $("rc-l2").textContent = t("rc_speak");
     $("rc-scenes").setAttribute("aria-label", t("rc_scene")); $("rc-langs").setAttribute("aria-label", t("language")); $("rc-levels").setAttribute("aria-label", t("level"));
-    // the living scenes first (cities between the free ones), then the plain colours
-    const all = L.list.filter((x) => !x.off || L.owned.has(x.id)), a = all.filter((x) => x.scene && !x.price), b = all.filter((x) => x.price && x.scene), mix = [];
-    ["n_sunset", "g_sakura", "n_moon", "g_sea", "n_dawn", "g_clouds"].reverse().forEach((id) => { const i = a.findIndex((x) => x.id === id); if (i >= 0) a.unshift(a.splice(i, 1)[0]); });
+    // the cities between the free ones
+    const all = L.list.filter((x) => !x.off || L.owned.has(x.id)), a = all.filter((x) => !x.price), b = all.filter((x) => x.price), mix = [];
+    [...FIRST].reverse().forEach((id) => { const i = a.findIndex((x) => x.id === id); if (i >= 0) a.unshift(a.splice(i, 1)[0]); });
     while (a.length || b.length) { if (a.length) mix.push(a.shift()); if (b.length) mix.push(b.shift()); }
-    $("rc-scenes").innerHTML = `<button type="button" class="rc-sc" id="rc-gal"><span class="rc-th rc-plus">${L.galIcon}</span>${esc(t("rl_gal"))}</button>${myTile()}` + [...mix, ...all.filter((x) => !x.scene)].map((l) => `<button type="button" role="radio" class="rc-sc" data-v="${l.id}"><span class="rc-th" style="background:${l.css || L.jade}">${l.scene ? (L.pics[l.id] ? `<img alt="" src="${L.pics[l.id]}">` : "") : L.fxHtml(l, .18)}${l.price ? `<em data-p="${l.id}"><s class="rc-coin"></s>${num(l.price)}</em>` : ""}</span>${esc(plain(t("rl_" + l.id)).replace(/\s*👑$/, ""))}</button>`).join("");
+    $("rc-scenes").innerHTML = `<button type="button" class="rc-sc" id="rc-gal"><span class="rc-th rc-plus">${L.galIcon}</span>${esc(t("rl_gal"))}</button>${myTile()}` + mix.map((l) => `<button type="button" role="radio" class="rc-sc" data-v="${l.id}"><span class="rc-th" style="${L.thumb(l.id)}">${l.price ? `<em data-p="${l.id}"><s class="rc-coin"></s>${num(l.price)}</em>` : ""}</span>${esc(t("rl_" + l.id))}</button>`).join("");
     $("rc-langs").innerHTML = Object.keys(LANGS).map((k) => `<button type="button" role="radio" class="rc-lg" data-v="${k}"><b>${GLYPH[k] || esc(own(k).slice(0, 2))}</b><span dir="auto">${esc(own(k).replace(/\s*\(.*\)/, ""))}</span></button>`).join("");
     $("rc-levels").innerHTML = Object.entries(LEVEL_CODES).map(([k, c]) => `<button type="button" role="radio" data-v="${k}"><b>${esc(plain(t(k)))}</b><small>${c}</small></button>`).join("");
   }
@@ -79,13 +79,7 @@
   }
   function scene() {
     if (shown === S.look) return; const first = !shown, l = look(), h = $("rc-scene"); shown = S.look;
-    const put = () => {
-      if (!opened || shown !== l.id) return;
-      h.style.background = l.css || L.jade; h.querySelectorAll(".rl-star,.rl-glow,.rl-flake,.rl-bubble,.rl-photo").forEach((x) => x.remove());
-      if (l.scene) L.scenes().then((s) => { if (s && opened && shown === l.id) s.start(h, l.id); });
-      else { if (h.querySelector("canvas")) window.RoomScenes?.stop(); if (l.css) h.insertAdjacentHTML("beforeend", L.fxHtml(l, .5)); }
-      h.style.opacity = 1;
-    };
+    const put = () => { if (!opened || shown !== l.id) return; L.put(h, l.id, () => opened && shown === l.id); if (!l.css) h.style.background = L.jade; h.style.opacity = 1; };
     if (first) return put();
     h.style.opacity = 0; setTimeout(put, 220);
   }
@@ -106,29 +100,20 @@
     rc.querySelectorAll("em[data-p]").forEach((e) => { e.hidden = L.owned.has(e.dataset.p); });
     seats(); scene();
   }
-  // the little pictures still missing are drawn one at a time, so the phone stays quick
-  let filling = false;
-  async function fill() {
-    if (filling) return; filling = true; const s = await L.scenes();
-    const step = () => {
-      const b = opened && s && [...$("rc-scenes").querySelectorAll(".rc-sc")].find((x) => L.byId(x.dataset.v)?.scene && !L.pics[x.dataset.v]);
-      if (!b) { filling = false; L.savePics(); return; }
-      const p = s.thumb(b.dataset.v); if (!p) { filling = false; return; }
-      L.pics[b.dataset.v] = p; b.querySelector(".rc-th").insertAdjacentHTML("afterbegin", `<img alt="" src="${p}">`); setTimeout(step, 90);
-    };
-    setTimeout(step, 500);
-  }
+  // the scene the page starts with: the first one that costs nothing (or is already mine)
+  const FIRST = ["n_sunset", "g_sakura", "n_north", "g_sea", "n_dawn", "g_lake", "n_village", "n_galaxy"], start = () => FIRST.find((id) => L.owned.has(id)) || "jade";
 
   /* ---------- the page opens / closes ---------- */
   function open() {
     if (opened) return; opened = true; sending = false; seatsFor = 0; shown = ""; pending = null;
     let last = ""; try { last = localStorage.getItem("lt-rc-look") || ""; } catch {}
-    S = { title: "", look: L.byId(last) && L.owned.has(last) ? last : "n_sunset", lang: $("room-lang").value || "en", level: $("room-level").value || "beginner", who: "public", pw: "", when: "now", day: 0, time: "21:00", max: Number($("room-max").value) || 20 };
-    $("rc-title").value = ""; build(); draw(); size(); fill();
+    last = last === "jade" ? "" : L.byId(last)?.id || ""; const first = start();
+    S = { title: "", look: last && L.owned.has(last) ? last : first, lang: $("room-lang").value || "en", level: $("room-level").value || "beginner", who: "public", pw: "", when: "now", day: 0, time: "21:00", max: Number($("room-max").value) || 20 };
+    $("rc-title").value = ""; build(); draw(); size();
     for (const id of ["rc-scenes", "rc-langs"]) $(id).querySelector('[aria-checked="true"]')?.scrollIntoView({ inline: "center", block: "nearest" });
     $("rc-pick").scrollTop = 0;
     const had = last && !L.owned.has(last) ? last : "";
-    Promise.resolve(window.CoinPrices?.load()).then(() => L.loadOwned()).then(() => { if (!opened) return; if (L.list.some((x) => x.off && L.owned.has(x.id))) build(); if (had && L.owned.has(had) && S.look === "n_sunset") S.look = had; draw(); }).catch(() => {});
+    Promise.resolve(window.CoinPrices?.load()).then(() => L.loadOwned()).then(() => { if (!opened) return; if (L.list.some((x) => x.off && L.owned.has(x.id))) build(); if (had && L.owned.has(had) && S.look === first) S.look = had; draw(); }).catch(() => {});
     (async () => { try { const w = typeof loadWallet === "function" ? await loadWallet() : null; if (w && opened) { coins = Number(w.coins || 0); draw(); } } catch {} })();
   }
   function close() {
@@ -137,7 +122,7 @@
     $("rc-scene").innerHTML = "";
     if (lk && document.getElementById("screen-room").hidden) L.refresh();   // a live is minimized: give it its scene back
   }
-  document.addEventListener("coin-prices", () => { if (opened) { build(); draw(); fill(); } });   // 🛍️ the owner changed a price
+  document.addEventListener("coin-prices", () => { if (opened) { build(); draw(); } });   // 🛍️ the owner changed a price
   new MutationObserver(() => (scr.hidden ? close() : open())).observe(scr, { attributes: true, attributeFilter: ["hidden"] });
 
   /* ---------- choices ---------- */
@@ -230,7 +215,7 @@
 #rc-room{position:relative;flex:1 1 0;min-height:290px;display:flex;flex-direction:column;overflow:hidden;isolation:isolate}
 #rc-scene{position:absolute;inset:0;z-index:-1;overflow:hidden;transition:opacity .25s}
 #rc-scene::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,6,24,.46),rgba(14,6,24,.12) 46%,rgba(14,6,24,.05) 62%,rgba(14,6,24,.66))}
-#rc-scene:has(.rl-photo)::after{background:linear-gradient(180deg,rgba(14,6,24,.6),rgba(14,6,24,.4) 50%,rgba(14,6,24,.3) 66%,rgba(14,6,24,.7))}
+#rc-scene:has(.rl-photo:not(.sc))::after{background:linear-gradient(180deg,rgba(14,6,24,.6),rgba(14,6,24,.4) 50%,rgba(14,6,24,.3) 66%,rgba(14,6,24,.7))}
 #rc header{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 0}
 #rc-top{flex:1;font-size:17px;font-weight:800;text-shadow:0 1px 8px #0008}
 #rc .rc-round{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(20,8,30,.5)}
@@ -259,11 +244,10 @@
 .rc-strip{display:flex;gap:10px;overflow-x:auto;padding:4px 16px;margin-top:4px;scrollbar-width:none}
 .rc-strip::-webkit-scrollbar,.rc-days::-webkit-scrollbar{display:none}
 .rc-sc{flex:0 0 auto;min-width:78px!important;white-space:nowrap;display:grid;gap:4px;justify-items:center;font-size:13px;line-height:1.35;color:var(--rmut)!important}
-.rc-th{position:relative;display:block;width:78px;height:98px;border-radius:16px;overflow:hidden}
+.rc-th{position:relative;display:block;width:78px;height:104px;border-radius:16px;overflow:hidden;background:var(--rup) no-repeat}
 .rc-th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .rc-plus{display:grid!important;place-items:center;background:var(--rup);box-shadow:inset 0 0 0 1.5px var(--rgold);color:var(--rgold)}
 .rc-plus svg{width:32px;height:32px}
-.rc-th .rl-glow{filter:blur(12px)}
 .rc-sc em{position:absolute;inset:auto 4px 4px;display:flex;align-items:center;justify-content:center;gap:4px;height:23px;border-radius:12px;background:rgba(18,7,28,.8);color:#fff;font-style:normal;font-weight:800;font-size:13px;line-height:1}
 .rc-sc em .rc-coin{width:11px;height:11px}
 .rc-sc[aria-checked=true],.rc-lg[aria-checked=true]{color:var(--rink)!important;font-weight:800}
@@ -310,6 +294,7 @@
  .rc-strip{flex-wrap:wrap}.rc-strip.scs{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));justify-items:center}
  #rc #rc-title{font-size:38px}#rc-seats{padding-bottom:30px}#rc header{padding-inline-end:40px}
 }
+@media(max-height:880px) and (max-width:619px){#rc-ideas button:nth-child(3){display:none}}
 @media(max-height:720px) and (max-width:619px){#rc-ideas button:nth-child(3){display:none}#rc{overflow-y:auto;display:block}#rc-room{height:330px}#rc-panel{max-height:none}#rc-pick{overflow:visible}#rc-foot{position:sticky;bottom:0;background:var(--rbg)}}
 @media(prefers-reduced-motion:reduce){#rc *{animation:none!important;transition:none!important}}`;
   document.head.appendChild(css);
