@@ -58,7 +58,18 @@
       pp_gem: "Color de mi perfil", pp_ints: "Lo que me gusta", pp_intph: "Añadir", pp_edge: "Borde", pp_pos: "Coloca tu foto en el círculo", pp_photos: "Mis fotos", pp_hash: "Hashtag",
       pp_sh: ["Ala", "Arco", "Cúpula", "Ola", "Recto"], pp_eg: ["Oro", "Plata", "Rosa", "Sin borde"] },
   };
-  try { for (const [l, o] of Object.entries(W)) if (I18N[l]) Object.assign(I18N[l], o); } catch {}
+  // 💎 the little albums on a profile: pp_hls = names to start with (without a picture: everyone adds their own)
+  const HW = {
+    en: { pp_hls: ["Travel", "Coffee", "Winter", "Nights"], pp_hln: "New", pp_hlt: "New album", pp_hle: "Edit album", pp_hlname: "Name", pp_hlph: "Photos (up to 8)", pp_hlneed: "Give it a name and add a photo", pp_hlmax: "You can have up to 8 albums", pp_hldel: "Delete", pp_hldelq: "Delete this album and its photos?", pp_pics: "Photos" },
+    ckb: { pp_hls: ["سەفەر", "قاوە", "زستان", "شەوان"], pp_hln: "نوێ", pp_hlt: "ئەلبوومی نوێ", pp_hle: "دەستکاریی ئەلبووم", pp_hlname: "ناو", pp_hlph: "وێنەکان (تا ٨ وێنە)", pp_hlneed: "ناوێکی بۆ بنووسە و وێنەیەک زیاد بکە", pp_hlmax: "دەتوانیت تا ٨ ئەلبوومت هەبێت", pp_hldel: "سڕینەوە", pp_hldelq: "ئەم ئەلبوومە و وێنەکانی بسڕدرێنەوە؟", pp_pics: "وێنەکان" },
+    ar: { pp_hls: ["سفر", "قهوة", "شتاء", "ليالي"], pp_hln: "جديد", pp_hlt: "ألبوم جديد", pp_hle: "تعديل الألبوم", pp_hlname: "الاسم", pp_hlph: "الصور (حتى 8)", pp_hlneed: "اكتب اسماً وأضف صورة", pp_hlmax: "يمكنك إنشاء 8 ألبومات كحد أقصى", pp_hldel: "حذف", pp_hldelq: "حذف هذا الألبوم وصوره؟", pp_pics: "الصور" },
+    tr: { pp_hls: ["Seyahat", "Kahve", "Kış", "Geceler"], pp_hln: "Yeni", pp_hlt: "Yeni albüm", pp_hle: "Albümü düzenle", pp_hlname: "İsim", pp_hlph: "Fotoğraflar (en çok 8)", pp_hlneed: "Bir isim yaz ve fotoğraf ekle", pp_hlmax: "En çok 8 albümün olabilir", pp_hldel: "Sil", pp_hldelq: "Bu albüm ve fotoğrafları silinsin mi?", pp_pics: "Fotoğraflar" },
+    fa: { pp_hls: ["سفر", "قهوه", "زمستان", "شب‌ها"], pp_hln: "جدید", pp_hlt: "آلبوم جدید", pp_hle: "ویرایش آلبوم", pp_hlname: "نام", pp_hlph: "عکس‌ها (تا ۸ عکس)", pp_hlneed: "نامی بنویس و عکسی اضافه کن", pp_hlmax: "حداکثر ۸ آلبوم می‌توانی داشته باشی", pp_hldel: "حذف", pp_hldelq: "این آلبوم و عکس‌هایش حذف شود؟", pp_pics: "عکس‌ها" },
+    de: { pp_hls: ["Reisen", "Kaffee", "Winter", "Nächte"], pp_hln: "Neu", pp_hlt: "Neues Album", pp_hle: "Album bearbeiten", pp_hlname: "Name", pp_hlph: "Fotos (bis zu 8)", pp_hlneed: "Gib einen Namen ein und füge ein Foto hinzu", pp_hlmax: "Du kannst bis zu 8 Alben haben", pp_hldel: "Löschen", pp_hldelq: "Dieses Album und seine Fotos löschen?", pp_pics: "Fotos" },
+    fr: { pp_hls: ["Voyages", "Café", "Hiver", "Nuits"], pp_hln: "Nouveau", pp_hlt: "Nouvel album", pp_hle: "Modifier l'album", pp_hlname: "Nom", pp_hlph: "Photos (8 au plus)", pp_hlneed: "Donne un nom et ajoute une photo", pp_hlmax: "Tu peux avoir 8 albums au plus", pp_hldel: "Supprimer", pp_hldelq: "Supprimer cet album et ses photos ?", pp_pics: "Photos" },
+    es: { pp_hls: ["Viajes", "Café", "Invierno", "Noches"], pp_hln: "Nuevo", pp_hlt: "Álbum nuevo", pp_hle: "Editar álbum", pp_hlname: "Nombre", pp_hlph: "Fotos (hasta 8)", pp_hlneed: "Pon un nombre y añade una foto", pp_hlmax: "Puedes tener hasta 8 álbumes", pp_hldel: "Eliminar", pp_hldelq: "¿Eliminar este álbum y sus fotos?", pp_pics: "Fotos" },
+  };
+  try { for (const [l, o] of Object.entries(W)) if (I18N[l]) Object.assign(I18N[l], o, HW[l]); } catch {}
   const bare = (s) => String(s || "").replace(/^[^\p{L}\p{N}]+/u, "").replace(/[^\p{L}\p{M}\p{N})]+$/u, "");   // the words without the emoji beside them (this look has drawn icons)
 
   /* ---------- thin line drawings ---------- */
@@ -102,7 +113,9 @@
   function clean(l) {
     l = l && typeof l === "object" ? l : {}; const c = l.c && typeof l.c === "object" ? l.c : {};
     return { c: { x: numOr(c.x, 0, 100, 50), y: numOr(c.y, 0, 100, 50), z: numOr(c.z, 1, 4, 1), lt: numOr(c.lt, 45, 130, 100), sh: has(SH, c.sh) ? c.sh : "notch", eg: has(EG, c.eg) ? c.eg : "gold" },
-      g: has(GEM, l.g) ? l.g : "gold", i: (Array.isArray(l.i) ? l.i : []).filter((x) => typeof x === "string").map((x) => x.trim().slice(0, 20)).filter(Boolean).slice(0, 5) };
+      g: has(GEM, l.g) ? l.g : "gold", i: (Array.isArray(l.i) ? l.i : []).filter((x) => typeof x === "string").map((x) => x.trim().slice(0, 20)).filter(Boolean).slice(0, 5),
+      // the albums: only a name and the numbers of the photos are kept; the addresses are made here, always inside that person's own folder
+      h: (Array.isArray(l.h) ? l.h : []).filter((a) => a && typeof a.n === "string" && Array.isArray(a.p)).map((a) => ({ n: a.n.trim().slice(0, 16), p: a.p.filter((x) => typeof x === "string" && /^[a-z0-9]{8}$/.test(x)).slice(0, 8) })).filter((a) => a.n && a.p.length).slice(0, 8) };
   }
   const LOOK_KEY = () => "pp_look_" + (me?.id || "");
   const lookCache = new Map();   // other people's
@@ -123,6 +136,7 @@
     }
     if (r.error) throw r.error;
     profile = r.data; profileCache.set(me.id, r.data);
+    try { localStorage.setItem("me_profile_v1", JSON.stringify({ id: me.id, at: Date.now(), p: profile })); } catch {}
   }
 
   const coverIn = (url, c) => `<div class="pp-cvc" style="-webkit-clip-path:url(#pp-cs-${c.sh});clip-path:url(#pp-cs-${c.sh})">${url ? `<img alt="" draggable="false" src="${esc(url)}" style="${imgCss(c)}">` : ""}<i></i></div>${EG[c.eg]
@@ -288,7 +302,7 @@
   };
   const intsHtml = (l) => l.i.map((x) => { const g = tagsOf("#" + x.replace(/\s+/g, "_"))[0]; return g ? `<span role="button" tabindex="0" class="pp-tag" data-hash="${esc(g)}">#${esc(x.replace(/\s+/g, "_"))}</span>` : ""; }).join("");
   window.profileCardHtml = function (p, o) {
-    const isMe = !!o.isMe, L = lookOf(p), pics = (Array.isArray(p.photos) ? p.photos : []).filter((u) => safeAvatar(u));
+    const isMe = !!o.isMe, L = lookOf(p), dia = diaHtml(p, L, isMe);
     const G = (act, icon, label, extra = "", cls = "") => `<button class="glass ${cls}" type="button" data-act="${act}" aria-label="${esc(label)}">${ic(icon, icon === "back" ? "flip" : "")}${extra}</button>`;
     const top = isMe
       ? `<span class="pf2-tl">${G("settings", "gear", t("settings"))}${window.Visitors ? G("visitors", "eye", "visitors", `<span class="n" hidden></span>`, "pf2-eye") : ""}${window.Support ? G("support", "head", "support", `<span class="n pf-sup-dot" hidden></span>`, "pp-sup") : ""}</span>
@@ -322,7 +336,7 @@
       <div class="pf2-stats">${stat("followers", t("followers"))}${stat("following", t("followingTitle"))}${stat("likes", t("likes"))}</div>
       <div class="pf2-acts">${acts}</div>
       ${isMe ? pfLevelBarHtml(p) : ""}
-      ${pics.length ? `<div class="pp-dia pp-hs" aria-label="${esc(t("pp_photos"))}">${pics.map((u) => `<button type="button" data-dia="${(p.photos || []).indexOf(u)}"><span><img src="${esc(u)}" alt="" loading="lazy"></span></button>`).join("")}${isMe && pics.length < 6 ? `<button type="button" data-dia="new" aria-label="+"><span>${ic("plus")}</span></button>` : ""}</div>` : ""}
+      <div class="pp-dia pp-hs"${dia ? "" : " hidden"}>${dia}</div>
       <div class="pf2-tabs" role="tablist">${tab("posts", "grid", t("pf_posts"))}${tab("videos", "vid", t("pf_videos"))}${window.FeedPlus ? tab("reposts", "rep", t("fp_reposts")) : ""}${isMe && window.FeedPlus?.savedList ? tab("saved", "save", t("pp_savedT")) : ""}</div>
       <div class="pf-content"><div class="empty">…</div></div>
     </div>`;
@@ -354,6 +368,7 @@
     const card = root.querySelector(".pf2.pp"); if (!card) return; const L = lookOf(p);
     card.style.setProperty("--gem", GEM[L.g]); card.style.setProperty("--ph", SH[L.c.sh][2]);
     card.querySelector(".pp-cvw").innerHTML = coverIn(safeAvatar(p.cover_url), L.c); card.querySelector(".pp-ints").innerHTML = intsHtml(L);
+    const d = card.querySelector(".pp-dia"); d.innerHTML = diaHtml(p, L, !!root._isMe); d.hidden = !d.innerHTML;
   }
   async function fetchLook(root, p) {
     if (!p?.id || noLook || lookCache.has(p.id)) return;
@@ -372,8 +387,90 @@
       const l = root.querySelector(".pf2-link"); if (l) l.innerHTML = ic("link");
       fetchLook(root, p).catch(() => {});
     }
-    root.querySelectorAll("[data-dia]").forEach((b) => b.addEventListener("click", () => (b.dataset.dia === "new" ? pickPhoto("gallery") : viewPhoto(p, Number(b.dataset.dia), isMe))));
+    const dia = root.querySelector(".pp-dia"); if (!dia) return;
+    dia.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-hl]"); if (!b) return; const k = b.dataset.hl;
+      if (k === "new") editAlbum(-1); else if (k === "sug") editAlbum(-1, b.dataset.n); else openAlbum(p, k === "pics" ? -1 : Number(k), isMe);
+    });
   };
+
+  /* ---------- 💎 the albums on a profile: a name and up to 8 photos ---------- */
+  const hlUrl = (id, x, small) => `${AVATAR_PREFIX}${id}/${small ? "hs" : "hl"}-${x}.jpg`;
+  const galleryOf = (p) => (Array.isArray(p.photos) ? p.photos : []).filter((u) => safeAvatar(u));
+  function diaHtml(p, L, isMe) {
+    const one = (attr, inner, name) => `<button type="button" ${attr}><span class="c">${inner}</span><span class="nm" dir="auto">${esc(name)}</span></button>`, pics = galleryOf(p), used = new Set(L.h.map((a) => a.n));
+    const names = I18N[uiLang]?.pp_hls || HW.en.pp_hls, room = Math.max(0, 4 - L.h.length);
+    return (isMe ? one(`data-hl="new"`, ic("plus"), t("pp_hln")) : "") +
+      L.h.map((a, i) => one(`data-hl="${i}"`, `<img src="${esc(hlUrl(p.id, a.p[0], true))}" data-big="${esc(hlUrl(p.id, a.p[0]))}" alt="" loading="lazy">`, a.n)).join("") +
+      (pics.length ? one(`data-hl="pics"`, `<img src="${esc(pics[0])}" alt="" loading="lazy">`, t("pp_pics")) : "") +
+      (isMe ? names.filter((n) => !used.has(n)).slice(0, room).map((n) => one(`data-hl="sug" data-n="${esc(n)}"`, ic("img"), n)).join("") : "");   // empty frames that only the owner sees: they add their own photos
+  }
+  let albEl = null;
+  function closeAlbum() { albEl?.remove(); albEl = null; }
+  addEventListener("popstate", (e) => { if (!e.state?.alb) closeAlbum(); });
+  function openAlbum(p, k, isMe) {   // k: which album, -1 = the photos added before there were albums
+    const all = lookOf(p).h.map((a, i) => ({ k: i, n: a.n, u: a.p.map((x) => hlUrl(p.id, x)) })), g = galleryOf(p); if (g.length) all.push({ k: -1, n: t("pp_pics"), u: g });
+    let a = all.findIndex((x) => x.k === k), i = 0; if (a < 0) return;
+    closeAlbum(); const el = (albEl = document.createElement("div")); el.id = "pp-alb";
+    el.innerHTML = `<img class="ph" alt="" draggable="false"><div class="sd"></div><button type="button" class="pv" aria-label="back"></button><button type="button" class="nx" aria-label="next"></button>
+      <div class="tp"><div class="br"></div><div class="hd">${avHtml(p.name, p.avatar_url, "sm")}<div class="w"><b dir="auto"></b><small dir="auto">${esc(p.name || "")}</small></div>${isMe ? `<button type="button" class="pp-ib" data-pen aria-label="${esc(t("pp_hle"))}">${ic("pen")}</button>` : ""}<button type="button" class="pp-ib" data-x aria-label="${esc(t("pp_cancel"))}">${ic("x")}</button></div></div>`;
+    document.body.append(el); history.pushState({ pv: 1, alb: 1 }, "");
+    const im = el.querySelector(".ph"), br = el.querySelector(".br"), bye = () => { if (history.state?.alb) history.back(); else closeAlbum(); };
+    const draw = () => {
+      const s = all[a]; el.querySelector(".w b").textContent = s.n; br.innerHTML = s.u.map((_, n) => `<i class="${n < i ? "was" : ""}"><u></u></i>`).join("");
+      const bar = br.children[i], go = () => bar.classList.add("go"); im.onload = go; im.onerror = go; im.src = s.u[i];
+      bar.firstChild.addEventListener("animationend", next); const n = s.u[i + 1]; if (n) new Image().src = n;
+    };
+    const next = () => { if (i + 1 < all[a].u.length) i++; else if (a + 1 < all.length) { a++; i = 0; } else return bye(); draw(); };
+    const prev = () => { if (i) i--; else if (a) { a--; i = 0; } draw(); };
+    let down = 0;   // a finger held on the picture stops the clock; a short tap goes on (or back)
+    el.addEventListener("pointerdown", () => { down = Date.now(); el.classList.add("hold"); }); ["pointerup", "pointercancel"].forEach((n) => el.addEventListener(n, () => el.classList.remove("hold")));
+    const tapped = (f) => () => { if (Date.now() - down < 400) f(); };
+    el.querySelector(".nx").addEventListener("click", tapped(next)); el.querySelector(".pv").addEventListener("click", tapped(prev)); el.querySelector("[data-x]").addEventListener("click", bye);
+    el.querySelector("[data-pen]")?.addEventListener("click", () => { const s = all[a], n = i; bye(); setTimeout(() => (s.k < 0 ? viewPhoto(p, (p.photos || []).indexOf(s.u[n]), true) : editAlbum(s.k)), 60); });
+    draw();
+  }
+  function editAlbum(k, name) {
+    if (!profile || profile.banned) return; const old = k < 0 ? null : lookOf(profile).h[k]; if (k >= 0 && !old) return;
+    if (!old && lookOf(profile).h.length >= 8) return toast(t("pp_hlmax"));
+    const S = old ? old.p.map((x) => ({ x, url: hlUrl(me.id, x, true) })) : [];
+    openSheet(`<div class="pp-hle"><h1>${esc(t(old ? "pp_hle" : "pp_hlt"))}</h1><input id="pp-hn" maxlength="16" dir="auto" autocomplete="off" placeholder="${esc(t("pp_hlname"))}" value="${esc(old ? old.n : name || "")}">
+      ${old ? "" : `<div class="pp-hs">${(I18N[uiLang]?.pp_hls || HW.en.pp_hls).map((n) => `<button type="button" class="pp-chip" data-n="${esc(n)}">${esc(n)}</button>`).join("")}</div>`}
+      <h2>${esc(t("pp_hlph"))}</h2><div class="gr"></div><div class="ac"><button type="button" class="pp-bt p" data-ok>${ic("ok")}${esc(bare(t("save")))}</button>${old ? `<button type="button" class="pp-bt o" data-del>${esc(t("pp_hldel"))}</button>` : ""}</div></div>`);
+    const box = document.querySelector("#sheet .pp-hle"), inp = box.querySelector("#pp-hn"), gr = box.querySelector(".gr"), ok = box.querySelector("[data-ok]");
+    const draw = () => {
+      gr.innerHTML = S.map((s, i) => `<div class="t"><img src="${esc(s.url)}" alt=""${s.x ? ` data-big="${esc(hlUrl(me.id, s.x))}"` : ""}><button type="button" data-rm="${i}" aria-label="${esc(t("pp_hldel"))}">${ic("x")}</button></div>`).join("") + (S.length < 8 ? `<label class="t add">${ic("img")}<input type="file" accept="image/*" multiple></label>` : "");
+    };
+    gr.addEventListener("click", (e) => { const b = e.target.closest("[data-rm]"); if (!b) return; S.splice(Number(b.dataset.rm), 1); draw(); });
+    gr.addEventListener("change", (e) => { for (const f of [...(e.target.files || [])].slice(0, 8 - S.length)) S.push({ file: f, url: URL.createObjectURL(f) }); draw(); });
+    box.querySelector(".pp-hs")?.addEventListener("click", (e) => { const b = e.target.closest("[data-n]"); if (b) inp.value = b.dataset.n; });
+    const store = async (h) => { const was = lookOf(profile); setMine({ ...was, h }); try { await pushLook(); if (noLook) throw new Error("update-76"); } catch (e) { setMine(was); throw e; } };
+    const drop = (ids) => { if (ids.length) sb.storage.from("avatars").remove(ids.flatMap((x) => [`${me.id}/hl-${x}.jpg`, `${me.id}/hs-${x}.jpg`])).catch(() => {}); };
+    ok.addEventListener("click", async () => {
+      const n = inp.value.trim().slice(0, 16); if (!n || !S.length) { if (!n) inp.focus(); return toast(t("pp_hlneed")); }
+      ok.disabled = true; const put = [];
+      try {
+        const ids = [];
+        for (const s of S) {
+          if (s.x) { ids.push(s.x); continue; }
+          const x = [...crypto.getRandomValues(new Uint8Array(8))].map((v) => (v % 36).toString(36)).join("");
+          for (const [kind, size, sq] of [["hl", 1280, false], ["hs", 200, true]]) {
+            const up = await sb.storage.from("avatars").upload(`${me.id}/${kind}-${x}.jpg`, await shrinkPhoto(s.file, size, sq), { contentType: "image/jpeg", cacheControl: "31536000" }); if (up.error) throw up.error;
+            if (kind === "hl") put.push(x);
+          }
+          ids.push(x);
+        }
+        const h = [...lookOf(profile).h], a = { n, p: ids }; if (old) h[k] = a; else h.unshift(a);
+        await store(h); if (old) drop(old.p.filter((x) => !ids.includes(x)));
+        S.forEach((s) => s.file && URL.revokeObjectURL(s.url)); closeSheet(); goMain("me");
+      } catch (e) { console.error(e); drop(put); ok.disabled = false; toast(t("photoFail") + (e?.message || e)); }
+    });
+    box.querySelector("[data-del]")?.addEventListener("click", async (e) => {
+      if (!confirm(t("pp_hldelq"))) return; e.target.disabled = true;
+      try { await store(lookOf(profile).h.filter((_, i) => i !== k)); drop(old.p); closeSheet(); goMain("me"); } catch (x) { e.target.disabled = false; toast(t("error") + (x?.message || x)); }
+    });
+    draw();
+  }
 
   /* ================= pages of this file: real pages, so the phone's Back works on them ================= */
   const page = (id, html) => { const s = document.createElement("section"); s.id = id; s.className = "screen pp-page"; s.hidden = true; s.innerHTML = html; document.body.insertBefore(s, document.getElementById("screen-room")); return s; };
@@ -636,7 +733,7 @@
   const DAY = `--pg:#8a5d14;--pmu:#6f6478;--pln:rgba(125,88,24,.2);--psf:rgba(96,62,20,.05);--psf2:rgba(96,62,20,.1);--pbg:#f7f1e4;--pink:#231a2c`;
   const ALL = ":is(#tab-chats,#tab-me,#screen-profile,#screen-dm,#screen-find,#screen-tag,#screen-cover,#screen-edit,#screen-compose)";
   const css = `
-  && :is(#tab-feed,#post-viewer,#pp-crop),&& ${ALL}{${NIGHT}}
+  && :is(#tab-feed,#post-viewer,#pp-crop,#pp-alb,.pp-hle),&& ${ALL}{${NIGHT}}
   html[lang][data-theme="light"] ${ALL}{${DAY}}
   @media(prefers-color-scheme:light){html[lang]:not([data-theme]) ${ALL}{${DAY}}}
   .pp-i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -783,9 +880,25 @@
   && .pf2.pp .x-cp{margin:16px 2px 0;border-radius:18px}
   && .pf2.pp .x-cp:not(:has(.pair)){display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 14px;border:0;background:var(--psf);color:var(--pink)}
   && .pf2.pp .x-cp:not(:has(.pair)) b{margin:0;font-size:15px;font-weight:600}&& .pf2.pp .x-cp:not(:has(.pair)) .acts{margin:0}&& .pf2.pp .x-cp .acts .btn{height:36px;border-radius:12px;box-shadow:none;font-size:13.5px;font-weight:600}
-  .pp-dia{gap:12px;margin:0 -16px;padding:17px 16px 2px}
-  .pp-dia button{flex:none;display:grid;place-items:center;width:62px;height:62px;padding:0;border:0;background:none;cursor:pointer}
-  .pp-dia span{display:grid;place-items:center;width:58px;height:58px;border-radius:18px;overflow:hidden;background:var(--psf2);color:var(--pg);box-shadow:0 0 0 2px var(--pbg),0 0 0 3.6px var(--gem);transform:rotate(45deg) scale(.76)}
+  .pp-dia{gap:17px;margin:0 -16px;padding:19px 18px 2px}
+  .pp-dia button{position:relative;flex:none;display:grid;justify-items:center;gap:5px;width:62px;padding:0;border:0;background:none;color:var(--pmu);font:inherit;font-size:13px;cursor:pointer}
+  .pp-dia .nm{max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.5}
+  .pp-dia [data-hl="sug"] .c{color:var(--pmu);opacity:.8}
+  #pp-alb{position:fixed;inset:0;z-index:70;overflow:hidden;background:#06040a;color:#fff;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+  #pp-alb .ph{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;-webkit-touch-callout:none;pointer-events:none}
+  #pp-alb .sd{position:absolute;inset:0 0 auto;height:150px;background:linear-gradient(rgba(0,0,0,.6),transparent);pointer-events:none}
+  #pp-alb :is(.pv,.nx){position:absolute;inset-block:0;padding:0;border:0;background:none}#pp-alb .pv{inset-inline-start:0;width:34%}#pp-alb .nx{inset-inline-end:0;width:66%}
+  #pp-alb .tp{position:absolute;inset:0 0 auto;padding:calc(10px + env(safe-area-inset-top)) 12px 0;transition:opacity .2s}#pp-alb.hold .tp{opacity:0}
+  #pp-alb .br{display:flex;gap:4px}#pp-alb .br i{flex:1;height:2.5px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden}#pp-alb .br u{display:block;height:100%;width:0;background:#ecd092}#pp-alb .br .was u{width:100%}#pp-alb .br .go u{animation:ppbar 5s linear forwards}#pp-alb.hold .br u{animation-play-state:paused}
+  @keyframes ppbar{to{width:100%}}
+  #pp-alb .hd{display:flex;align-items:center;gap:10px;padding-top:8px}#pp-alb .hd .av{width:38px;height:38px;flex:none}#pp-alb .w{flex:1;min-width:0;line-height:1.45}#pp-alb .w :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:start}#pp-alb .w b{font-size:15.5px;font-weight:700}#pp-alb .w small{font-size:12.5px;opacity:.8}
+  .pp-hle{padding-bottom:6px}&& .pp-hle h1{margin:0 0 14px;color:#f8f2e7;font:700 18px/1.5 var(--pfh)}&& .pp-hle h2{margin:18px 0 10px;color:#aca1b3;font-size:14px;font-weight:600}
+  && .pp-hle #pp-hn{width:100%;height:48px;margin:0 0 10px;padding:0 15px;border:0;border-radius:14px;background:rgba(255,255,255,.09);color:#f8f2e7;font-size:16px}
+  .pp-hle .gr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.pp-hle .t{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:rgba(255,255,255,.07)}.pp-hle .t img{display:block;width:100%;height:100%;object-fit:cover}
+  .pp-hle .t button{position:absolute;top:0;inset-inline-end:0;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;background:none;color:#fff;cursor:pointer}.pp-hle .t button .pp-i{width:20px;height:20px;padding:4px;box-sizing:border-box;border-radius:50%;background:rgba(10,7,16,.72);stroke-width:2.6}
+  .pp-hle .add{display:grid;place-items:center;color:#ecd092;box-shadow:inset 0 0 0 1px rgba(236,208,146,.3);cursor:pointer}.pp-hle .add input{position:absolute;inset:0;opacity:0;font-size:0;cursor:pointer}
+  .pp-hle .ac{display:flex;gap:9px;margin-top:20px}.pp-hle .ac .p{flex:1}
+  .pp-dia .c{display:grid;place-items:center;width:58px;height:58px;border-radius:18px;overflow:hidden;background:var(--psf2);color:var(--pg);box-shadow:0 0 0 2px var(--pbg),0 0 0 3.6px var(--gem);transform:rotate(45deg) scale(.76)}
   .pp-dia img{width:100%;height:100%;object-fit:cover;transform:rotate(-45deg) scale(1.5)}.pp-dia .pp-i{transform:rotate(-45deg)}
   && .pf2.pp .pf2-tabs{position:sticky;top:0;z-index:4;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:0;margin:16px -16px 0;padding:0;border-bottom:1px solid var(--pln);background:var(--pbg)}
   && .pf2.pp .pf2-tabs button{position:relative;display:grid;place-items:center;height:48px;margin:0;padding:0;border:0;color:var(--pmu)}
