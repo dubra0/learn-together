@@ -1,17 +1,17 @@
 /* 📞 + 👤 extras (needs supabase/update-37-call-me-plus.sql)
    📞 choose men / women (⭐ Premium) · ⏳ minutes left on the 📞 button
-   🎂 birthday (⚙️ Settings; friends see 🎂 that day) · 🔗 profile link · 💎 VIP badge for ⭐ Premium */
+   🎂 birthday (⚙️ Settings; friends see 🎂 that day) · 🔗 profile link · VIP badge for ⭐ Premium (the word alone, no diamond: the owner's wish) */
 (() => {
   const W = {
     en: { mp_iam: "I am", mp_m: "👨 Man", mp_f: "👩 Woman", mp_talk: "Talk with", mp_any: "🌍 Anyone", mp_men: "👨 Men", mp_women: "👩 Women", mp_proOnly: "⭐ Choosing men or women is for Premium",
       mp_needMe: "First choose if you are a man or a woman", mp_bday: "🎂 Birthday", mp_bdaySet: "🎂 Birthday saved", mp_bdayNone: "Not set", mp_bdayClear: "Remove", mp_month: "Month", mp_day: "Day",
-      mp_bdayToday: "🎂 Today is {name}'s birthday!", mp_bdayTag: "🎂 Birthday today", mp_link: "🔗 Profile link", mp_linkCopied: "🔗 Link copied", mp_vip: "💎 VIP", mp_save: "Save" },
+      mp_bdayToday: "🎂 Today is {name}'s birthday!", mp_bdayTag: "🎂 Birthday today", mp_link: "🔗 Profile link", mp_linkCopied: "🔗 Link copied", mp_vip: "VIP", mp_save: "Save" },
     ckb: { mp_iam: "من", mp_m: "👨 پیاوم", mp_f: "👩 ئافرەتم", mp_talk: "قسە لەگەڵ", mp_any: "🌍 هەر کەسێک", mp_men: "👨 پیاوان", mp_women: "👩 ئافرەتان", mp_proOnly: "⭐ هەڵبژاردنی پیاو یان ئافرەت تەنها بۆ Premium ـە",
       mp_needMe: "سەرەتا هەڵبژێرە کە پیاویت یان ئافرەت", mp_bday: "🎂 ڕۆژی لەدایکبوون", mp_bdaySet: "🎂 ڕۆژی لەدایکبوون پاشەکەوت کرا", mp_bdayNone: "دانەنراوە", mp_bdayClear: "لابردن", mp_month: "مانگ", mp_day: "ڕۆژ",
-      mp_bdayToday: "🎂 ئەمڕۆ ڕۆژی لەدایکبوونی {name} ـە!", mp_bdayTag: "🎂 ئەمڕۆ ڕۆژی لەدایکبوونیەتی", mp_link: "🔗 لینکی پرۆفایل", mp_linkCopied: "🔗 لینکەکە کۆپی کرا", mp_vip: "💎 VIP", mp_save: "پاشەکەوت" },
+      mp_bdayToday: "🎂 ئەمڕۆ ڕۆژی لەدایکبوونی {name} ـە!", mp_bdayTag: "🎂 ئەمڕۆ ڕۆژی لەدایکبوونیەتی", mp_link: "🔗 لینکی پرۆفایل", mp_linkCopied: "🔗 لینکەکە کۆپی کرا", mp_vip: "VIP", mp_save: "پاشەکەوت" },
     ar: { mp_iam: "أنا", mp_m: "👨 رجل", mp_f: "👩 امرأة", mp_talk: "تحدث مع", mp_any: "🌍 أي شخص", mp_men: "👨 رجال", mp_women: "👩 نساء", mp_proOnly: "⭐ اختيار الرجال أو النساء لـ Premium فقط",
       mp_needMe: "اختر أولاً إن كنت رجلاً أو امرأة", mp_bday: "🎂 عيد الميلاد", mp_bdaySet: "🎂 تم حفظ عيد الميلاد", mp_bdayNone: "غير محدد", mp_bdayClear: "حذف", mp_month: "الشهر", mp_day: "اليوم",
-      mp_bdayToday: "🎂 اليوم عيد ميلاد {name}!", mp_bdayTag: "🎂 عيد ميلاده اليوم", mp_link: "🔗 رابط الملف", mp_linkCopied: "🔗 تم نسخ الرابط", mp_vip: "💎 VIP", mp_save: "حفظ" },
+      mp_bdayToday: "🎂 اليوم عيد ميلاد {name}!", mp_bdayTag: "🎂 عيد ميلاده اليوم", mp_link: "🔗 رابط الملف", mp_linkCopied: "🔗 تم نسخ الرابط", mp_vip: "VIP", mp_save: "حفظ" },
   };
   try { for (const [l, o] of Object.entries(W)) if (I18N[l]) Object.assign(I18N[l], o); } catch {}
 
@@ -26,7 +26,9 @@
   .tabbar .callbtn .mins{position:absolute;top:-24px;inset-inline-end:calc(50% - 34px);min-width:20px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:999px;
     background:#fff;color:#0b8f7a;font-size:.66rem;font-weight:900;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.25);z-index:2;font-variant-numeric:tabular-nums}
   .tabbar .callbtn .mins.low{background:#ef4444;color:#fff}
-  .pf2-vip{display:inline-flex;align-items:center;margin-inline-start:6px;padding:1px 8px;border-radius:999px;font-size:.72rem;font-weight:900;color:#3b2300;
+  .pf2-idrow{display:inline-flex;align-items:center;justify-content:center;gap:9px}[dir="rtl"] .pf2-idrow{flex-direction:row-reverse}.pf2-idrow .pf2-idline:not(.idtag){margin:0}
+  .pf2-idrow.tg{flex:0 0 100%}.pf2-idrow .pf2-idline.idtag{flex:none;margin:-6px var(--r,-60px) -8px var(--l,-60px)}
+  .pf2-vip{display:inline-flex;align-items:center;flex:none;padding:1px 11px;border-radius:999px;font-size:.72rem;font-weight:900;letter-spacing:.06em;color:#3b2300;
     background:linear-gradient(135deg,#fde68a,#f59e0b);box-shadow:0 2px 8px rgba(245,158,11,.4);vertical-align:middle}
   .pf2-bday{display:inline-block;margin:4px 0 0;padding:2px 10px;border-radius:999px;background:rgba(244,114,182,.15);color:#db2777;font-weight:800;font-size:.8rem}
   .pf2 .glass.pf2-link{height:30px;min-width:30px;padding:0 8px;font-size:13px}
@@ -139,7 +141,7 @@
     if (data) openProfilePage(data);
   }
 
-  /* ---------- on every profile: 💎 VIP · 🎂 today · 🔗 link ---------- */
+  /* ---------- on every profile: VIP · 🎂 today · 🔗 link ---------- */
   async function decorateProfile(root, p, isMe) {
     if (!p?.id) return;
     const top = root.querySelector(".pf2-top");
@@ -157,11 +159,29 @@
     ]);
     if (root._p !== p) return;
     const nm = root.querySelector(".pf2-name");
-    if (vip && nm && !nm.querySelector(".pf2-vip")) nm.insertAdjacentHTML("beforeend", `<span class="pf2-vip">${esc(t("mp_vip"))}</span>`);
     if (bd && nm && !root.querySelector(".pf2-bday")) nm.insertAdjacentHTML("afterend", `<div class="pf2-bday">${esc(t("mp_bdayTag"))}</div>`);
+    const id = root.querySelector(".pf2-idline");
+    if (vip && id && !root.querySelector(".pf2-vip")) {   // VIP stands on the right of the ID, in every language
+      const row = document.createElement("span"); row.className = "pf2-idrow"; id.before(row); row.append(id);
+      row.insertAdjacentHTML("beforeend", `<span class="pf2-vip">${esc(t("mp_vip"))}</span>`); besideId(id);
+    }
   }
 
-  window.MePlus = { callPrefs, callBadge, refreshBadge, openBirthday, wireBirthday, decorateProfile, openByPublic, shareLink };
+  /* an ID with a moving background (id-tags.js) is drawn on a wide, mostly empty picture: find where the drawing
+     really begins and ends, so that VIP stands close to it. people-search.js calls this when the ID has been drawn */
+  function besideId(el) {
+    const row = el.closest(".pf2-idrow"); if (!row) return;
+    const cv = el.classList.contains("idtag") && el.querySelector("canvas.idt"); row.classList.toggle("tg", !!cv); if (!cv) return;
+    let a = 60, b = 210;   // (of 270)
+    try {
+      const c = document.createElement("canvas"); c.width = 270; c.height = 81; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(cv, 0, 0, 270, 81);
+      const d = x.getImageData(0, 0, 270, 81).data, full = (i) => { let n = 0; for (let j = 20; j < 61; j++) if (d[(j * 270 + i) * 4 + 3] > 110) n++; return n > 5; };
+      let l = 0, r = 269; while (l < r && !full(l)) l++; while (r > l && !full(r)) r--; if (r - l > 40) { a = l; b = r; }
+    } catch {}
+    const k = (el.offsetWidth || 270) / 270; row.style.setProperty("--l", -a * k + "px"); row.style.setProperty("--r", (b - 269) * k + "px");
+  }
+
+  window.MePlus = { callPrefs, callBadge, refreshBadge, openBirthday, wireBirthday, decorateProfile, besideId, openByPublic, shareLink };
 
   // the minutes on 📞 and the birthday notice, soon after the app opens (and the minutes every 5 minutes)
   let tries = 0;

@@ -227,6 +227,7 @@
       const plain = () => {
         window.IdTags?.clear(el); el.classList.remove("idtag"); el.classList.toggle("nice", !!niceTier(id));
         if (niceTier(id)) el.innerHTML = idBadge(id); else el.textContent = `${t("idLbl")}: ${num}`;   // 💎 a bought nice ID shines
+        window.MePlus?.besideId?.(el);   // VIP next to it
       };
       // 🪪 the background this person bought (id-tags.js); until its files are here the ID is plain text
       if (!window.IdTags?.has(tag)) return plain();
@@ -234,7 +235,7 @@
       try {
         await IdTags.ready();
         if (!el.isConnected || styleCache.get(userId) !== tag || idCache.get(userId) !== id) return;
-        el.classList.remove("nice"); el.classList.add("idtag"); await IdTags.render(el, tag, num);
+        el.classList.remove("nice"); el.classList.add("idtag"); await IdTags.render(el, tag, num); window.MePlus?.besideId?.(el);
       } catch (e) { console.warn(e); plain(); }
     },
     // my own background changed in the shop: show it at once on my open profile
