@@ -132,6 +132,10 @@
     ["rose", L("گوڵی سوور", "Red rose", "الوردة الحمراء"), 9000, "radial-gradient(70% 50% at 50% 10%,rgba(229,72,77,.4),transparent 65%),linear-gradient(180deg,#2a0609,#0e0203)"],
     ["stars", L("شەوی ئەستێرە", "Starry night", "ليلة النجوم"), 12000, "radial-gradient(1px 1px at 20% 30%,#fff,transparent),radial-gradient(1px 1px at 70% 60%,#fff,transparent),radial-gradient(1.5px 1.5px at 40% 80%,#fff,transparent),radial-gradient(1px 1px at 85% 15%,#fff,transparent),linear-gradient(180deg,#0b1a3a,#050814)"],
   ];
+  // 🛍️ the owner's prices and what is hidden come from the admin page (coin-prices.js); the numbers above are the first ones
+  const BG1 = BGS.map((b) => b[2]), CPX = window.CoinPrices, coinTag = (n) => (n ? "🪙 " + fmt(n) : t("cx_free"));
+  CPX?.use((cp) => BGS.forEach((b, i) => { if (!b[0]) return; b[2] = cp.price("chat", b[0], BG1[i]); b[4] = !cp.on("chat", b[0]); }));
+  const cpPrice = () => CPX?.price("cp", "ring", 999) ?? 999;
   const myBg = () => { try { return localStorage.getItem("x_chat_bg") || ""; } catch { return ""; } };
   function applyBg() {
     const scr = $id("screen-dm"); if (!scr) return;
@@ -141,18 +145,19 @@
   async function openBgs() {
     if (!(await hasV53())) return toast(L("ئەمە هێشتا ئامادە نییە", "Not ready yet", "غير جاهز بعد"));
     const own = new Set([""]);
-    try { const { data } = await sb.from("chat_bg_owned").select("bg"); (data || []).forEach((r) => own.add(r.bg)); } catch {}
+    try { const [{ data }] = await Promise.all([sb.from("chat_bg_owned").select("bg"), CPX?.load()]); (data || []).forEach((r) => own.add(r.bg)); } catch {}
     const cur = myBg();
     openSheet(`<h1>🎨 ${esc(L("باکگراوندی چات", "Chat background", "خلفية الدردشة"))}</h1>
-      <div class="x-bgs">${BGS.map((b) => `<button type="button" data-xbg="${b[0]}" class="${b[0] === cur ? "on" : ""}"><i style="background:${b[3] || "var(--soft)"}"></i>${esc(b[1])}
-        <small>${own.has(b[0]) ? (b[0] === cur ? "✓ " + esc(L("دانراوە", "In use", "مستخدمة")) : esc(L("هی تۆیە", "Yours", "لك"))) : "🪙 " + fmt(b[2])}</small></button>`).join("")}</div>`);
+      <div class="x-bgs">${BGS.filter((b) => !b[4] || own.has(b[0])).map((b) => `<button type="button" data-xbg="${b[0]}" class="${b[0] === cur ? "on" : ""}"><i style="background:${b[3] || "var(--soft)"}"></i>${esc(b[1])}
+        <small>${own.has(b[0]) ? (b[0] === cur ? "✓ " + esc(L("دانراوە", "In use", "مستخدمة")) : esc(L("هی تۆیە", "Yours", "لك"))) : coinTag(b[2])}</small></button>`).join("")}</div>`);
     document.querySelectorAll("#sheet [data-xbg]").forEach((btn) => btn.addEventListener("click", async () => {
       const id = btn.dataset.xbg, b = BGS.find((x) => x[0] === id);
       if (!own.has(id)) {
-        if (!confirm(L(`«${b[1]}» بە ${fmt(b[2])} کۆین بکڕیت؟`, `Buy “${b[1]}” for ${fmt(b[2])} coins?`, `شراء «${b[1]}» مقابل ${fmt(b[2])} عملة؟`))) return;
-        const { data, error } = await sb.rpc("buy_chat_bg", { p_bg: id });
+        if (b[2] && !confirm(L(`«${b[1]}» بە ${fmt(b[2])} کۆین بکڕیت؟`, `Buy “${b[1]}” for ${fmt(b[2])} coins?`, `شراء «${b[1]}» مقابل ${fmt(b[2])} عملة؟`))) return;
+        const args = { p_bg: id }, { data, error } = await sb.rpc("buy_chat_bg", CPX?.seen(args, b[2]) || args);
         const r = (Array.isArray(data) ? data[0] : data) || {};
         if (error) return toast(t("error") + error.message);
+        if (await CPX?.moved(r.o_status)) return openBgs();
         if (r.o_status === "no_coins") return toast(t("w_noCoins"));
         if (r.o_status !== "ok" && r.o_status !== "owned") return toast(t("error") + (r.o_status || ""));
         if (typeof loadWallet === "function") loadWallet().catch(() => {});
@@ -317,9 +322,9 @@
       html += `<div class="x-cp"><div class="pair">${avHtml(p.name, p.avatar_url, "md")}<span class="hrt">💞</span><span data-xcpo>${avHtml(other.name, other.avatar_url, "md")}</span></div>
         <b dir="auto">${esc(p.name || "")} & ${esc(other.name || "")}</b><small>${esc(L(`جووتی CP · ${days} ڕۆژ پێکەوە`, `CP couple · ${days} days together`, `ثنائي CP · ${days} يوم معاً`))}</small>
         ${isMe ? `<div class="acts"><button class="btn ghost" type="button" data-xcp="break">💔 ${esc(L("کۆتاییهێنان", "End", "إنهاء"))}</button></div>` : ""}</div>`;
-    } else if (!isMe && me && p.id !== me.id) {
+    } else if (!isMe && me && p.id !== me.id && CPX?.on("cp", "ring") !== false) {
       html += `<div class="x-cp"><b>💞 CP</b>
-        <div class="acts"><button class="btn" type="button" data-xcp="ask">💍 ${esc(L("داواکاریی CP", "Ask for CP", "طلب CP"))} · 🪙 999</button></div></div>`;
+        <div class="acts"><button class="btn" type="button" data-xcp="ask">💍 ${esc(L("داواکاریی CP", "Ask for CP", "طلب CP"))} · ${esc(coinTag(cpPrice()))}</button></div></div>`;
     }
     // 💌 requests waiting for me
     if (isMe && inbox.length) {
@@ -334,10 +339,12 @@
     root.querySelector("[data-xcpo]")?.addEventListener("click", () => openProfilePage(cp.partner));
     root.querySelector('[data-xcp="ask"]')?.addEventListener("click", async (e) => {
       const btn = e.currentTarget;
-      if (!confirm(L(`ئەڵقەیەکی 💍 بە ٩٩٩ کۆین بۆ ${p.name} بنێریت؟`, `Send ${p.name} a 💍 ring for 999 coins?`, `إرسال خاتم 💍 بـ999 عملة إلى ${p.name}؟`))) return;
+      const cost = cpPrice(), c = fmt(cost);
+      if (!confirm(cost ? L(`ئەڵقەیەکی 💍 بە ${c} کۆین بۆ ${p.name} بنێریت؟`, `Send ${p.name} a 💍 ring for ${c} coins?`, `إرسال خاتم 💍 بـ${c} عملة إلى ${p.name}؟`) : L(`ئەڵقەیەکی 💍 بۆ ${p.name} بنێریت؟`, `Send ${p.name} a 💍 ring?`, `إرسال خاتم 💍 إلى ${p.name}؟`))) return;
       btn.disabled = true;
-      const { data, error } = await sb.rpc("cp_request", { p_to: p.id });
+      const args = { p_to: p.id }, { data, error } = await sb.rpc("cp_request", CPX?.seen(args, cost) || args);
       if (error) { btn.disabled = false; return toast(t("error") + error.message); }
+      if (await CPX?.moved(data)) return profileExtras(root, p, isMe);
       const msg = { ok: L("💍 نێردرا! چاوەڕێی وەڵامەکەی بە", "💍 Sent! Wait for their answer", "💍 أُرسل! انتظر الرد"), no_coins: t("w_noCoins"), you_have_cp: L("تۆ پێشتر جووتت هەیە", "You already have a CP", "لديك CP بالفعل"),
         they_have_cp: L("ئەم کەسە پێشتر جووتی هەیە", "They already have a CP", "لديه CP بالفعل"), already: L("پێشتر داوات کردووە", "You already asked", "طلبت مسبقاً"), too_many: L("زۆرترین ٣ داواکاری پێکەوە", "Up to 3 requests at once", "حتى 3 طلبات"), blocked: t("error") }[data] || t("error") + data;
       toast(msg); if (typeof loadWallet === "function") loadWallet().catch(() => {});

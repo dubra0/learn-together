@@ -34,6 +34,8 @@
     { id: "mirror", price: 2999, n: ["ئاوێنەی ئاهەنگ", "Party mirrors", "مرايا الحفل"] },
   ];
   const byId = (id) => BGS.find((b) => b.id === id);
+  // 🛍️ the owner's prices and what is hidden come from the admin page (coin-prices.js); the numbers above are the first ones
+  window.CoinPrices?.use((cp) => BGS.forEach((b) => { b.first ??= b.price; b.price = cp.price("talk", b.id, b.first); b.off = !cp.on("talk", b.id); }));
   const SPAN = 1.55;  // the drawing is 1.55 × as wide as the photo: a small moving edge around it, not a big picture (the owner's choice)
   const TIGHT = 2.3;  // the pictures below were drawn larger; their distance from the photo is divided by this
 
@@ -299,9 +301,11 @@
   (function wait() { if (typeof me !== "undefined" && me && typeof sb !== "undefined" && sb) loadMine(); else if (tries++ < 120) setTimeout(wait, 1000); })();
 
   /* ---------- 🛒 the shop page (shown inside the frames shop, vip-frames.js) ---------- */
-  const name = (b) => L3(...b.n), coin = (n) => "🪙 " + Number(n).toLocaleString("en-US");
+  const name = (b) => L3(...b.n), coin = (n) => (n ? "🪙 " + Number(n).toLocaleString("en-US") : L3("بەخۆڕایی", "Free", "مجاني"));
+  const shows = (b) => !b.off || owned.has(b.id), first = () => (BGS.find((b) => !b.off) || BGS[0]).id;   // hidden ones only for the people who have them
   async function render(box, onCoins) {
-    let pick = mine || BGS[0].id, coins = null;
+    window.CoinPrices?.load();
+    let pick = mine || first(), coins = null;
     const photo = (cls) => avHtml(profile?.name, profile?.avatar_url, cls);
     box.innerHTML = `<div class="tb-stage"><span class="tb-host big"><canvas width="${TOP}" height="${TOP}"></canvas>${photo("lg")}</span><b class="tb-name"></b></div>
       <div class="vf-acts"></div>
@@ -312,23 +316,25 @@
     function draw() {
       const b = byId(pick), have = owned.has(pick), on = mine === pick, poor = coins != null && coins < b.price;
       if (shown !== pick) { preview(big, pick); shown = pick; }
+      box.querySelectorAll(".tb-card").forEach((c) => { c.style.display = shows(byId(c.dataset.b)) ? "" : "none"; });
       box.querySelector(".tb-name").textContent = name(b);
       box.querySelectorAll(".tb-card").forEach((c) => { const id = c.dataset.b; c.classList.toggle("on", id === pick); c.querySelector("small").textContent = mine === id ? L3("✓ بەکاردێت", "✓ In use", "✓ مستخدمة") : owned.has(id) ? L3("✓ هی تۆیە", "✓ Yours", "✓ لك") : coin(byId(id).price); });
       const acts = box.querySelector(".vf-acts");
       acts.innerHTML = have
         ? `<button type="button" class="vf-btn" ${on ? "disabled" : ""}>${esc(on ? L3("✓ ئێستا بەکاردێت", "✓ In use now", "✓ مستخدمة الآن") : L3("✓ بەکاری بهێنە", "✓ Use this", "✓ استخدمها"))}</button>${mine ? `<button type="button" class="vf-btn ghost" data-off="1">${esc(L3("لابردن", "Take off", "إزالة"))}</button>` : ""}`
-        : `<button type="button" class="vf-btn" ${poor ? "disabled" : ""}>${esc(poor ? L3("🪙 کۆینت بەس نییە", "🪙 Not enough coins", "🪙 لا تكفي العملات") : L3("کڕین بە ", "Buy for ", "شراء بـ ") + coin(b.price))}</button>`;
+        : `<button type="button" class="vf-btn" ${poor ? "disabled" : ""}>${esc(poor ? L3("🪙 کۆینت بەس نییە", "🪙 Not enough coins", "🪙 لا تكفي العملات") : b.price ? L3("کڕین بە ", "Buy for ", "شراء بـ ") + coin(b.price) : t("cx_get"))}</button>`;
       acts.querySelector(".vf-btn:not([data-off])").addEventListener("click", (e) => (have ? wear(pick, e.currentTarget) : buy(pick, e.currentTarget)));
       acts.querySelector("[data-off]")?.addEventListener("click", (e) => wear(null, e.currentTarget));
     }
     async function buy(id, btn) {
       btn.disabled = true;
-      const { data, error } = await sb.rpc("buy_talk_bg", { p_bg: id }), r = Array.isArray(data) ? data[0] : null;
+      const args = { p_bg: id }, { data, error } = await sb.rpc("buy_talk_bg", window.CoinPrices?.seen(args, byId(id).price) || args), r = Array.isArray(data) ? data[0] : null;
       if (error || !r) { btn.disabled = false; return toast(t("error") + (error?.message || "")); }
       if (r.o_coins != null) { coins = Number(r.o_coins); onCoins?.(coins); if (typeof W !== "undefined" && W.wallet) W.wallet.coins = coins; }
+      if (await window.CoinPrices?.moved(r.o_status)) return draw();
       if (r.o_status === "no_coins") { draw(); return toast(L3("🪙 کۆینت بەس نییە", "🪙 Not enough coins", "🪙 لا تكفي العملات")); }
       if (r.o_status !== "ok" && r.o_status !== "owned") { draw(); return toast(t("error") + r.o_status); }
-      owned.add(id); toast(L3("✓ باکگراوندەکە هی تۆیە", "✓ The background is yours", "✓ الخلفية لك")); await wear(id);
+      owned.add(id); draw(); toast(L3("✓ باکگراوندەکە هی تۆیە", "✓ The background is yours", "✓ الخلفية لك")); await wear(id);
     }
     async function wear(id, btn) {
       if (btn) btn.disabled = true;
@@ -337,6 +343,8 @@
       mine = id || null; if (box.isConnected) draw();
       toast(id ? L3("🎙️ کاتی قسەکردنت دەردەکەوێت", "🎙️ It shows while you talk", "🎙️ تظهر أثناء حديثك") : L3("باکگراوندەکە لابرا", "Background taken off", "تمت إزالة الخلفية"));
     }
+    const again = () => { if (!big.isConnected) return document.removeEventListener("coin-prices", again); if (!shows(byId(pick))) pick = first(); draw(); };   // 🛍️ the owner changed a price
+    document.addEventListener("coin-prices", again);
     draw();
     try { const w = typeof loadWallet === "function" ? await loadWallet() : null; coins = w ? Number(w.coins || 0) : null; } catch {}
     if (!loaded) await loadMine();

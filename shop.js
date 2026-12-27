@@ -117,13 +117,17 @@
     setTimeout(() => { grabSheet(); if (k === "frames") grabFrames(); }, 0);
   }
   function open(k) {
+    const tabs = TABS.filter(([id]) => !["badge", "room", "call"].includes(id) || window.ProPass?.sells?.(id) !== false);   // 🛍️ the owner may hide a pass (admin page)
+    window.CoinPrices?.load();
     if (!page) {
       page = document.createElement("div"); page.id = "lt-shop"; page.setAttribute("role", "dialog");
       page.innerHTML = `<div class="sh-top"><button type="button" class="sh-back" aria-label="back">${ic("back")}</button><h1>🛒 ${esc(t("sh_title"))}</h1>
           <span class="sh-bal"><i></i><b>…</b></span></div>
-        <nav class="sh-tabs">${TABS.map(([id, w]) => `<button type="button" data-t="${id}">${ic(id)}${esc(t(w))}</button>`).join("")}</nav>
+        <nav class="sh-tabs">${tabs.map(([id, w]) => `<button type="button" data-t="${id}">${ic(id)}${esc(t(w))}</button>`).join("")}</nav>
         <div class="sh-body"></div>`;
       document.body.appendChild(page);
+      // fewer than 7 tabs: both rows are still full
+      const w = { 6: "444444", 5: "44466", 4: "3333" }[tabs.length]; if (w) page.querySelectorAll(".sh-tabs button").forEach((b, i) => { b.style.gridColumn = "span " + w[i]; });
       page.querySelector(".sh-back").addEventListener("click", close);
       page.querySelector(".sh-tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (b && b.dataset.t !== tab) show(b.dataset.t); });
       watch.observe(document.getElementById("sheet-body"), { childList: true });
@@ -131,7 +135,7 @@
       // a step in the phone's history (pv = "closes itself", so swipe-back.js and the Android ◀ button leave it to us)
       try { history.pushState({ ltShop: 1, pv: 1 }, ""); } catch {}
     }
-    show(k || "coins"); balance(); markNewIds();
+    show(!k ? "coins" : page.querySelector(`.sh-tabs [data-t="${k}"]`) ? k : page.querySelector(".sh-tabs button").dataset.t); balance(); markNewIds();
   }
   // 🟢 a dot on the "VIP ID" tab while the admin's new IDs (last 7 days, update-63) are for sale
   async function markNewIds() {

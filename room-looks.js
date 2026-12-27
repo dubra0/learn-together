@@ -35,7 +35,7 @@
     ["n_rain", "#0a0e20,#2a2230 60%,#141018", "City rain", "بارانی شار", "مطر المدينة"], ["n_clouds", "#1c2458,#c86a4c 50%,#6a4058", "Above the clouds", "سەرووی هەورەکان", "فوق الغيوم"],
     ["n_silk", "#3a0410,#8a0c20 50%,#2a0208", "Ruby silk", "ئاوریشمی یاقووت", "حرير ياقوتي"], ["n_galaxy", "#04040c,#241a34 50%,#04040c", "Milky Way", "کاکێشان", "درب التبانة"],
   ];
-  const CITY_PRICE = 8000;   // the server has the real price (update-69); this is only what the button shows
+  const CITY_PRICE = 8000;   // the first price; the owner's own one comes from the admin page (coin-prices.js)
   Object.assign(W2.en, { rl_t_c: "Cities", rl_t_g: "Pink", rl_t_n: "Nature", rl_t_o: "Colours" });
   Object.assign(W2.ckb, { rl_t_c: "شارەکان", rl_t_g: "کچانە", rl_t_n: "سروشت", rl_t_o: "ڕەنگەکان" });
   Object.assign(W2.ar, { rl_t_c: "المدن", rl_t_g: "وردي", rl_t_n: "الطبيعة", rl_t_o: "الألوان" });
@@ -71,6 +71,13 @@
   const JADE_CSS = "radial-gradient(110% 55% at 50% 0%,#17473c 0%,#0f231e 45%,#050c0a 100%)";
   const owned = new Set(LOOKS.filter((l) => !l.price).map((l) => l.id));
   let ownedLoaded = false, shown = null, sendingPhoto = false;
+  // 🛍️ the owner's prices and what is hidden (a price of 0 = free for everybody)
+  const PAID = LOOKS.filter((l) => l.price).map((l) => [l, l.price]);
+  window.CoinPrices?.use((cp) => PAID.forEach(([l, first]) => {
+    l.price = cp.price("room", l.id, first); l.off = !cp.on("room", l.id);
+    if (!l.price && !l.off) { l.gift = true; owned.add(l.id); } else if (l.gift) { l.gift = false; owned.delete(l.id); ownedLoaded = false; }
+  }));
+  const shows = (l) => !l.off || owned.has(l.id);   // hidden ones only for the people who have them
   // the photo this person chose last ("" = none yet)
   function mine() {
     let id = ""; try { id = localStorage.getItem("lt-my-bg") || ""; } catch {}
@@ -156,9 +163,10 @@
   function refresh() { shown = null; sync(); }
   // buy with coins; { ok, coins } (coins = what is left, null if unknown)
   async function buy(id) {
-    const { data, error } = await sb.rpc("buy_room_look", { p_look: id });
+    const args = { p_look: id }, { data, error } = await sb.rpc("buy_room_look", window.CoinPrices?.seen(args, byId(id)?.price) || args);
     const r = Array.isArray(data) ? data[0] : null;
     if (error || !r) { toast(t("error") + (error?.message || "")); return { ok: false, coins: null }; }
+    if (await window.CoinPrices?.moved(r.o_status)) return { ok: false, coins: r.o_coins };
     const ok = r.o_status === "ok" || r.o_status === "owned";
     if (!ok) { toast(r.o_status === "no_coins" ? t("rl_noCoins") : t("error") + r.o_status); return { ok, coins: r.o_coins }; }
     owned.add(id);
@@ -203,12 +211,13 @@
     };
     const draw = () => {
       pos = panel.querySelector(".rl-grid")?.scrollTop || 0;
+      if (!LOOKS.some((l) => tabOf(l) === tab && shows(l))) tab = "g";
       const my = mine(), look = byId(picked), have = !!look.photo || owned.has(picked), cur = (lk?.localParticipant?.attributes?.bg) || "jade";
       panel.innerHTML = `<div class="rl-grab"></div>
         <h2>${esc(t("rl_title"))} <span>${coins == null ? "" : "🪙 " + Number(coins).toLocaleString("en-US")}</span></h2>
         <div class="rl-own"><button type="button" data-gal>${GAL_ICON}<span>${esc(t("rl_gal"))}</span></button>${my ? `<button type="button" data-l="${my}" aria-pressed="${my === picked}"><img alt="" src="${esc(byId(my).photo)}"><span>${esc(t("rl_my"))}${my === cur ? " ✓" : ""}</span></button>` : ""}</div>
-        <div class="rl-tabs">${["c", "g", "n", "o"].map((k) => `<button type="button" data-t="${k}" aria-pressed="${k === tab}">${esc(t("rl_t_" + k))}</button>`).join("")}</div>
-        <div class="rl-grid">${LOOKS.filter((l) => tabOf(l) === tab).map((l) => `<button type="button" class="rl-bg" data-l="${l.id}" aria-pressed="${l.id === picked}">
+        <div class="rl-tabs">${["c", "g", "n", "o"].filter((k) => LOOKS.some((l) => tabOf(l) === k && shows(l))).map((k) => `<button type="button" data-t="${k}" aria-pressed="${k === tab}">${esc(t("rl_t_" + k))}</button>`).join("")}</div>
+        <div class="rl-grid">${LOOKS.filter((l) => tabOf(l) === tab && shows(l)).map((l) => `<button type="button" class="rl-bg" data-l="${l.id}" aria-pressed="${l.id === picked}">
           <span class="rl-th" style="background:${l.css || JADE_CSS}">${l.scene ? `<img class="rl-pic" alt="" ${pics[l.id] ? `src="${pics[l.id]}"` : "hidden"}>` : fxHtml(l, .22)}
             <span class="rl-tag ${l.price ? "" : "free"}">${l.price ? (owned.has(l.id) ? esc(t("rl_mine")) : "🪙 " + l.price.toLocaleString("en-US")) : esc(t("rl_free"))}</span>
             ${l.id === cur ? '<span class="rl-ok">✓</span>' : ""}${!owned.has(l.id) ? '<span class="rl-lock">🔒</span>' : ""}</span>
@@ -235,7 +244,7 @@
       });
     };
     draw();
-    await loadOwned();
+    await window.CoinPrices?.load(); await loadOwned();
     try { const w = typeof loadWallet === "function" ? await loadWallet() : null; coins = w ? Number(w.coins || 0) : null; } catch {}
     if (document.body.contains(sh)) draw();
   }

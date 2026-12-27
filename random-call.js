@@ -13,7 +13,7 @@
     en: { rc_card: "📞 Talk to someone new", rc_title: "📞 New friend",
       rc_heroT: "Talk to someone new", rc_online: "{n} people in calls now", rc_start: "📞 Start",
       rc_free: "🆓 Free", rc_freeBig: "30 min", rc_freeSub: "a day", rc_pro: "⭐ Premium", rc_proBig: "5 hours", rc_proSub: "a day · 15,000 🪙 / month",
-      rc_tab: "Call", rc_today: "Today", rc_leftBig: "⏳ {n} min left", rc_plus5: "➕ 5 min · 500 🪙", rc_buyPro: "⭐ Premium · 15,000 🪙", rc_coins: "🪙 Your coins: {n}", rc_rules18: "🔞 18+ only",
+      rc_tab: "Call", rc_today: "Today", rc_leftBig: "⏳ {n} min left", rc_plus5: "➕ 5 min", rc_buyPro: "⭐ Premium · 15,000 🪙", rc_coins: "🪙 Your coins: {n}", rc_rules18: "🔞 18+ only",
       rc_searching: "Looking for someone…", rc_cancel: "Cancel",
       rc_topic: "💡 Something to talk about", rc_topicNext: "🔄 Another topic", rc_mic: "Mic", rc_speaker: "Sound", rc_gift: "Gift", rc_follow: "Follow",
       rc_next: "⏭️ Someone else", rc_end: "📵 End", rc_report: "🚩 Report", rc_block: "⛔ Block", rc_talked: "Talked for {t}", rc_how: "How was it?",
@@ -26,7 +26,7 @@
     ckb: { rc_card: "📞 قسە لەگەڵ کەسێکی نوێ", rc_title: "📞 هاوڕێی نوێ",
       rc_heroT: "قسە لەگەڵ کەسێکی نوێ بکە", rc_online: "{n} کەس ئێستا لە پەیوەندیدان", rc_start: "📞 دەست پێبکە",
       rc_free: "🆓 بەخۆڕایی", rc_freeBig: "30 خولەک", rc_freeSub: "ڕۆژانە", rc_pro: "⭐ Premium", rc_proBig: "5 کاتژمێر", rc_proSub: "ڕۆژانە · 15,000 🪙 لە مانگێکدا",
-      rc_tab: "پەیوەندی", rc_today: "ئەمڕۆ", rc_leftBig: "⏳ {n} خولەکت ماوە", rc_plus5: "➕ 5 خولەک · 500 🪙", rc_buyPro: "⭐ Premium · 15,000 🪙", rc_coins: "🪙 سکەکانت: {n}", rc_rules18: "🔞 تەنها بۆ ١٨ ساڵ بەسەرەوە",
+      rc_tab: "پەیوەندی", rc_today: "ئەمڕۆ", rc_leftBig: "⏳ {n} خولەکت ماوە", rc_plus5: "➕ 5 خولەک", rc_buyPro: "⭐ Premium · 15,000 🪙", rc_coins: "🪙 سکەکانت: {n}", rc_rules18: "🔞 تەنها بۆ ١٨ ساڵ بەسەرەوە",
       rc_searching: "دەگەڕێین بۆ کەسێک…", rc_cancel: "پاشگەزبوونەوە",
       rc_topic: "💡 بابەتێک بۆ قسەکردن", rc_topicNext: "🔄 بابەتێکی تر", rc_mic: "مایک", rc_speaker: "دەنگ", rc_gift: "دیاری", rc_follow: "فۆڵۆو",
       rc_next: "⏭️ کەسێکی تر", rc_end: "📵 کۆتایی", rc_report: "🚩 ڕاپۆرت", rc_block: "⛔ بلۆک", rc_talked: "ماوەی قسەکردن: {t}", rc_how: "چۆن بوو؟",
@@ -39,7 +39,7 @@
     ar: { rc_card: "📞 تحدث مع شخص جديد", rc_title: "📞 صديق جديد",
       rc_heroT: "تحدث مع شخص جديد", rc_online: "{n} شخص في مكالمات الآن", rc_start: "📞 ابدأ",
       rc_free: "🆓 مجاني", rc_freeBig: "30 دقيقة", rc_freeSub: "يومياً", rc_pro: "⭐ Premium", rc_proBig: "5 ساعات", rc_proSub: "يومياً · 15,000 🪙 شهرياً",
-      rc_tab: "اتصال", rc_today: "اليوم", rc_leftBig: "⏳ بقي {n} دقيقة", rc_plus5: "➕ 5 دقائق · 500 🪙", rc_buyPro: "⭐ Premium · 15,000 🪙", rc_coins: "🪙 عملاتك: {n}", rc_rules18: "🔞 لمن هم فوق 18 فقط",
+      rc_tab: "اتصال", rc_today: "اليوم", rc_leftBig: "⏳ بقي {n} دقيقة", rc_plus5: "➕ 5 دقائق", rc_buyPro: "⭐ Premium · 15,000 🪙", rc_coins: "🪙 عملاتك: {n}", rc_rules18: "🔞 لمن هم فوق 18 فقط",
       rc_searching: "نبحث عن شخص…", rc_cancel: "إلغاء",
       rc_topic: "💡 موضوع للحديث", rc_topicNext: "🔄 موضوع آخر", rc_mic: "الميكروفون", rc_speaker: "الصوت", rc_gift: "هدية", rc_follow: "متابعة",
       rc_next: "⏭️ شخص آخر", rc_end: "📵 إنهاء", rc_report: "🚩 إبلاغ", rc_block: "⛔ حظر", rc_talked: "مدة الحديث: {t}", rc_how: "كيف كانت؟",
@@ -217,7 +217,7 @@ function rcEl() {
     <button type="button" class="btn big" id="rc-again">${esc(t("rc_new"))}</button>
     <button type="button" class="btn line" id="rc-home">${esc(t("rc_back"))}</button>
   </div>`;
-  document.body.appendChild(el);
+  document.body.appendChild(el); rcPrices(); window.CoinPrices?.load();
   window.MePlus?.callPrefs(el); // 👨 / 👩: who I am and who I want to talk with (⭐ Premium)
 
   const q = (s) => el.querySelector(s);
@@ -267,6 +267,17 @@ function rcEl() {
   el.addEventListener("click", (e) => { const b = e.target.closest("[data-rcbuy]"); if (!b) return; if (b.dataset.rcbuy === "premium" && window.ProPass) ProPass.open("call"); else rcBuy(b.dataset.rcbuy); });
   return el;
 }
+// 🛍️ the owner's prices on this page (coin-prices.js, pro.js), now and when they change; what is hidden has no button
+const rcFive = () => window.CoinPrices?.price("pass", "plus5", 500) ?? 500;
+function rcPrices() {
+  const el = document.getElementById("rcall"); if (!el) return;
+  const c = rcFive(), five = window.CoinPrices?.on("pass", "plus5") !== false, pro = window.ProPass?.sells?.("call") !== false;
+  el.querySelectorAll('[data-rcbuy="plus5"]').forEach((b) => { b.textContent = `${t("rc_plus5")} · ${c ? rcFmt(c) + " 🪙" : t("cx_free")}`; b.style.display = five ? "" : "none"; });
+  el.querySelectorAll('[data-rcbuy="premium"]').forEach((b) => { b.style.display = pro ? "" : "none"; });
+  const s = el.querySelector(".plan.pro span:last-child"); if (s) s.textContent = t("rc_proSub");
+  const p = el.querySelector(".plan.pro"); if (p) { p.style.display = pro ? "" : "none"; p.previousElementSibling.style.gridColumn = pro ? "" : "1 / -1"; }
+}
+document.addEventListener("coin-prices", rcPrices);
 function rcView(name) { if (name === "start" || name === "done") rcDropMic(); const el = rcEl(); el.querySelectorAll(".rc-v").forEach((v) => (v.hidden = v.id !== "rc-" + name)); }
 
 async function openRandomCall() {
@@ -311,9 +322,10 @@ function rcPaintStatus() {
 }
 
 async function rcBuy(what) {
-  const { data, error } = await sb.rpc("rc_buy", { p_what: what });
+  const args = { p_what: what }, { data, error } = await sb.rpc("rc_buy", (what === "plus5" && window.CoinPrices?.seen(args, rcFive())) || args);
   if (error) return toast(t("error") + error.message);
   const r = Array.isArray(data) ? data[0] : data;
+  if (await window.CoinPrices?.moved(r?.o_status)) return;
   if (r?.o_status === "no_coins") {
     toast(t("rc_noCoins"));
     if (typeof openWallet === "function") setTimeout(openWallet, 600);

@@ -47,6 +47,8 @@
     ["xorbit", 3999, "گەردوون", "Universe", "الكون"], ["xnight", 3999, "باڵی شەو", "Night wings", "أجنحة الليل"], ["xlights", 3999, "چرای ئاهەنگ", "Party lights", "أضواء الحفل"], ["xbaroque", 3999, "زێڕی کۆشک", "Palace gold", "ذهب القصر"],
     ["xbraid", 3999, "پەتی گەوهەر", "Jewel braid", "ضفيرة الجواهر"], ["xpome", 3999, "هەناری کوردی", "Kurdish pomegranate", "الرمان الكردي"], ["xwheat", 3999, "گوڵەگەنم", "Wheat", "سنابل القمح"], ["xnorth", 3999, "ئەستێرەی باکوور", "North star", "نجم الشمال"], ["xchain", 3999, "زنجیری زێڕ", "Gold chain", "السلسلة الذهبية"],
   ].map(([id, price, ckb, en, ar]) => ({ id, price: LUX.has(id) ? 4999 : price, def: 0, jewel: true, ckb, en, ar }));
+  // 🛍️ the owner's prices and what is hidden come from the admin page (coin-prices.js); the numbers above are the first ones
+  window.CoinPrices?.use((cp) => [...JEWELS, ...DESIGNS].forEach((d) => { d.first ??= d.price; d.price = cp.price("frame", d.id, d.first); d.off = !cp.on("frame", d.id); }));
   const isJewel = (code) => typeof code === "string" && code[0] === "x";
   const L3 = (ckb, en, ar) => { const l = typeof lang !== "undefined" ? lang : document.documentElement.lang; return l === "ar" ? ar : l === "ckb" || !l ? ckb : en; };
   const byId = (id) => JEWELS.find((d) => d.id === id) || DESIGNS.find((d) => d.id === id);
@@ -337,11 +339,13 @@
   async function openShop() {
     document.getElementById("vf-shop")?.remove();
     if (!ownedLoaded) loadMine();
-    let pick = (myFrame && byId(myFrame.split(":")[0])) ? myFrame : "xskull:0", coins = null;
+    const first = () => (JEWELS.find((d) => !d.off) || JEWELS[0]).id + ":0", tag = (n) => (n ? "🪙 " + n.toLocaleString("en-US") : L3("بەخۆڕایی", "Free", "مجاني"));
+    window.CoinPrices?.load();
+    let pick = (myFrame && byId(myFrame.split(":")[0])) ? myFrame : first(), coins = null;
     const card = (d) => `<button type="button" class="vf-card" data-d="${d.id}" aria-label="${esc(d.jewel ? L3(d.ckb, d.en, d.ar) : "VIP " + (d.lv || ""))}">
       <span class="vf-logo"></span><small class="vf-price"></small>${owned.has(d.id) ? `<span class="vf-own">✓</span>` : ""}</button>`;
-    const prices = () => el.querySelectorAll(".vf-card").forEach((b) => { const id = b.dataset.d; b.querySelector(".vf-price").textContent = owned.has(id) ? L3("✓ هی تۆیە", "✓ Yours", "✓ لك") : "🪙 " + byId(id).price.toLocaleString("en-US"); });
-    const part = (title, list) => `<h3>${esc(title)}</h3><div class="vf-grid">${list.map(card).join("")}</div>`;
+    const prices = () => el.querySelectorAll(".vf-card").forEach((b) => { const id = b.dataset.d; b.querySelector(".vf-price").textContent = owned.has(id) ? L3("✓ هی تۆیە", "✓ Yours", "✓ لك") : tag(byId(id).price); });
+    const part = (title, list) => !list.length ? "" : `<h3>${esc(title)}</h3><div class="vf-grid">${list.map(card).join("")}</div>`;
     const el = document.createElement("div"); el.id = "vf-shop";
     el.innerHTML = `<div class="vf-back"></div><div class="vf-panel" role="dialog" aria-label="${esc(t("vf_title"))}">
       <div class="vf-grab"></div>
@@ -352,9 +356,9 @@
       <b class="vf-name"></b>
       <div class="vf-acts"></div>
       <div class="vf-colbox"><h3>${esc(t("vf_colours"))}</h3><div class="vf-cols"></div></div>
-      ${part(L3("💀 ترسناک", "💀 Scary", "💀 مخيفة"), JEWELS.slice(0, 2))}
-      ${part(L3("🦁 ئاژەڵەکان", "🦁 Animals", "🦁 الحيوانات"), JEWELS.slice(2, 12))}
-      ${part(L3("💎 گەوهەرەکان", "💎 Jewels", "💎 الجواهر"), JEWELS.slice(12))}
+      ${part(L3("💀 ترسناک", "💀 Scary", "💀 مخيفة"), JEWELS.slice(0, 2).filter((d) => !d.off))}
+      ${part(L3("🦁 ئاژەڵەکان", "🦁 Animals", "🦁 الحيوانات"), JEWELS.slice(2, 12).filter((d) => !d.off))}
+      ${part(L3("💎 گەوهەرەکان", "💎 Jewels", "💎 الجواهر"), JEWELS.slice(12).filter((d) => !d.off))}
       <div class="vf-colbox vf-old" hidden></div></div>
       <div class="vf-page" data-page="talk" hidden></div></div>`;
     document.body.appendChild(el);
@@ -371,7 +375,7 @@
 
     // the 14 old frames are not sold any more (the owner's choice); a person who bought one still finds it here
     function oldOnes() {
-      const box = el.querySelector(".vf-old"), list = DESIGNS.filter((d) => owned.has(d.id)); if (!list.length || box.firstElementChild) return;
+      const box = el.querySelector(".vf-old"), list = [...DESIGNS, ...JEWELS.filter((d) => d.off)].filter((d) => owned.has(d.id) && !el.querySelector(`.vf-card[data-d="${d.id}"]`)); if (!list.length || box.firstElementChild) return;
       box.innerHTML = part(L3("👑 چوارچێوە کۆنەکانی خۆت", "👑 Your older frames", "👑 إطاراتك القديمة"), list); box.hidden = false; fillGallery(box);
     }
     function fillGallery(root) {
@@ -401,22 +405,23 @@
       const acts = el.querySelector(".vf-acts");
       acts.innerHTML = have
         ? `<button type="button" class="vf-btn" ${wearing ? "disabled" : ""}>${esc(wearing ? t("vf_wearing") : t("vf_wear"))}</button>${myFrame ? `<button type="button" class="vf-btn ghost" data-off="1">${esc(t("vf_off"))}</button>` : ""}`
-        : `<button type="button" class="vf-btn" ${coins != null && coins < info.price ? "disabled" : ""}>${esc(coins != null && coins < info.price ? t("vf_noCoins") : t("vf_buy", { n: info.price.toLocaleString("en-US") }))}</button>`;
+        : `<button type="button" class="vf-btn" ${coins != null && coins < info.price ? "disabled" : ""}>${esc(coins != null && coins < info.price ? t("vf_noCoins") : info.price ? t("vf_buy", { n: info.price.toLocaleString("en-US") }) : t("cx_get"))}</button>`;
       acts.querySelector(".vf-btn:not([data-off])").addEventListener("click", (e) => (have ? wear(pick, e.currentTarget) : buy(d, e.currentTarget)));
       acts.querySelector("[data-off]")?.addEventListener("click", (e) => wear(null, e.currentTarget));
     }
     async function buy(d, btn) {
       btn.disabled = true;
-      const { data, error } = await sb.rpc("buy_vip_frame", { p_design: d });
+      const args = { p_design: d }, { data, error } = await sb.rpc("buy_vip_frame", window.CoinPrices?.seen(args, byId(d).price) || args);
       const r = Array.isArray(data) ? data[0] : null;
       if (error || !r) { btn.disabled = false; return toast(t("error") + (error?.message || "")); }
-      coins = Number(r.o_coins); showCoins();
+      if (r.o_coins != null) { coins = Number(r.o_coins); showCoins(); }
+      if (await window.CoinPrices?.moved(r.o_status)) return draw();
       if (r.o_status === "no_coins") { draw(); return toast(t("vf_noCoins")); }
       if (r.o_status !== "ok" && r.o_status !== "owned") { draw(); return toast(t("error") + r.o_status); }
       owned.add(d); if (typeof W !== "undefined" && W.wallet) W.wallet.coins = coins;
       el.querySelector(`.vf-card[data-d="${d}"]`)?.insertAdjacentHTML("beforeend", `<span class="vf-own">✓</span>`);
       toast(byId(d).jewel ? L3("✓ چوارچێوەکە هی تۆیە", "✓ The frame is yours", "✓ الإطار لك") : t("vf_bought"));
-      await wear(pick, null);
+      draw(); await wear(pick, null);
     }
     async function wear(code, btn) {
       if (btn) btn.disabled = true;
@@ -427,6 +432,14 @@
       draw(); schedule();
     }
     function showCoins() { const c = el.querySelector("#vf-coins"); if (c) c.textContent = coins == null ? "" : "🪙 " + Number(coins).toLocaleString("en-US"); }
+    // 🛍️ the owner changed a price or hid something while this page is open
+    const again = () => {
+      if (!el.isConnected) return document.removeEventListener("coin-prices", again);
+      el.querySelectorAll(".vf-card").forEach((b) => { const d = byId(b.dataset.d); b.style.display = d.off && !owned.has(d.id) ? "none" : ""; });
+      const d = byId(pick.split(":")[0]); if (d.off && !owned.has(d.id)) pick = first();
+      draw();
+    };
+    document.addEventListener("coin-prices", again);
     draw(true); fillGallery(el); oldOnes();   // the big preview and its colours are drawn first, then the gallery
     try { const w = typeof loadWallet === "function" ? await loadWallet() : null; coins = w ? Number(w.coins || 0) : null; } catch {}
     if (!ownedLoaded) await loadMine();

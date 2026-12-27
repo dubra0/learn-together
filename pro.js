@@ -11,8 +11,8 @@
    ===================================================================== */
 "use strict";
 (() => {
-  // shown here; the server charges its own numbers (rc_buy in update-68): change both together
-  const PRICE = { badge: [5000, 50000], room: [5000, 50000], call: [5000, 50000] };   // [month, year]
+  // the first prices; the owner's own ones (and what is hidden) come from the admin page: coin-prices.js, update-78
+  const PRICE = { badge: [5000, 50000], room: [5000, 50000], call: [5000, 50000] }, OFF = { badge: [false, false], room: [false, false], call: [false, false] };   // [month, year]
   const FULL = 86400, WARN = 900;
   const TXT = {
     en: { sh_badge: "Verified", sh_room: "Rooms", sh_call: "Calls", pp_cart: "Shop",
@@ -21,7 +21,7 @@
       pp_buy: "Buy · {n} 🪙", pp_later: "Later", pp_until: "Yours until {d}", pp_ok: "✅ It's yours now", pp_noCoins: "🪙 Not enough coins",
       pp_warn: "⏳ Only 15 minutes left on the mic today", pp_over: "Your 60 minutes on the mic for today are used up. You can keep listening for free. New minutes at {h}.",
       pp_callWarn: "⏳ Only 2 minutes left", pp_left: "{n} minutes left on the mic today", pp_close: "Close",
-      rc_freeBig: "12 min", rc_pro: "📞 Calls", rc_proBig: "No limit", rc_proSub: "5,000 🪙 a month · 50,000 🪙 a year", rc_buyPro: "∞ No limit",
+      rc_freeBig: "12 min", rc_pro: "📞 Calls", rc_proBig: "No limit", rc_proSub: "{m} a month · {y} a year", rc_buyPro: "∞ No limit",
       rc_dayOver: "⏱️ Your 12 minutes for today are used up",
       rc_proOn: "∞ No limit until {d}", rc_noLimit: "No limit", mp_proOnly: "⭐ Choosing men or women comes with 📞 Calls without a limit" },
     ckb: { sh_badge: "نیشانە", sh_room: "ژوور", sh_call: "پەیوەندی", pp_cart: "سەبەتە",
@@ -30,7 +30,7 @@
       pp_buy: "کڕین · {n} 🪙", pp_later: "دواتر", pp_until: "هی تۆیە تا {d}", pp_ok: "✅ ئێستا هی تۆیە", pp_noCoins: "🪙 کۆینت بەس نییە",
       pp_warn: "⏳ ئەمڕۆ تەنها 15 خولەکت ماوە لەسەر مایک", pp_over: "60 خولەکی ئەمڕۆت لەسەر مایک تەواو بوو. هێشتا دەتوانیت بەخۆڕایی گوێ بگریت. خولەکی نوێ: کاتژمێر {h}.",
       pp_callWarn: "⏳ تەنها 2 خولەک ماوە", pp_left: "ئەمڕۆ {n} خولەکی ماوە لەسەر مایک", pp_close: "داخستن",
-      rc_freeBig: "12 خولەک", rc_pro: "📞 پەیوەندی", rc_proBig: "بێ سنوور", rc_proSub: "مانگێک 5,000 🪙 · ساڵێک 50,000 🪙", rc_buyPro: "∞ بێ سنوور",
+      rc_freeBig: "12 خولەک", rc_pro: "📞 پەیوەندی", rc_proBig: "بێ سنوور", rc_proSub: "مانگێک {m} · ساڵێک {y}", rc_buyPro: "∞ بێ سنوور",
       rc_dayOver: "⏱️ 12 خولەکی ئەمڕۆت تەواو بوو",
       rc_proOn: "∞ بێ سنوور تا {d}", rc_noLimit: "بێ سنوور", mp_proOnly: "⭐ هەڵبژاردنی پیاو یان ئافرەت لەگەڵ 📞 پەیوەندیی بێ سنوورە" },
     ar: { sh_badge: "التوثيق", sh_room: "الغرف", sh_call: "المكالمات", pp_cart: "المتجر",
@@ -39,7 +39,7 @@
       pp_buy: "شراء · {n} 🪙", pp_later: "لاحقاً", pp_until: "لك حتى {d}", pp_ok: "✅ أصبحت لك الآن", pp_noCoins: "🪙 عملاتك لا تكفي",
       pp_warn: "⏳ بقي لك 15 دقيقة فقط على المايك اليوم", pp_over: "انتهت دقائقك الستون على المايك اليوم. يمكنك الاستماع مجاناً. دقائق جديدة الساعة {h}.",
       pp_callWarn: "⏳ بقيت دقيقتان فقط", pp_left: "بقي {n} دقيقة على المايك اليوم", pp_close: "إغلاق",
-      rc_freeBig: "12 دقيقة", rc_pro: "📞 المكالمات", rc_proBig: "بلا حدود", rc_proSub: "5,000 🪙 شهرياً · 50,000 🪙 سنوياً", rc_buyPro: "∞ بلا حدود",
+      rc_freeBig: "12 دقيقة", rc_pro: "📞 المكالمات", rc_proBig: "بلا حدود", rc_proSub: "{m} شهرياً · {y} سنوياً", rc_buyPro: "∞ بلا حدود",
       rc_dayOver: "⏱️ انتهت دقائقك الـ12 لليوم",
       rc_proOn: "∞ بلا حدود حتى {d}", rc_noLimit: "بلا حدود", mp_proOnly: "⭐ اختيار الرجال أو النساء يأتي مع 📞 المكالمات بلا حدود" },
   };
@@ -47,6 +47,17 @@
     for (const [l, o] of Object.entries(TXT)) if (I18N[l]) Object.assign(I18N[l], o);
     for (const l of Object.keys(I18N)) for (const [k, v] of Object.entries(TXT.en)) if (!(k in I18N[l])) I18N[l][k] = v;
   } catch {}
+  // 🛍️ the prices, and the line with them on the 📞 page (random-call.js)
+  const BASE = Object.fromEntries(Object.entries(PRICE).map(([k, v]) => [k, [...v]])), KEYS = ["month", "year"];
+  function prices(cp) {
+    if (cp) for (const k of Object.keys(PRICE)) KEYS.forEach((p, i) => { PRICE[k][i] = cp.price("pass", `${k}_${p}`, BASE[k][i]); OFF[k][i] = !cp.on("pass", `${k}_${p}`); });
+    try {
+      for (const l of Object.keys(I18N)) {
+        const say = (n) => (n ? fmt(n) + " 🪙" : TXT[l] ? I18N[l].cx_free : I18N.en.cx_free), [m, y] = PRICE.call;
+        I18N[l].rc_proSub = (TXT[l] || TXT.en).rc_proSub.split(" · ").filter((_, i) => !OFF.call[i]).join(" · ").replace("{m}", say(m)).replace("{y}", say(y));
+      }
+    } catch {}
+  }
 
   const PATH = "M12 1.6l2.5 1.9 3.1-.4 1.2 2.9 2.7 1.6-.5 3.1L22.4 12l-1.4 2.8.5 3.1-2.7 1.6-1.2 2.9-3.1-.4L12 22.4l-2.5-1.9-3.1.4-1.2-2.9-2.7-1.6.5-3.1L1.6 12 3 9.2l-.5-3.1 2.7-1.6 1.2-2.9 3.1.4z";
   // the big picture on each page: the blue tick (same blue as next to names), a gold microphone, a gold phone
@@ -82,6 +93,7 @@
   .pp-top > svg.blue{filter:drop-shadow(0 10px 22px rgba(29,155,240,.4))}
   .pp-name{display:inline-flex;align-items:center;gap:4px;margin-top:8px;padding:8px 18px;border-radius:999px;background:rgba(127,127,127,.14);font-weight:800;font-size:1.05rem}
   .pp-plans{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+  .pp-plans.one{grid-template-columns:1fr}
   .pp-plans button{position:relative;display:grid;gap:2px;padding:18px 6px 13px;border-radius:20px;border:1.5px solid rgba(245,201,90,.25);background:rgba(255,255,255,.05);color:inherit;font:inherit;text-align:center;cursor:pointer}
   .pp-plans button[aria-pressed="true"]{border-color:#f5c95a;background:rgba(245,201,90,.15)}
   .pp-plans b{font-size:1.3rem;font-weight:900;font-variant-numeric:tabular-nums}.pp-plans small{opacity:.75}
@@ -96,6 +108,7 @@
   document.head.appendChild(css);
 
   const fmt = (n) => Number(n || 0).toLocaleString("en-US");
+  if (window.CoinPrices) CoinPrices.use(prices); else prices();
   const mins = (s) => Math.ceil(Math.max(0, s) / 60);
   const row = (d) => (Array.isArray(d) ? d[0] : d);
   const today = () => new Date().toISOString().slice(0, 10);
@@ -226,14 +239,15 @@
   }, true);
 
   /* ---------- one page for each thing: kind = "badge" | "room" | "call" (in the shop, and as a sheet) ---------- */
+  const buyText = (n) => (n ? t("pp_buy", { n: fmt(n) }) : t("cx_get")), tag = (n) => (n ? fmt(n) + " 🪙" : t("cx_free"));
   function html(kind, sub, sheet) {
-    const [m, y] = PRICE[kind];
+    const [m, y] = PRICE[kind], [noM, noY] = OFF[kind], cheaper = !noM && m > 0 && y < m * 12, two = Math.abs(12 - y / m - 2) < .01;   // the year next to twelve months
     // ✔️ shows how it will look: my own name with the tick
     const name = kind === "badge" ? `<span class="pp-name" dir="auto">${esc((typeof profile !== "undefined" && profile?.name) || t("guest"))}${VF_SVG}</span>` : "";
     return `<div class="pp-box"><div class="pp-top">${big(kind)}<h2>${esc(t(`pp_${kind}_t`))}</h2>${sub ? `<p>${esc(sub)}</p>` : ""}${name}<span class="pp-on" hidden></span></div>
-      <div class="pp-plans"><button type="button" data-plan="month" aria-pressed="false"><span>${esc(t("pp_month"))}</span><b>${fmt(m)} 🪙</b><small>${esc(t("pp_days"))}</small></button>
-        <button type="button" data-plan="year" aria-pressed="true"><em>${esc(t("pp_free2"))}</em><span>${esc(t("pp_year"))}</span><b>${fmt(y)} 🪙</b><small>${esc(t("pp_instead", { n: fmt(m * 12) }))}</small></button></div>
-      <button type="button" class="pp-buy">${esc(t("pp_buy", { n: fmt(y) }))}</button>
+      ${noM && noY ? "" : `<div class="pp-plans${noM || noY ? " one" : ""}">${noM ? "" : `<button type="button" data-plan="month" aria-pressed="${noY}"><span>${esc(t("pp_month"))}</span><b>${esc(tag(m))}</b><small>${esc(t("pp_days"))}</small></button>`}
+        ${noY ? "" : `<button type="button" data-plan="year" aria-pressed="true">${cheaper ? `<em>${esc(two ? t("pp_free2") : `−${Math.round((1 - y / (m * 12)) * 100)}%`)}</em>` : ""}<span>${esc(t("pp_year"))}</span><b>${esc(tag(y))}</b>${cheaper ? `<small>${esc(t("pp_instead", { n: fmt(m * 12) }))}</small>` : ""}</button>`}</div>
+      <button type="button" class="pp-buy">${esc(buyText(noY ? m : y))}</button>`}
       ${sheet ? `<button type="button" class="pp-no">${esc(t("pp_later"))}</button>` : ""}</div>`;
   }
   async function until(box, kind) {
@@ -243,21 +257,26 @@
       if (on && d && d > new Date()) { on.textContent = t("pp_until", { d: d.toLocaleDateString("en-GB") }); on.hidden = false; }
     } catch {}
   }
-  function wire(box, kind) {
-    let plan = "year";
+  let again = null;   // 🛍️ the owner changed a price: the page that is open is drawn again
+  document.addEventListener("coin-prices", () => again?.());
+  function wire(box, kind, sub, sheet) {
+    let plan = OFF[kind][1] ? "month" : "year";
     const buyBtn = box.querySelector(".pp-buy");
+    again = () => { again = null; const p = box.isConnected && box.parentElement; if (!p) return; box.outerHTML = html(kind, sub, sheet); wire(p.querySelector(".pp-box"), kind, sub, sheet); };
+    window.CoinPrices?.load();
     box.querySelectorAll("[data-plan]").forEach((b) => b.addEventListener("click", () => {
       plan = b.dataset.plan;
       box.querySelectorAll("[data-plan]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-      buyBtn.textContent = t("pp_buy", { n: fmt(PRICE[kind][plan === "year" ? 1 : 0]) });
+      buyBtn.textContent = buyText(PRICE[kind][plan === "year" ? 1 : 0]);
     }));
     box.querySelector(".pp-no")?.addEventListener("click", closeSheet);
-    buyBtn.addEventListener("click", async () => {
+    buyBtn?.addEventListener("click", async () => {
       buyBtn.disabled = true;
       try {
-        const { data, error } = await sb.rpc("rc_buy", { p_what: `${kind}_${plan}` });
+        const args = { p_what: `${kind}_${plan}` }, { data, error } = await sb.rpc("rc_buy", window.CoinPrices?.seen(args, PRICE[kind][plan === "year" ? 1 : 0]) || args);
         const r = row(data);
         if (error) return toast(t("error") + error.message);
+        if (await window.CoinPrices?.moved(r?.o_status)) return;
         if (r?.o_status === "no_coins") {
           toast(t("pp_noCoins"));
           if (!box.closest("#lt-shop")) closeSheet();
@@ -282,15 +301,16 @@
   }
   function open(kind, sub) {
     openSheet(html(kind, sub, true));
-    wire(document.querySelector("#sheet-body .pp-box"), kind);
+    wire(document.querySelector("#sheet-body .pp-box"), kind, sub, true);
   }
   // 🛍️ the shop's tabs ✔️ · 🎙️ · 📞
-  function render(box, kind) { if (!box) return; box.innerHTML = html(kind, "", false); wire(box.querySelector(".pp-box"), kind); }
+  function render(box, kind) { if (!box) return; box.innerHTML = html(kind, "", false); wire(box.querySelector(".pp-box"), kind, "", false); }
+  const sells = (kind) => !(OFF[kind][0] && OFF[kind][1]);   // shop.js: a tab only for what is for sale
 
   /* ---------- 🛒 the basket in the live room and on the 📞 page (random-call.js): opens what belongs there ---------- */
   const cartBtn = (label) => `<button type="button" class="pp-cart" data-ppcart="${label ? "call" : "room"}" aria-label="${esc(t("pp_cart"))}">${CART}${label ? `<span>${esc(t("pp_cart"))}</span>` : ""}</button>`;
   document.getElementById("room-share")?.insertAdjacentHTML("beforebegin", cartBtn(false));
   document.addEventListener("click", (e) => { const b = e.target.closest?.("[data-ppcart]"); if (!b) return; if (window.Shop) Shop.open(b.dataset.ppcart); else open(b.dataset.ppcart); });
 
-  window.ProPass = { open, render, paint, note, cartBtn };
+  window.ProPass = { open, render, paint, note, cartBtn, sells };
 })();

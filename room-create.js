@@ -66,10 +66,10 @@
     $("rc-l1").textContent = t("rc_scene"); $("rc-l2").textContent = t("rc_speak");
     $("rc-scenes").setAttribute("aria-label", t("rc_scene")); $("rc-langs").setAttribute("aria-label", t("language")); $("rc-levels").setAttribute("aria-label", t("level"));
     // the living scenes first (cities between the free ones), then the plain colours
-    const a = L.list.filter((x) => x.scene && !x.price), b = L.list.filter((x) => x.price && x.scene), mix = [];
+    const all = L.list.filter((x) => !x.off || L.owned.has(x.id)), a = all.filter((x) => x.scene && !x.price), b = all.filter((x) => x.price && x.scene), mix = [];
     ["n_sunset", "g_sakura", "n_moon", "g_sea", "n_dawn", "g_clouds"].reverse().forEach((id) => { const i = a.findIndex((x) => x.id === id); if (i >= 0) a.unshift(a.splice(i, 1)[0]); });
     while (a.length || b.length) { if (a.length) mix.push(a.shift()); if (b.length) mix.push(b.shift()); }
-    $("rc-scenes").innerHTML = `<button type="button" class="rc-sc" id="rc-gal"><span class="rc-th rc-plus">${L.galIcon}</span>${esc(t("rl_gal"))}</button>${myTile()}` + [...mix, ...L.list.filter((x) => !x.scene)].map((l) => `<button type="button" role="radio" class="rc-sc" data-v="${l.id}"><span class="rc-th" style="background:${l.css || L.jade}">${l.scene ? (L.pics[l.id] ? `<img alt="" src="${L.pics[l.id]}">` : "") : L.fxHtml(l, .18)}${l.price ? `<em data-p="${l.id}"><s class="rc-coin"></s>${num(l.price)}</em>` : ""}</span>${esc(plain(t("rl_" + l.id)).replace(/\s*👑$/, ""))}</button>`).join("");
+    $("rc-scenes").innerHTML = `<button type="button" class="rc-sc" id="rc-gal"><span class="rc-th rc-plus">${L.galIcon}</span>${esc(t("rl_gal"))}</button>${myTile()}` + [...mix, ...all.filter((x) => !x.scene)].map((l) => `<button type="button" role="radio" class="rc-sc" data-v="${l.id}"><span class="rc-th" style="background:${l.css || L.jade}">${l.scene ? (L.pics[l.id] ? `<img alt="" src="${L.pics[l.id]}">` : "") : L.fxHtml(l, .18)}${l.price ? `<em data-p="${l.id}"><s class="rc-coin"></s>${num(l.price)}</em>` : ""}</span>${esc(plain(t("rl_" + l.id)).replace(/\s*👑$/, ""))}</button>`).join("");
     $("rc-langs").innerHTML = Object.keys(LANGS).map((k) => `<button type="button" role="radio" class="rc-lg" data-v="${k}"><b>${GLYPH[k] || esc(own(k).slice(0, 2))}</b><span dir="auto">${esc(own(k).replace(/\s*\(.*\)/, ""))}</span></button>`).join("");
     $("rc-levels").innerHTML = Object.entries(LEVEL_CODES).map(([k, c]) => `<button type="button" role="radio" data-v="${k}"><b>${esc(plain(t(k)))}</b><small>${c}</small></button>`).join("");
   }
@@ -128,7 +128,7 @@
     for (const id of ["rc-scenes", "rc-langs"]) $(id).querySelector('[aria-checked="true"]')?.scrollIntoView({ inline: "center", block: "nearest" });
     $("rc-pick").scrollTop = 0;
     const had = last && !L.owned.has(last) ? last : "";
-    Promise.resolve(L.loadOwned()).then(() => { if (!opened) return; if (had && L.owned.has(had) && S.look === "n_sunset") S.look = had; draw(); }).catch(() => {});
+    Promise.resolve(window.CoinPrices?.load()).then(() => L.loadOwned()).then(() => { if (!opened) return; if (L.list.some((x) => x.off && L.owned.has(x.id))) build(); if (had && L.owned.has(had) && S.look === "n_sunset") S.look = had; draw(); }).catch(() => {});
     (async () => { try { const w = typeof loadWallet === "function" ? await loadWallet() : null; if (w && opened) { coins = Number(w.coins || 0); draw(); } } catch {} })();
   }
   function close() {
@@ -137,6 +137,7 @@
     $("rc-scene").innerHTML = "";
     if (lk && document.getElementById("screen-room").hidden) L.refresh();   // a live is minimized: give it its scene back
   }
+  document.addEventListener("coin-prices", () => { if (opened) { build(); draw(); fill(); } });   // 🛍️ the owner changed a price
   new MutationObserver(() => (scr.hidden ? close() : open())).observe(scr, { attributes: true, attributeFilter: ["hidden"] });
 
   /* ---------- choices ---------- */

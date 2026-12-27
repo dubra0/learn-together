@@ -38,14 +38,46 @@ th{color:var(--muted);font-weight:700;font-size:.78rem}
 code{direction:ltr;display:inline-block}
 .empty{text-align:center;padding:30px;color:var(--muted)}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+/* 🛍️ every coin price of the app */
+.ci-kinds{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.ci-kinds button{border:1.5px solid var(--line);border-radius:999px;min-height:42px;padding:0 14px;font:inherit;font-weight:700;font-size:.9rem;background:var(--card);color:var(--ink);cursor:pointer}
+.ci-kinds button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.ci-kinds .go{color:var(--brand);background:var(--soft);border-color:transparent}
+.ci-h{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin:22px 0 10px}
+.ci-h h2{margin:0}.ci-h h2 small{font-weight:600;color:var(--muted);font-size:.8rem}
+.ci-all{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ci-all input{width:150px;height:40px;padding:0 12px;direction:ltr;text-align:center}
+.ci-all .btn{height:40px;padding:0 12px}
+.ci-sub{margin:14px 0 8px;font-weight:700;color:var(--muted);font-size:.9rem}
+.ci-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.ci{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 12px;align-items:center;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:10px 12px}
+.ci.ch{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}.ci.bad{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
+.ci.off .ci-pic,.ci.off .ci-nm b{opacity:.4}
+.ci-pic{grid-row:span 3;width:72px;height:72px;border-radius:14px;display:grid;place-items:center;font-size:2rem;overflow:hidden;background:radial-gradient(circle at 50% 40%,#3a2348,#120a1c)}
+.ci-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.ci-nm{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.ci-nm b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ci-pr{position:relative}.ci-pr input{height:42px;padding:0 12px 0 40px;direction:ltr;text-align:left;font-weight:800;font-size:1.05rem;font-variant-numeric:tabular-nums}
+.ci-pr::before{content:"🪙";position:absolute;left:12px;top:50%;transform:translateY(-50%);pointer-events:none}
+.ci-in{display:flex;justify-content:space-between;gap:8px;font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.sw{position:relative;flex:none;width:46px;height:28px;margin:0;cursor:pointer}
+.sw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.sw i{position:absolute;inset:0;border-radius:99px;background:var(--muted);opacity:.45;pointer-events:none}
+.sw i::after{content:"";position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw input:checked + i{background:var(--ok);opacity:1}.sw input:checked + i::after{transform:translateX(-18px)}
+.sw input:focus-visible + i{outline:2px solid var(--brand);outline-offset:2px}
+.ci-bar{position:sticky;bottom:10px;z-index:5;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 14px;border-radius:16px;background:#1f1630;color:#fff;box-shadow:0 8px 26px rgba(0,0,0,.35);margin-top:14px}
+.ci-bar[hidden]{display:none}.ci-bar span{display:flex;gap:8px}
+details.ci-old{margin-top:16px}details.ci-old summary{cursor:pointer;font-weight:700;color:var(--muted);padding:8px 0}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>💰 بەڕێوەبردنی جزدان</h1>
-  <div class="muted">کۆدی شەحن، ڕاکێشانی پارە، ڕێکخستن و نرخی دیارییەکان</div>
+  <div class="muted">کۆدی شەحن، ڕاکێشانی پارە، ڕێکخستن و نرخی هەموو شتەکانی ئەپەکە</div>
   <div class="tabs" id="tabs">
     <button class="on" data-t="stats">📊 کورتە</button>
+    <button data-t="items">🛍️ نرخی هەموو شتەکان</button>
     <button data-t="apple">🍎 Apple</button>
     <button data-t="make">🪙 کۆین و کۆد</button>
     <button data-t="codes">🗂️ کۆدەکان</button>
@@ -76,10 +108,14 @@ const ST = { new: "نوێ", redeemed: "بەکارهاتوو", void: "هەڵوە�
   id_needed: "🪪 ناسنامە داواکراوە", id_review: "🔍 ناسنامە نێردرا" };
 let tab = "stats", settings = null;
 
-$("#tabs").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-t]"); if (!b) return;
-  tab = b.dataset.t; document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b)); load();
-});
+let unsaved = () => 0;   // 🛍️ how many prices are changed but not saved yet
+const ASK = "گۆڕانکارییەکانت پاشەکەوت نەکراون. بڕۆیت بەبێ پاشەکەوتکردن؟";
+function goTab(k) {
+  const b = document.querySelector(`#tabs [data-t="${k}"]`); if (!b || (unsaved() && !confirm(ASK))) return;
+  tab = k; document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b)); load();
+}
+$("#tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (b) goTab(b.dataset.t); });
+addEventListener("beforeunload", (e) => { if (unsaved()) { e.preventDefault(); e.returnValue = ""; } });
 
 async function start() {
   const { data: { session } } = await sb.auth.getSession();
@@ -88,7 +124,7 @@ async function start() {
   if (!ok) { $("#box").innerHTML = `<div class="card">⛔ تۆ بەڕێوەبەر نیت.</div>`; return; }
   const s = await sb.from("wallet_settings").select("*").eq("id", 1).maybeSingle();
   settings = s.data;
-  load();
+  if (/^#[a-z]+$/.test(location.hash) && document.querySelector(`#tabs [data-t="${location.hash.slice(1)}"]`)) goTab(location.hash.slice(1)); else load();   // admin-wallet.html#items
 }
 async function names(ids) {
   const list = [...new Set(ids.filter(Boolean))];
@@ -105,8 +141,9 @@ async function findPid(v) {
 }
 
 async function load() {
+  unsaved = () => 0;
   const box = $("#box"); box.innerHTML = `<div class="empty">…</div>`;
-  try { await ({ stats, apple, make, codes, payouts, settingsTab, prices, newgift, vipids, admins })[tab === "settings" ? "settingsTab" : tab](box); }
+  try { await ({ stats, items, apple, make, codes, payouts, settingsTab, prices, newgift, vipids, admins })[tab === "settings" ? "settingsTab" : tab](box); }
   catch (err) { box.innerHTML = `<div class="card">⚠️ ${esc(err.message || err)}</div>`; }
 }
 
@@ -624,6 +661,111 @@ async function vipids(box) {
     if (st !== "ok") return alert(NICE_MSG[st] || st);
     load();
   }));
+}
+
+/* 🛍️ every other coin price of the app in one place (table coin_items, update-78): price, for sale or hidden */
+const KINDS = [["frame", "👑", "چوارچێوەکان"], ["talk", "🎙️", "باکگراوندی قسەکردن"], ["room", "🏙️", "باکگراوندی ژوور"], ["chat", "💬", "باکگراوندی چات"], ["pass", "✔️", "نیشانە، ژوور، پەیوەندی"], ["cp", "💍", "ئەڵقەی CP"]];
+const LOOK = { "room:cafe": "linear-gradient(180deg,#6a4426,#24140c)", "room:galaxy": "radial-gradient(circle at 30% 30%,#7a5cff,transparent 70%),radial-gradient(circle at 80% 70%,#ff5fa2,transparent 70%),#07051a", "room:snow": "linear-gradient(180deg,#8fb0d2,#2c4566)",
+  "room:aurora": "radial-gradient(circle at 30% 30%,#2fd1b3,transparent 60%),radial-gradient(circle at 80% 60%,#7a5cff,transparent 60%),#041a1f", "room:gold": "radial-gradient(circle at 50% 20%,#ffd76a,transparent 75%),#3a2600",
+  "chat:gold": "radial-gradient(circle at 70% 20%,#a8812f,transparent 70%),#1a130a", "chat:ocean": "radial-gradient(circle at 30% 20%,#1f8f80,transparent 70%),#06243a", "chat:garden": "radial-gradient(circle at 20% 80%,#c25a86,transparent 65%),radial-gradient(circle at 80% 20%,#7a48c4,transparent 65%),#1a0f1e",
+  "chat:rose": "radial-gradient(circle at 50% 10%,#b3373c,transparent 75%),#2a0609", "chat:stars": "linear-gradient(180deg,#1c3a78,#050814)" };
+const digits = (s) => String(s).replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 1632).replace(/[۰-۹]/g, (c) => c.charCodeAt(0) - 1776).replace(/\D/g, "");
+let ciKind = "";
+async function items(box) {
+  const { data, error } = await sb.rpc("admin_coin_items");
+  if (error) { box.innerHTML = `<div class="card">${/could not find|does not exist|schema cache/i.test(error.message) ? "سەرەتا SQL ـی <b>update-78-coin-prices</b> لە Supabase Run بکە، پاشان ئەم پەڕەیە نوێ بکەرەوە." : esc(error.message)}</div>`; return; }
+  const all = (data || []).map((r) => ({ kind: r.o_kind, id: r.o_id, key: r.o_kind + ":" + r.o_id, name: r.o_name, grp: r.o_grp, sold: Number(r.o_sold), price: r.o_price, on: r.o_active, p0: r.o_price, on0: r.o_active }));
+  const byKey = new Map(all.map((i) => [i.key, i])), old = (i) => i.kind === "frame" && i.id[0] !== "x";
+  let scenes = {}; try { scenes = JSON.parse(localStorage.getItem("lt-rl-pics1") || "{}") || {}; } catch {}
+  const pic = (i) => i.kind === "frame" && !old(i) ? `<img alt="" loading="lazy" src="frame-pics/${esc(i.id)}.webp">` : i.kind === "talk" ? `<img alt="" loading="lazy" src="frame-pics/talk${esc(i.id)}.webp">`
+    : i.kind === "room" && scenes[i.id] ? `<img alt="" src="${esc(scenes[i.id])}">` : LOOK[i.key] ? "" : i.kind === "pass" ? { b: "✔️", r: "🎙️", c: "📞", p: "➕" }[i.id[0]] : KINDS.find((k) => k[0] === i.kind)?.[1] || "🪙";
+  const card = (i) => `<div class="ci" data-k="${esc(i.key)}"><div class="ci-pic" ${LOOK[i.key] ? `style="background:${LOOK[i.key]}"` : ""}>${pic(i)}</div>
+      <div class="ci-nm"><b title="${esc(i.name)}">${esc(i.name)}</b><label class="sw" title="لە فرۆشدایە / شاراوەیە"><input type="checkbox" data-on aria-label="${esc(i.name)}: لە فرۆشدایە"><i></i></label></div>
+      <div class="ci-pr"><input data-p inputmode="numeric" autocomplete="off" aria-label="نرخی ${esc(i.name)}"></div>
+      <div class="ci-in"><span data-usd></span><span>${i.sold ? `${n(i.sold)} فرۆشراو` : ""}</span></div></div>`;
+  const group = ([k, ico, title]) => {
+    const list = all.filter((i) => i.kind === k && !old(i)), olds = all.filter((i) => i.kind === k && old(i)); if (!list.length) return "";
+    const subs = [...new Set(list.map((i) => i.grp))];
+    return `<section data-g="${k}"><div class="ci-h"><h2>${ico} ${title} <small>${n(list.length)}</small></h2>
+        ${list.length > 1 && k !== "pass" ? `<div class="ci-all"><input data-all inputmode="numeric" autocomplete="off" placeholder="یەک نرخ بۆ هەموو" aria-label="یەک نرخ بۆ هەموو"><button class="btn" data-set>دابنێ</button><button class="btn" data-pct="-10">−10٪</button><button class="btn" data-pct="10">+10٪</button></div>` : ""}</div>
+      ${subs.map((s) => `<div data-sub>${s ? `<div class="ci-sub">${esc(s)}</div>` : ""}<div class="ci-grid">${list.filter((i) => i.grp === s).map(card).join("")}</div></div>`).join("")}
+      ${olds.length ? `<details class="ci-old"><summary>📦 ${n(olds.length)} چوارچێوەی کۆن (تەنها لە وەشانە کۆنەکانی ئەپدا دەفرۆشرێن)</summary><div class="ci-grid">${olds.map(card).join("")}</div></details>` : ""}</section>`;
+  };
+  box.innerHTML = `<div><div class="card"><h2>🛍️ نرخی هەموو شتەکان</h2>
+      <div class="muted">نرخەکە بگۆڕە و 💾 پاشەکەوتی بکە. <b>0</b> = بەخۆڕایی. سویچەکە بکوژێنەرەوە = لە ئەپەکە دەشاردرێتەوە؛ ئەوانەی پێشتر کڕیویانە هەر هی خۆیان دەبێت.</div>
+      <div class="muted">📱 مۆبایلێک کە ئەپەکەی هێشتا نوێ نەکردووەتەوە نرخە کۆنەکە پیشان دەدات، لەوێ هەرگیز لەوە زیاتر نابڕدرێت.</div>
+      <input id="ci-q" type="search" placeholder="🔍 گەڕان بە ناو" aria-label="گەڕان بە ناو" style="margin-top:12px"></div>
+    <div class="ci-kinds"><button data-kind="">هەموو</button>${KINDS.map(([k, ico, title]) => `<button data-kind="${k}">${ico} ${title}</button>`).join("")}
+      <button class="go" data-go="prices">🎁 دیارییەکان ›</button><button class="go" data-go="vipids">🪪 ID ـی VIP ›</button></div>
+    ${KINDS.map(group).join("")}<div class="empty" id="ci-none" hidden>هیچ نەدۆزرایەوە</div>
+    <div class="ci-bar" hidden><b role="status"></b><span><button class="btn" data-undo>↩️ پاشگەزبوونەوە</button><button class="btn main" data-saveall>💾 پاشەکەوت</button></span></div></div>`;
+  box = box.firstElementChild;   // the listeners go away together with this page
+  const cards = new Map([...box.querySelectorAll(".ci")].map((c) => [c.dataset.k, c])), bar = box.querySelector(".ci-bar");
+  const good = (p) => Number.isInteger(p) && p >= 0 && p <= 10000000, changed = () => all.filter((i) => i.price !== i.p0 || i.on !== i.on0);
+  unsaved = () => (box.isConnected ? changed().length : 0);
+  // one card as its item is now (typing = the person is writing in it: leave the box alone)
+  function paint(i, typing) {
+    const c = cards.get(i.key), inp = c.querySelector("[data-p]");
+    if (!typing) inp.value = good(i.price) ? n(i.price) : "";
+    c.querySelector("[data-on]").checked = i.on;
+    c.querySelector("[data-usd]").textContent = !good(i.price) ? "⚠️ 0 تا 10,000,000" : i.price ? "≈ " + usd(priceOf(i.price)) : "🎁 بەخۆڕایی";
+    c.classList.toggle("off", !i.on); c.classList.toggle("ch", i.price !== i.p0 || i.on !== i.on0); c.classList.toggle("bad", !good(i.price));
+  }
+  function paintBar() { const c = changed().length; bar.hidden = !c; bar.querySelector("b").textContent = `✏️ ${n(c)} گۆڕانکاری`; }
+  all.forEach((i) => paint(i));
+  const itemOf = (el) => byKey.get(el.closest(".ci")?.dataset.k);
+  box.addEventListener("input", (e) => {
+    if (e.target.matches("[data-p]")) { const i = itemOf(e.target), d = digits(e.target.value); i.price = d === "" ? NaN : Number(d); paint(i, true); paintBar(); }
+    if (e.target.id === "ci-q") filter();
+  });
+  box.addEventListener("change", (e) => { if (e.target.matches("[data-on]")) { const i = itemOf(e.target); i.on = e.target.checked; paint(i); paintBar(); } });
+  box.addEventListener("focusout", (e) => { if (e.target.matches("[data-p]")) { const i = itemOf(e.target); if (Number.isNaN(i.price)) i.price = i.p0; paint(i); paintBar(); } });
+  function filter() {
+    const q = $("#ci-q").value.trim().toLowerCase(); let seen = 0;
+    box.querySelectorAll("[data-kind]").forEach((b) => b.classList.toggle("on", b.dataset.kind === ciKind));
+    all.forEach((i) => { const ok = (!ciKind || i.kind === ciKind) && (!q || i.name.toLowerCase().includes(q) || i.id.includes(q)); cards.get(i.key).style.display = ok ? "" : "none"; if (ok) seen++; });
+    const any = (el) => [...el.querySelectorAll(".ci")].some((c) => c.style.display !== "none");
+    box.querySelectorAll("[data-sub],section,.ci-old").forEach((s) => { s.style.display = any(s) ? "" : "none"; });
+    $("#ci-none").hidden = !!seen;
+  }
+  filter();
+  box.addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.go) return goTab(b.dataset.go);
+    if ("kind" in b.dataset) { ciKind = b.dataset.kind; return filter(); }
+    if ("undo" in b.dataset) { all.forEach((i) => { i.price = i.p0; i.on = i.on0; paint(i); }); return paintBar(); }
+    // the whole group: one price, or a little up / down (only the cards that are seen, never the old ones)
+    if ("set" in b.dataset || b.dataset.pct) {
+      const g = b.closest("section"), inp = g.querySelector("[data-all]"), p = Number(digits(inp.value)), pct = Number(b.dataset.pct || 0);
+      if (!pct && (digits(inp.value) === "" || !good(p))) { inp.focus(); return; }
+      all.filter((i) => i.kind === g.dataset.g && !old(i) && cards.get(i.key).style.display !== "none").forEach((i) => { i.price = pct ? Math.min(10000000, Math.round((good(i.price) ? i.price : i.p0) * (1 + pct / 100))) : p; paint(i); });
+      if (!pct) inp.value = ""; return paintBar();
+    }
+    if (!("saveall" in b.dataset)) return;
+    const list = changed(), bad = list.find((i) => !good(i.price));
+    if (bad) return cards.get(bad.key).querySelector("[data-p]").focus();
+    const say = (i) => `• ${i.name}: ${i.price !== i.p0 ? `${n(i.p0)} ← ${i.price ? n(i.price) : "بەخۆڕایی"}` : ""}${i.on !== i.on0 ? (i.on ? " (دەفرۆشرێت)" : " (دەشاردرێتەوە)") : ""}`;
+    if (!confirm(`${n(list.length)} گۆڕانکاری پاشەکەوت بکرێت؟\n\n${list.slice(0, 8).map(say).join("\n")}${list.length > 8 ? `\n… و ${n(list.length - 8)} ـی تر` : ""}`)) return;
+    b.disabled = true; b.textContent = "⏳ …";
+    const { data: done, error: er } = await sb.rpc("admin_save_coin_items", { p_items: list.map((i) => ({ kind: i.kind, id: i.id, price: i.price, active: i.on })) });
+    b.disabled = false; b.textContent = "💾 پاشەکەوت";
+    if (er) return alert(er.message);
+    if (done !== list.length) { alert(`⚠️ تەنها ${n(done)} لە ${n(list.length)} پاشەکەوت کرا.`); return load(); }
+    list.forEach((i) => { i.p0 = i.price; i.on0 = i.on; paint(i); });
+    bar.querySelector("b").textContent = `✅ ${n(done)} گۆڕانکاری پاشەکەوت کرا`; bar.querySelector("span").style.visibility = "hidden";
+    setTimeout(() => { bar.querySelector("span").style.visibility = ""; paintBar(); }, 2200);
+  });
+  // 🏙️ the little city pictures: the ones the app already drew on this phone, the others are drawn here one by one
+  const need = all.filter((i) => i.kind === "room" && i.id[1] === "_" && !scenes[i.id]);
+  if (need.length) {
+    if (!window.RoomScenes) await new Promise((ok) => { const s = document.createElement("script"); s.src = "room-scenes.js"; s.onload = s.onerror = ok; document.head.appendChild(s); });
+    for (const i of need) {
+      if (!cards.get(i.key).isConnected) break;
+      const u = window.RoomScenes?.thumb(i.id); if (u) cards.get(i.key).querySelector(".ci-pic").innerHTML = `<img alt="" src="${esc(u)}">`;
+      await new Promise((r) => setTimeout(r, 60));
+    }
+    window.RoomScenes?.free();
+  }
 }
 
 /* ⚙️ settings */
