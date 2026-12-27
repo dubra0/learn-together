@@ -1,7 +1,8 @@
 /* =====================================================================
    ✨ The look of the feed, the chats and the profile, with the pages that belong to them:
    #️⃣ hashtags (a page for each one, the popular ones, suggestions while writing) · 🔍 the search page (people)
-   🖼️ the cover (own photo or a ready picture, moved, zoomed, in one of 5 shapes) · 📷 where the profile photo is cut
+   🖼️ the cover (only the person's own photo, moved, zoomed, in one of 5 shapes) · 📷 where the profile photo is cut
+   💎 albums on the profile, with photos and short videos
    This file is the last one: it takes the place of some drawing functions of app.js and brings its own styles.
    It also works before supabase/update-76-hashtags-cover.sql is run (hashtags are then looked up in the posts, and the
    shape of the cover is kept on this phone only).
@@ -58,18 +59,28 @@
       pp_gem: "Color de mi perfil", pp_ints: "Lo que me gusta", pp_intph: "Añadir", pp_edge: "Borde", pp_pos: "Coloca tu foto en el círculo", pp_photos: "Mis fotos", pp_hash: "Hashtag",
       pp_sh: ["Ala", "Arco", "Cúpula", "Ola", "Recto"], pp_eg: ["Oro", "Plata", "Rosa", "Sin borde"] },
   };
+  const CW = {   // 🖼️ the cover and 🎬 videos in an album
+    en: { pp_cvadd: "Add your background", pp_cvrm: "Remove the photo", pp_hlvl: "The video is too long (max 1 minute)", pp_hlbv: "This video couldn't be opened" },
+    ckb: { pp_cvadd: "باکگراوندی خۆت دابنێ", pp_cvrm: "وێنەکە لاببە", pp_hlvl: "ڤیدیۆکە زۆر درێژە (زۆرترین ١ خولەک)", pp_hlbv: "ئەم ڤیدیۆیە نەکرایەوە" },
+    ar: { pp_cvadd: "أضف خلفيتك", pp_cvrm: "إزالة الصورة", pp_hlvl: "الفيديو طويل جداً (الحد دقيقة واحدة)", pp_hlbv: "تعذّر فتح هذا الفيديو" },
+    tr: { pp_cvadd: "Arka planını ekle", pp_cvrm: "Fotoğrafı kaldır", pp_hlvl: "Video çok uzun (en fazla 1 dakika)", pp_hlbv: "Bu video açılamadı" },
+    fa: { pp_cvadd: "پس‌زمینه‌ات را بگذار", pp_cvrm: "حذف عکس", pp_hlvl: "ویدیو خیلی طولانی است (حداکثر ۱ دقیقه)", pp_hlbv: "این ویدیو باز نشد" },
+    de: { pp_cvadd: "Eigenen Hintergrund hinzufügen", pp_cvrm: "Foto entfernen", pp_hlvl: "Das Video ist zu lang (max. 1 Minute)", pp_hlbv: "Dieses Video konnte nicht geöffnet werden" },
+    fr: { pp_cvadd: "Ajoute ton arrière-plan", pp_cvrm: "Retirer la photo", pp_hlvl: "La vidéo est trop longue (1 minute max)", pp_hlbv: "Impossible d'ouvrir cette vidéo" },
+    es: { pp_cvadd: "Añade tu fondo", pp_cvrm: "Quitar la foto", pp_hlvl: "El vídeo es demasiado largo (máx. 1 minuto)", pp_hlbv: "No se pudo abrir este vídeo" },
+  };
   // 💎 the little albums on a profile: pp_hls = names to start with (without a picture: everyone adds their own)
   const HW = {
-    en: { pp_hls: ["Travel", "Coffee", "Winter", "Nights"], pp_hln: "New", pp_hlt: "New album", pp_hle: "Edit album", pp_hlname: "Name", pp_hlph: "Photos (up to 8)", pp_hlneed: "Give it a name and add a photo", pp_hlmax: "You can have up to 8 albums", pp_hldel: "Delete", pp_hldelq: "Delete this album and its photos?", pp_pics: "Photos" },
-    ckb: { pp_hls: ["سەفەر", "قاوە", "زستان", "شەوان"], pp_hln: "نوێ", pp_hlt: "ئەلبوومی نوێ", pp_hle: "دەستکاریی ئەلبووم", pp_hlname: "ناو", pp_hlph: "وێنەکان (تا ٨ وێنە)", pp_hlneed: "ناوێکی بۆ بنووسە و وێنەیەک زیاد بکە", pp_hlmax: "دەتوانیت تا ٨ ئەلبوومت هەبێت", pp_hldel: "سڕینەوە", pp_hldelq: "ئەم ئەلبوومە و وێنەکانی بسڕدرێنەوە؟", pp_pics: "وێنەکان" },
-    ar: { pp_hls: ["سفر", "قهوة", "شتاء", "ليالي"], pp_hln: "جديد", pp_hlt: "ألبوم جديد", pp_hle: "تعديل الألبوم", pp_hlname: "الاسم", pp_hlph: "الصور (حتى 8)", pp_hlneed: "اكتب اسماً وأضف صورة", pp_hlmax: "يمكنك إنشاء 8 ألبومات كحد أقصى", pp_hldel: "حذف", pp_hldelq: "حذف هذا الألبوم وصوره؟", pp_pics: "الصور" },
-    tr: { pp_hls: ["Seyahat", "Kahve", "Kış", "Geceler"], pp_hln: "Yeni", pp_hlt: "Yeni albüm", pp_hle: "Albümü düzenle", pp_hlname: "İsim", pp_hlph: "Fotoğraflar (en çok 8)", pp_hlneed: "Bir isim yaz ve fotoğraf ekle", pp_hlmax: "En çok 8 albümün olabilir", pp_hldel: "Sil", pp_hldelq: "Bu albüm ve fotoğrafları silinsin mi?", pp_pics: "Fotoğraflar" },
-    fa: { pp_hls: ["سفر", "قهوه", "زمستان", "شب‌ها"], pp_hln: "جدید", pp_hlt: "آلبوم جدید", pp_hle: "ویرایش آلبوم", pp_hlname: "نام", pp_hlph: "عکس‌ها (تا ۸ عکس)", pp_hlneed: "نامی بنویس و عکسی اضافه کن", pp_hlmax: "حداکثر ۸ آلبوم می‌توانی داشته باشی", pp_hldel: "حذف", pp_hldelq: "این آلبوم و عکس‌هایش حذف شود؟", pp_pics: "عکس‌ها" },
-    de: { pp_hls: ["Reisen", "Kaffee", "Winter", "Nächte"], pp_hln: "Neu", pp_hlt: "Neues Album", pp_hle: "Album bearbeiten", pp_hlname: "Name", pp_hlph: "Fotos (bis zu 8)", pp_hlneed: "Gib einen Namen ein und füge ein Foto hinzu", pp_hlmax: "Du kannst bis zu 8 Alben haben", pp_hldel: "Löschen", pp_hldelq: "Dieses Album und seine Fotos löschen?", pp_pics: "Fotos" },
-    fr: { pp_hls: ["Voyages", "Café", "Hiver", "Nuits"], pp_hln: "Nouveau", pp_hlt: "Nouvel album", pp_hle: "Modifier l'album", pp_hlname: "Nom", pp_hlph: "Photos (8 au plus)", pp_hlneed: "Donne un nom et ajoute une photo", pp_hlmax: "Tu peux avoir 8 albums au plus", pp_hldel: "Supprimer", pp_hldelq: "Supprimer cet album et ses photos ?", pp_pics: "Photos" },
-    es: { pp_hls: ["Viajes", "Café", "Invierno", "Noches"], pp_hln: "Nuevo", pp_hlt: "Álbum nuevo", pp_hle: "Editar álbum", pp_hlname: "Nombre", pp_hlph: "Fotos (hasta 8)", pp_hlneed: "Pon un nombre y añade una foto", pp_hlmax: "Puedes tener hasta 8 álbumes", pp_hldel: "Eliminar", pp_hldelq: "¿Eliminar este álbum y sus fotos?", pp_pics: "Fotos" },
+    en: { pp_hls: ["Travel", "Coffee", "Winter", "Nights"], pp_hln: "New", pp_hlt: "New album", pp_hle: "Edit album", pp_hlname: "Name", pp_hlph: "Photos and videos (up to 8)", pp_hlneed: "Give it a name and add a photo or a video", pp_hlmax: "You can have up to 8 albums", pp_hldel: "Delete", pp_hldelq: "Delete this album and everything in it?", pp_pics: "Photos" },
+    ckb: { pp_hls: ["سەفەر", "قاوە", "زستان", "شەوان"], pp_hln: "نوێ", pp_hlt: "ئەلبوومی نوێ", pp_hle: "دەستکاریی ئەلبووم", pp_hlname: "ناو", pp_hlph: "وێنە و ڤیدیۆ (تا ٨ دانە)", pp_hlneed: "ناوێکی بۆ بنووسە و وێنەیەک یان ڤیدیۆیەک زیاد بکە", pp_hlmax: "دەتوانیت تا ٨ ئەلبوومت هەبێت", pp_hldel: "سڕینەوە", pp_hldelq: "ئەم ئەلبوومە و هەموو ناوەڕۆکەکەی بسڕدرێتەوە؟", pp_pics: "وێنەکان" },
+    ar: { pp_hls: ["سفر", "قهوة", "شتاء", "ليالي"], pp_hln: "جديد", pp_hlt: "ألبوم جديد", pp_hle: "تعديل الألبوم", pp_hlname: "الاسم", pp_hlph: "صور وفيديوهات (حتى 8)", pp_hlneed: "اكتب اسماً وأضف صورة أو فيديو", pp_hlmax: "يمكنك إنشاء 8 ألبومات كحد أقصى", pp_hldel: "حذف", pp_hldelq: "حذف هذا الألبوم وكل ما فيه؟", pp_pics: "الصور" },
+    tr: { pp_hls: ["Seyahat", "Kahve", "Kış", "Geceler"], pp_hln: "Yeni", pp_hlt: "Yeni albüm", pp_hle: "Albümü düzenle", pp_hlname: "İsim", pp_hlph: "Fotoğraf ve videolar (en çok 8)", pp_hlneed: "Bir isim yaz ve fotoğraf ya da video ekle", pp_hlmax: "En çok 8 albümün olabilir", pp_hldel: "Sil", pp_hldelq: "Bu albüm ve içindeki her şey silinsin mi?", pp_pics: "Fotoğraflar" },
+    fa: { pp_hls: ["سفر", "قهوه", "زمستان", "شب‌ها"], pp_hln: "جدید", pp_hlt: "آلبوم جدید", pp_hle: "ویرایش آلبوم", pp_hlname: "نام", pp_hlph: "عکس و ویدیو (تا ۸ مورد)", pp_hlneed: "نامی بنویس و عکس یا ویدیویی اضافه کن", pp_hlmax: "حداکثر ۸ آلبوم می‌توانی داشته باشی", pp_hldel: "حذف", pp_hldelq: "این آلبوم و همهٔ محتوایش حذف شود؟", pp_pics: "عکس‌ها" },
+    de: { pp_hls: ["Reisen", "Kaffee", "Winter", "Nächte"], pp_hln: "Neu", pp_hlt: "Neues Album", pp_hle: "Album bearbeiten", pp_hlname: "Name", pp_hlph: "Fotos und Videos (bis zu 8)", pp_hlneed: "Gib einen Namen ein und füge ein Foto oder Video hinzu", pp_hlmax: "Du kannst bis zu 8 Alben haben", pp_hldel: "Löschen", pp_hldelq: "Dieses Album mit allem darin löschen?", pp_pics: "Fotos" },
+    fr: { pp_hls: ["Voyages", "Café", "Hiver", "Nuits"], pp_hln: "Nouveau", pp_hlt: "Nouvel album", pp_hle: "Modifier l'album", pp_hlname: "Nom", pp_hlph: "Photos et vidéos (8 au plus)", pp_hlneed: "Donne un nom et ajoute une photo ou une vidéo", pp_hlmax: "Tu peux avoir 8 albums au plus", pp_hldel: "Supprimer", pp_hldelq: "Supprimer cet album et tout son contenu ?", pp_pics: "Photos" },
+    es: { pp_hls: ["Viajes", "Café", "Invierno", "Noches"], pp_hln: "Nuevo", pp_hlt: "Álbum nuevo", pp_hle: "Editar álbum", pp_hlname: "Nombre", pp_hlph: "Fotos y vídeos (hasta 8)", pp_hlneed: "Pon un nombre y añade una foto o un vídeo", pp_hlmax: "Puedes tener hasta 8 álbumes", pp_hldel: "Eliminar", pp_hldelq: "¿Eliminar este álbum y todo su contenido?", pp_pics: "Fotos" },
   };
-  try { for (const [l, o] of Object.entries(W)) if (I18N[l]) Object.assign(I18N[l], o, HW[l]); } catch {}
+  try { for (const [l, o] of Object.entries(W)) if (I18N[l]) Object.assign(I18N[l], o, HW[l], CW[l]); } catch {}
   const bare = (s) => String(s || "").replace(/^[^\p{L}\p{N}]+/u, "").replace(/[^\p{L}\p{M}\p{N})]+$/u, "");   // the words without the emoji beside them (this look has drawn icons)
 
   /* ---------- thin line drawings ---------- */
@@ -322,7 +333,7 @@
     const stat = (k, w) => `<button type="button" data-fl="${k}"><b data-n="${k}">…</b><small>${esc(w)}</small></button>`;
     const tab = (k, icon, w) => `<button type="button" role="tab" data-pftab="${k}" aria-selected="${k === "posts"}" aria-label="${esc(w)}">${ic(icon)}</button>`;
     return `<div class="pf2 pp${isMe ? " me" : ""}" style="--gem:${GEM[L.g]};--ph:${SH[L.c.sh][2]}">
-      <div class="pp-cv"><div class="pp-cvw">${coverIn(safeAvatar(p.cover_url), L.c)}</div><div class="pf2-top">${top}</div></div>
+      <div class="pp-cv"><div class="pp-cvw">${coverIn(safeAvatar(p.cover_url), L.c)}</div>${isMe && !safeAvatar(p.cover_url) ? `<span class="pp-cvadd">${ic("plus")}${esc(t("pp_cvadd"))}</span>` : ""}<div class="pf2-top">${top}</div></div>
       <div class="pf2-head">
         <button type="button" class="pf2-av" aria-label="photo">${avHtml(p.name, p.avatar_url, "lg")}${isMe ? `<span class="pf2-cam">${ic("cam")}</span>` : ""}</button>
         <div class="pf2-name" dir="auto"><span>${esc(p.name || "")}</span>${vfHtml(p)} ${flag(p.country)}</div>
@@ -382,7 +393,7 @@
     oldCard(root, p, isMe, rerender);
     if (isMe) {
       root.querySelector('[data-act="ppcover"]')?.addEventListener("click", (e) => { e.stopPropagation(); openCover(); });
-      root.querySelector(".pp-cv")?.addEventListener("click", (e) => { if (!e.target.closest("button")) openCover(); });
+      root.querySelector(".pp-cv")?.addEventListener("click", (e) => { if (e.target.closest("button")) return; if (safeAvatar(profile?.cover_url)) openCover(); else pickPhoto("cover"); });   // (none yet: straight to the phone's photos)
     } else {
       const l = root.querySelector(".pf2-link"); if (l) l.innerHTML = ic("link");
       fetchLook(root, p).catch(() => {});
@@ -394,8 +405,20 @@
     });
   };
 
-  /* ---------- 💎 the albums on a profile: a name and up to 8 photos ---------- */
+  /* ---------- 💎 the albums on a profile: a name and up to 8 photos or videos ----------
+     Every item is 8 letters and digits. A photo: avatars/<user>/hl-<item>.jpg and a small hs-<item>.jpg. A video's item starts with "vid":
+     the same two pictures of it (so an older copy of the app shows its picture), and videos/<user>/v-hl-<item>.mp4 with the
+     light copies that video-light.js makes for weak internet. */
   const hlUrl = (id, x, small) => `${AVATAR_PREFIX}${id}/${small ? "hs" : "hl"}-${x}.jpg`;
+  const isVid = (x) => /^vid/.test(x || ""), hlVid = (id, x) => `${VIDEO_PREFIX}${id}/v-hl-${x}.mp4`, HL_SEC = 60;
+  const vidFile = (f) => /^video\//.test(f.type) || (!f.type && /\.(mp4|m4v|mov|webm)$/i.test(f.name || ""));
+  const vidLen = (f) => new Promise((ok) => {   // how many seconds; 0 = this phone can't open it
+    const v = document.createElement("video"), u = URL.createObjectURL(f); let over = false;
+    const end = (n) => { if (over) return; over = true; v.removeAttribute("src"); URL.revokeObjectURL(u); ok(n); };
+    setTimeout(() => end(0), 10000); v.preload = "metadata"; v.muted = true; v.playsInline = true;
+    v.onloadedmetadata = () => end(Number.isFinite(v.duration) ? v.duration || 1 : 1); v.onerror = () => end(0); v.src = u;
+  });
+  const plainPic = () => new Promise((ok) => { const c = document.createElement("canvas"); c.width = 360; c.height = 640; const g = c.getContext("2d"); g.fillStyle = "#1a1424"; g.fillRect(0, 0, 360, 640); c.toBlob(ok, "image/jpeg", .8); });
   const galleryOf = (p) => (Array.isArray(p.photos) ? p.photos : []).filter((u) => safeAvatar(u));
   function diaHtml(p, L, isMe) {
     const one = (attr, inner, name) => `<button type="button" ${attr}><span class="c">${inner}</span><span class="nm" dir="auto">${esc(name)}</span></button>`, pics = galleryOf(p), used = new Set(L.h.map((a) => a.n));
@@ -406,28 +429,39 @@
       (isMe ? names.filter((n) => !used.has(n)).slice(0, room).map((n) => one(`data-hl="sug" data-n="${esc(n)}"`, ic("img"), n)).join("") : "");   // empty frames that only the owner sees: they add their own photos
   }
   let albEl = null;
-  function closeAlbum() { albEl?.remove(); albEl = null; }
+  const stopVid = (el) => { const v = el?.querySelector("video"); if (!v) return; v.pause(); v.remove(); v.removeAttribute("src"); v.load(); };
+  function closeAlbum() { stopVid(albEl); albEl?.remove(); albEl = null; }
   addEventListener("popstate", (e) => { if (!e.state?.alb) closeAlbum(); });
+  document.addEventListener("visibilitychange", () => { const v = albEl?.querySelector("video"); if (v) document.hidden ? v.pause() : v.play().catch(() => {}); });
   function openAlbum(p, k, isMe) {   // k: which album, -1 = the photos added before there were albums
-    const all = lookOf(p).h.map((a, i) => ({ k: i, n: a.n, u: a.p.map((x) => hlUrl(p.id, x)) })), g = galleryOf(p); if (g.length) all.push({ k: -1, n: t("pp_pics"), u: g });
-    let a = all.findIndex((x) => x.k === k), i = 0; if (a < 0) return;
+    const all = lookOf(p).h.map((a, i) => ({ k: i, n: a.n, u: a.p.map((x) => ({ pic: hlUrl(p.id, x), vid: isVid(x) ? hlVid(p.id, x) : "" })) })), g = galleryOf(p); if (g.length) all.push({ k: -1, n: t("pp_pics"), u: g.map((pic) => ({ pic })) });
+    let a = all.findIndex((x) => x.k === k), i = 0, asked = false; if (a < 0) return;
     closeAlbum(); const el = (albEl = document.createElement("div")); el.id = "pp-alb";
     el.innerHTML = `<img class="ph" alt="" draggable="false"><div class="sd"></div><button type="button" class="pv" aria-label="back"></button><button type="button" class="nx" aria-label="next"></button>
       <div class="tp"><div class="br"></div><div class="hd">${avHtml(p.name, p.avatar_url, "sm")}<div class="w"><b dir="auto"></b><small dir="auto">${esc(p.name || "")}</small></div>${isMe ? `<button type="button" class="pp-ib" data-pen aria-label="${esc(t("pp_hle"))}">${ic("pen")}</button>` : ""}<button type="button" class="pp-ib" data-x aria-label="${esc(t("pp_cancel"))}">${ic("x")}</button></div></div>`;
     document.body.append(el); history.pushState({ pv: 1, alb: 1 }, "");
     const im = el.querySelector(".ph"), br = el.querySelector(".br"), bye = () => { if (history.state?.alb) history.back(); else closeAlbum(); };
     const draw = () => {
-      const s = all[a]; el.querySelector(".w b").textContent = s.n; br.innerHTML = s.u.map((_, n) => `<i class="${n < i ? "was" : ""}"><u></u></i>`).join("");
-      const bar = br.children[i], go = () => bar.classList.add("go"); im.onload = go; im.onerror = go; im.src = s.u[i];
-      bar.firstChild.addEventListener("animationend", next); const n = s.u[i + 1]; if (n) new Image().src = n;
+      stopVid(el); const s = all[a], it = s.u[i]; el.querySelector(".w b").textContent = s.n; br.innerHTML = s.u.map((_, n) => `<i class="${n < i ? "was" : ""}"><u></u></i>`).join("");
+      const bar = br.children[i], go = () => bar.classList.add("go"); im.onload = im.onerror = it.vid ? null : go; im.src = it.pic;   // (under a video: its picture, until the video moves)
+      bar.firstChild.addEventListener("animationend", next); const n = s.u[i + 1]; if (n) new Image().src = n.pic;
+      if (it.vid) film(it.vid, bar.firstChild, go);
+    };
+    const film = (url, line, go) => {   // the line on top follows the video, and at its end the next one comes
+      const v = document.createElement("video"), on = () => v.isConnected; v.className = "ph post-video"; v.playsInline = true; v.setAttribute("playsinline", ""); v.preload = "auto"; v.src = url;
+      v.addEventListener("playing", () => v.classList.add("on"));
+      v.addEventListener("timeupdate", () => { if (on() && v.duration) line.style.width = Math.min(100, v.currentTime / v.duration * 100) + "%"; });
+      v.addEventListener("ended", () => { if (on()) next(); });
+      v.addEventListener("error", () => { if (!on() || v.dataset.light || v.dataset.saved) return; stopVid(el); line.style.width = ""; go(); });   // it can't be played: its picture, like a photo
+      im.after(v); window.VideoLight?.wire(el); playReel(v);
     };
     const next = () => { if (i + 1 < all[a].u.length) i++; else if (a + 1 < all.length) { a++; i = 0; } else return bye(); draw(); };
     const prev = () => { if (i) i--; else if (a) { a--; i = 0; } draw(); };
-    let down = 0;   // a finger held on the picture stops the clock; a short tap goes on (or back)
-    el.addEventListener("pointerdown", () => { down = Date.now(); el.classList.add("hold"); }); ["pointerup", "pointercancel"].forEach((n) => el.addEventListener(n, () => el.classList.remove("hold")));
-    const tapped = (f) => () => { if (Date.now() - down < 400) f(); };
+    let down = 0; const film0 = () => el.querySelector("video");   // a finger held on the picture stops the clock; a short tap goes on (or back)
+    el.addEventListener("pointerdown", () => { down = Date.now(); el.classList.add("hold"); film0()?.pause(); }); ["pointerup", "pointercancel"].forEach((n) => el.addEventListener(n, () => { el.classList.remove("hold"); film0()?.play().catch(() => {}); }));
+    const tapped = (f) => () => { if (Date.now() - down > 400) return; const v = film0(); if (v?.muted && !asked) { asked = true; return void playReel(v); } f(); };   // (the phone started it without sound: the first tap turns the sound on)
     el.querySelector(".nx").addEventListener("click", tapped(next)); el.querySelector(".pv").addEventListener("click", tapped(prev)); el.querySelector("[data-x]").addEventListener("click", bye);
-    el.querySelector("[data-pen]")?.addEventListener("click", () => { const s = all[a], n = i; bye(); setTimeout(() => (s.k < 0 ? viewPhoto(p, (p.photos || []).indexOf(s.u[n]), true) : editAlbum(s.k)), 60); });
+    el.querySelector("[data-pen]")?.addEventListener("click", () => { const s = all[a], n = i; bye(); setTimeout(() => (s.k < 0 ? viewPhoto(p, (p.photos || []).indexOf(s.u[n].pic), true) : editAlbum(s.k)), 60); });
     draw();
   }
   function editAlbum(k, name) {
@@ -439,31 +473,57 @@
       <h2>${esc(t("pp_hlph"))}</h2><div class="gr"></div><div class="ac"><button type="button" class="pp-bt p" data-ok>${ic("ok")}${esc(bare(t("save")))}</button>${old ? `<button type="button" class="pp-bt o" data-del>${esc(t("pp_hldel"))}</button>` : ""}</div></div>`);
     const box = document.querySelector("#sheet .pp-hle"), inp = box.querySelector("#pp-hn"), gr = box.querySelector(".gr"), ok = box.querySelector("[data-ok]");
     const draw = () => {
-      gr.innerHTML = S.map((s, i) => `<div class="t"><img src="${esc(s.url)}" alt=""${s.x ? ` data-big="${esc(hlUrl(me.id, s.x))}"` : ""}><button type="button" data-rm="${i}" aria-label="${esc(t("pp_hldel"))}">${ic("x")}</button></div>`).join("") + (S.length < 8 ? `<label class="t add">${ic("img")}<input type="file" accept="image/*" multiple></label>` : "");
+      gr.innerHTML = S.map((s, i) => `<div class="t${s.url ? "" : " wt"}">${s.url ? `<img src="${esc(s.url)}" alt=""${s.x ? ` data-big="${esc(hlUrl(me.id, s.x))}"` : ""}>` : ""}${s.vid || isVid(s.x) ? `<span class="v">${ic("play")}</span>` : ""}<button type="button" data-rm="${i}" aria-label="${esc(t("pp_hldel"))}">${ic("x")}</button></div>`).join("") +
+        (S.length < 8 ? `<label class="t add"><span>${ic("img")}${ic("vid")}</span><input type="file" accept="image/*,video/*" multiple></label>` : "");
+    };
+    const most = () => (typeof VideoEncoder === "undefined" ? VIDEO_MAX_MB : 400);   // (a phone that can make a video smaller may take a large one)
+    const addVid = (f) => {
+      if (f.size > most() * 1048576) return toast(t("videoTooBig"));
+      const s = { file: f, vid: true, url: "" }; S.push(s);
+      s.wait = (async () => {
+        const sec = await vidLen(f), bad = !sec ? "pp_hlbv" : sec > HL_SEC + 1 ? "pp_hlvl" : "";
+        if (bad) { const i = S.indexOf(s); if (i >= 0) S.splice(i, 1); toast(t(bad)); }
+        else { s.pic = (await videoPoster(f)) || (await plainPic()); s.url = URL.createObjectURL(s.pic); }
+        draw();
+      })();
     };
     gr.addEventListener("click", (e) => { const b = e.target.closest("[data-rm]"); if (!b) return; S.splice(Number(b.dataset.rm), 1); draw(); });
-    gr.addEventListener("change", (e) => { for (const f of [...(e.target.files || [])].slice(0, 8 - S.length)) S.push({ file: f, url: URL.createObjectURL(f) }); draw(); });
+    gr.addEventListener("change", (e) => { for (const f of [...(e.target.files || [])].slice(0, 8 - S.length)) vidFile(f) ? addVid(f) : S.push({ file: f, url: URL.createObjectURL(f) }); draw(); });
     box.querySelector(".pp-hs")?.addEventListener("click", (e) => { const b = e.target.closest("[data-n]"); if (b) inp.value = b.dataset.n; });
     const store = async (h) => { const was = lookOf(profile); setMine({ ...was, h }); try { await pushLook(); if (noLook) throw new Error("update-76"); } catch (e) { setMine(was); throw e; } };
-    const drop = (ids) => { if (ids.length) sb.storage.from("avatars").remove(ids.flatMap((x) => [`${me.id}/hl-${x}.jpg`, `${me.id}/hs-${x}.jpg`])).catch(() => {}); };
+    const drop = (ids) => {
+      if (ids.length) sb.storage.from("avatars").remove(ids.flatMap((x) => [`${me.id}/hl-${x}.jpg`, `${me.id}/hs-${x}.jpg`])).catch(() => {});
+      const v = ids.filter(isVid); if (v.length) sb.storage.from("videos").remove(v.flatMap((x) => ["v", "vs", "vt"].map((c) => `${me.id}/${c}-hl-${x}.mp4`))).catch(() => {});
+    };
+    const send = async (box, path, blob, type) => { const up = await sb.storage.from(box).upload(`${me.id}/${path}`, blob, { contentType: type, cacheControl: "31536000" }); if (up.error) throw up.error; };
+    const okHtml = ok.innerHTML;
     ok.addEventListener("click", async () => {
       const n = inp.value.trim().slice(0, 16); if (!n || !S.length) { if (!n) inp.focus(); return toast(t("pp_hlneed")); }
-      ok.disabled = true; const put = [];
+      const busy = (on) => { ok.disabled = on; box.classList.toggle("busy", on); if (!on) ok.innerHTML = okHtml; }, put = [], light = []; busy(true);
       try {
-        const ids = [];
+        await Promise.all(S.map((s) => s.wait)); if (!S.length) return busy(false);
+        const ids = [], news = S.filter((s) => s.file).length; let nr = 0;
         for (const s of S) {
           if (s.x) { ids.push(s.x); continue; }
-          const x = [...crypto.getRandomValues(new Uint8Array(8))].map((v) => (v % 36).toString(36)).join("");
-          for (const [kind, size, sq] of [["hl", 1280, false], ["hs", 200, true]]) {
-            const up = await sb.storage.from("avatars").upload(`${me.id}/${kind}-${x}.jpg`, await shrinkPhoto(s.file, size, sq), { contentType: "image/jpeg", cacheControl: "31536000" }); if (up.error) throw up.error;
-            if (kind === "hl") put.push(x);
+          ok.textContent = bare(t("uploading")) + (news > 1 ? ` ${++nr}/${news}` : "…");
+          let x; do x = [...crypto.getRandomValues(new Uint8Array(8))].map((v) => (v % 36).toString(36)).join(""); while (isVid(x)); if (s.vid) x = "vid" + x.slice(3);
+          put.push(x);
+          if (s.vid) {
+            // a heavy one is first made lighter on this phone (1080p, about 4.5 Mbps: still sharp), so it opens quickly for everybody
+            let film = s.file; try { film = (await window.VideoLight?.shrink(s.file, { side: 1080, bps: 4500000, fps: 30, worth: 6000000 })) || s.file; } catch (e) { console.warn("album video", e); }
+            if (film.size > VIDEO_MAX_MB * 1048576) throw new Error(t("videoTooBig"));
+            const ty = film.type || ""; await send("videos", `v-hl-${x}.mp4`, film, /webm/.test(ty) ? "video/webm" : /quicktime/.test(ty) ? "video/quicktime" : "video/mp4"); light.push([film, x]);
           }
+          await send("avatars", `hl-${x}.jpg`, s.vid ? s.pic : await shrinkPhoto(s.file, 1280, false), "image/jpeg");
+          await send("avatars", `hs-${x}.jpg`, await shrinkPhoto(s.vid ? s.pic : s.file, 200, true), "image/jpeg");
           ids.push(x);
         }
         const h = [...lookOf(profile).h], a = { n, p: ids }; if (old) h[k] = a; else h.unshift(a);
         await store(h); if (old) drop(old.p.filter((x) => !ids.includes(x)));
-        S.forEach((s) => s.file && URL.revokeObjectURL(s.url)); closeSheet(); goMain("me");
-      } catch (e) { console.error(e); drop(put); ok.disabled = false; toast(t("photoFail") + (e?.message || e)); }
+        light.forEach(([film, x]) => window.VideoLight?.make(film, me.id, "hl-" + x));   // quietly afterwards: the copies for weak internet
+        S.forEach((s) => s.file && URL.revokeObjectURL(s.url));
+        if (box.isConnected && !$("#sheet").hidden) { closeSheet(); goMain("me"); } else { toast("✅ " + n); if (currentTab === "me") renderMeTab(); }   // (they went on to another page while it was sent)
+      } catch (e) { console.error(e); drop(put); busy(false); toast((e?.message === t("videoTooBig") ? "" : t(S.some((s) => s.vid) ? "error" : "photoFail")) + (e?.message || e)); }
     });
     box.querySelector("[data-del]")?.addEventListener("click", async (e) => {
       if (!confirm(t("pp_hldelq"))) return; e.target.disabled = true;
@@ -579,20 +639,18 @@
   const slider = (k, w, v, a, b) => `<label class="pp-sl"><span>${esc(w)}</span><input type="range" data-s="${k}" min="${a}" max="${b}" value="${Math.round(v)}"><output>${Math.round(v)}</output></label>`;
   const readImg = (url) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
 
-  /* ---------- 🖼️ the cover ---------- */
+  /* ---------- 🖼️ the cover: no ready pictures, everyone puts their own photo ---------- */
   let C = null;
-  const thumbs = new Map();   // name → a small picture of it, painted on this phone
-  function covers() { return window.ProCovers ? Promise.resolve() : (covers.p = covers.p || new Promise((ok, no) => { const s = document.createElement("script"); s.src = "pro-covers.js"; s.onload = ok; s.onerror = () => { covers.p = null; s.remove(); no(new Error("pro-covers")); }; document.body.append(s); })); }
   async function openCover(file) {
     if (!profile || profile.banned) return;
-    if (visibleScreen() !== "screen-cover" || !C) { C = { c: { ...lookOf(profile).c }, url: safeAvatar(profile.cover_url), blob: null, sel: "", tab: file ? "fit" : "pic" }; openScreen("screen-cover"); drawCover(); }
+    if (visibleScreen() !== "screen-cover" || !C) { C = { c: { ...lookOf(profile).c }, url: safeAvatar(profile.cover_url), blob: null, gone: false, tab: "pic" }; openScreen("screen-cover"); drawCover(); }
     if (!file) return;
     const u = URL.createObjectURL(file);
     try { await readImg(u); } catch { URL.revokeObjectURL(u); return toast(t("pp_badpic")); }
-    Object.assign(C, { url: u, blob: file, painted: false, sel: "own", tab: "fit" }); Object.assign(C.c, { x: 50, y: 50, z: 1 }); drawCover();
+    Object.assign(C, { url: u, blob: file, gone: false, tab: "fit" }); Object.assign(C.c, { x: 50, y: 50, z: 1 }); drawCover();
   }
   function drawCover() {
-    const c = C.c, box = coverPage.querySelector(".pp-cvp"), tabs = [["pic", "pp_tpic"], ["sh", "pp_tshape"], ["fit", "pp_tadj"]], L = lookOf(profile);
+    const c = C.c, box = coverPage.querySelector(".pp-cvp"), tabs = [["pic", "pp_tpic"], ["sh", "pp_tshape"], ...(C.url ? [["fit", "pp_tadj"]] : [])], L = lookOf(profile);
     box.innerHTML = `<div class="pp-prev" style="--gem:${GEM[L.g]}"><div class="pp-cv drag"></div><span class="pp-hint">${ic("move")}${esc(t("pp_drag"))}</span>${avHtml(profile.name, profile.avatar_url, "lg")}</div>
       <div class="pp-seg">${tabs.map(([k, w]) => `<button type="button" data-t="${k}" class="${C.tab === k ? "on" : ""}">${esc(t(w))}</button>`).join("")}</div><div class="pp-cb"></div>
       <div class="pp-act2"><button type="button" class="pp-bt p" data-ok>${ic("ok")}${esc(t("pp_set"))}</button><button type="button" class="pp-bt o pp-back">${esc(t("pp_cancel"))}</button></div>`;
@@ -604,25 +662,9 @@
       move: (dx, dy) => { const i = im(); if (!i?.naturalWidth) return; drag(c, i, cv.offsetWidth, cv.offsetHeight, dx, dy); paint(); put(); }, zoom: (s) => { if (!im()) return; c.z = clamp(c.z * s, 1, 4); paint(); put(); } });
     const draw = () => {
       if (C.tab === "pic") {
-        body.innerHTML = `<div class="pp-pad"><button type="button" class="pp-bt o w" data-own>${ic("img")}${esc(t("pp_own"))}</button></div><div class="pp-thm"></div>`;
+        body.innerHTML = `<div class="pp-pad pp-own"><button type="button" class="pp-bt o w" data-own>${ic("img")}${esc(t("pp_own"))}</button>${C.url ? `<button type="button" class="pp-bt o w" data-none>${ic("x")}${esc(t("pp_cvrm"))}</button>` : ""}</div>`;
         body.querySelector("[data-own]").addEventListener("click", () => pickPhoto("cover"));
-        const g = body.querySelector(".pp-thm");
-        covers().then(async () => {
-          if (!g.isConnected) return;
-          g.innerHTML = ProCovers.names.map((n) => `<button type="button" data-c="${n}" class="${C.sel === n ? "on" : ""}" aria-label="${n}">${thumbs.has(n) ? `<img alt="" src="${thumbs.get(n)}">` : ""}</button>`).join("");
-          g.addEventListener("click", async (e) => {
-            const b = e.target.closest("[data-c]"), my = C; if (!b || !my) return; const n = b.dataset.c; my.sel = n; g.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-            my.wait = (async () => {   // ("Use it" waits for this one when it is pressed at once)
-              await new Promise((r) => setTimeout(r, 30)); if (my.sel !== n) return;
-              const k = ProCovers.paint(n, 1080, 800), blob = await new Promise((r) => k.toBlob(r, "image/jpeg", .88)); if (!blob || C !== my || my.sel !== n) return;
-              Object.assign(my, { url: URL.createObjectURL(blob), blob, painted: true }); Object.assign(c, { x: 50, y: 50, z: 1, lt: 100 }); head();
-            })();
-          });
-          for (const n of ProCovers.names) {   // painted one after the other, so the page never stands still
-            if (thumbs.has(n)) continue; await new Promise((r) => setTimeout(r, 16)); if (!g.isConnected) return;
-            thumbs.set(n, ProCovers.paint(n, 540, 400).toDataURL("image/jpeg", .72)); const b = g.querySelector(`[data-c="${n}"]`); if (b) b.innerHTML = `<img alt="" src="${thumbs.get(n)}">`;
-          }
-        }, () => {});
+        body.querySelector("[data-none]")?.addEventListener("click", () => { Object.assign(C, { url: "", blob: null, gone: true }); Object.assign(c, { x: 50, y: 50, z: 1, lt: 100 }); drawCover(); });
       } else if (C.tab === "sh") {
         const sh = I18N[uiLang]?.pp_sh || W.en.pp_sh, eg = I18N[uiLang]?.pp_eg || W.en.pp_eg;
         body.innerHTML = `<div class="pp-shp">${Object.entries(SH).map(([k, s], i) => `<button type="button" data-sh="${k}" class="${c.sh === k ? "on" : ""}"><svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><path d="${s[0]}" fill="currentColor" fill-opacity=".2"/><path d="${s[1]}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>${esc(sh[i])}</button>`).join("")}</div>
@@ -638,13 +680,13 @@
     box.querySelector("[data-ok]").addEventListener("click", async (e) => {
       const btn = e.currentTarget; btn.disabled = true;
       try {
-        let extra; await C.wait;
+        let extra; const path = `${me.id}/cover.jpg`, gone = C.gone && !!profile.cover_url;
         if (C.blob) {
-          const path = `${me.id}/cover.jpg`, blob = C.painted ? C.blob : await shrinkPhoto(C.blob, 1280, false);
-          const up = await sb.storage.from("avatars").upload(path, blob, { upsert: true, contentType: "image/jpeg", cacheControl: "604800" }); if (up.error) throw up.error;
+          const up = await sb.storage.from("avatars").upload(path, await shrinkPhoto(C.blob, 1280, false), { upsert: true, contentType: "image/jpeg", cacheControl: "604800" }); if (up.error) throw up.error;
           extra = { cover_url: sb.storage.from("avatars").getPublicUrl(path).data.publicUrl + "?v=" + Date.now() };
-        }
+        } else if (gone) extra = { cover_url: null };
         setMine({ ...lookOf(profile), c }); await pushLook(extra);
+        if (gone) sb.storage.from("avatars").remove([path]).catch(() => {});
         C = null; goMain("me"); toast(t("pp_done"));
       } catch (err) { console.error(err); btn.disabled = false; toast(t("photoFail") + (err?.message || err)); }
     });
@@ -847,7 +889,8 @@
   && .pf2.pp{--h:calc(252px + env(safe-area-inset-top));color:var(--pink);font-size:15px}
   .pp-cv{position:relative;height:var(--h);margin:-16px -16px 0}.pf2.me .pp-cv{cursor:pointer}
   .pp-cvw{position:absolute;inset:0}
-  .pp-cvc{position:absolute;inset:0;overflow:hidden;background:radial-gradient(90% 100% at 20% 0%,color-mix(in srgb,var(--gem,#ecd092) 46%,#1a1024),transparent 68%),radial-gradient(80% 90% at 90% 30%,color-mix(in srgb,var(--gem,#ecd092) 24%,#2a1a3c),transparent 70%),#140d20}
+  .pp-cvc{position:absolute;inset:0;overflow:hidden;background:#1a1424}
+  .pp-cvadd{position:absolute;left:50%;top:calc((var(--h) + env(safe-area-inset-top)) * .4);display:flex;align-items:center;gap:8px;padding:9px 18px;border-radius:14px;color:#ecd092;font-size:14.5px;font-weight:600;white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(236,208,146,.36);transform:translate(-50%,-50%);pointer-events:none}.pp-cvadd .pp-i{width:19px;height:19px}
   .pp-cvc img{display:block;width:100%;height:100%;max-width:none;object-fit:cover;-webkit-user-select:none;user-select:none;pointer-events:none}
   .pp-cvc i{position:absolute;inset:0;background:linear-gradient(rgba(8,5,14,.5),transparent 38%);pointer-events:none}
   .pp-eg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}.pp-eg path{fill:none;vector-effect:non-scaling-stroke;stroke-linecap:butt}
@@ -893,6 +936,7 @@
   .pp-dia [data-hl="sug"] .c{color:var(--pmu);opacity:.8}
   #pp-alb{position:fixed;inset:0;z-index:70;overflow:hidden;background:#06040a;color:#fff;-webkit-user-select:none;user-select:none;touch-action:manipulation}
   #pp-alb .ph{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;-webkit-touch-callout:none;pointer-events:none}
+  #pp-alb video.ph{max-height:none;background:none;opacity:0}#pp-alb video.ph.on{opacity:1}
   #pp-alb .sd{position:absolute;inset:0 0 auto;height:150px;background:linear-gradient(rgba(0,0,0,.6),transparent);pointer-events:none}
   #pp-alb :is(.pv,.nx){position:absolute;inset-block:0;padding:0;border:0;background:none}#pp-alb .pv{inset-inline-start:0;width:34%}#pp-alb .nx{inset-inline-end:0;width:66%}
   #pp-alb .tp{position:absolute;inset:0 0 auto;padding:calc(10px + env(safe-area-inset-top)) 12px 0;transition:opacity .2s}#pp-alb.hold .tp{opacity:0}
@@ -903,7 +947,10 @@
   && .pp-hle #pp-hn{width:100%;height:48px;margin:0 0 10px;padding:0 15px;border:0;border-radius:14px;background:rgba(255,255,255,.09);color:#f8f2e7;font-size:16px}
   .pp-hle .gr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.pp-hle .t{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:rgba(255,255,255,.07)}.pp-hle .t img{display:block;width:100%;height:100%;object-fit:cover}
   .pp-hle .t button{position:absolute;top:0;inset-inline-end:0;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;background:none;color:#fff;cursor:pointer}.pp-hle .t button .pp-i{width:20px;height:20px;padding:4px;box-sizing:border-box;border-radius:50%;background:rgba(10,7,16,.72);stroke-width:2.6}
-  .pp-hle .add{display:grid;place-items:center;color:#ecd092;box-shadow:inset 0 0 0 1px rgba(236,208,146,.3);cursor:pointer}.pp-hle .add input{position:absolute;inset:0;opacity:0;font-size:0;cursor:pointer}
+  .pp-hle .add{display:grid;place-items:center;color:#ecd092;box-shadow:inset 0 0 0 1px rgba(236,208,146,.3);cursor:pointer}.pp-hle .add input{position:absolute;inset:0;opacity:0;font-size:0;cursor:pointer}.pp-hle .add span{display:flex;gap:7px}
+  .pp-hle .v{position:absolute;inset:auto auto 5px;inset-inline-start:6px;display:flex;color:#fff;filter:drop-shadow(0 1px 3px rgba(0,0,0,.8));pointer-events:none}.pp-hle .v .pp-i{width:18px;height:18px;fill:#fff}
+  .pp-hle .wt{animation:pphrtw 1s ease-in-out infinite alternate}@keyframes pphrtw{to{background:rgba(236,208,146,.24)}}
+  .pp-hle.busy :is(.gr,.pp-hs,#pp-hn,[data-del]){opacity:.55;pointer-events:none}
   .pp-hle .ac{display:flex;gap:9px;margin-top:20px}.pp-hle .ac .p{flex:1}
   .pp-dia .c{display:grid;place-items:center;width:58px;height:58px;border-radius:18px;overflow:hidden;background:var(--psf2);color:var(--pg);box-shadow:0 0 0 2px var(--pbg),0 0 0 3.6px var(--gem);transform:rotate(45deg) scale(.76)}
   .pp-dia img{width:100%;height:100%;object-fit:cover;transform:rotate(-45deg) scale(1.5)}.pp-dia .pp-i{transform:rotate(-45deg)}
@@ -949,7 +996,7 @@
   && .pp-prev > .av{position:absolute;left:50%;top:calc(var(--h) * var(--ph) - 52px);width:104px;height:104px;margin-left:-52px;border:0;font-size:38px;box-shadow:0 0 0 4px var(--pbg),0 0 0 5.5px var(--gem);pointer-events:none}
   .pp-hint{position:absolute;left:50%;top:calc(62px + env(safe-area-inset-top));display:flex;align-items:center;gap:7px;padding:5px 13px;border-radius:12px;background:rgba(10,7,16,.55);color:#fff;font-size:13px;white-space:nowrap;transform:translateX(-50%);transition:opacity .25s;pointer-events:none}.pp-hint[hidden]{display:none}.pp-hint .pp-i{width:17px;height:17px}
   .pp-cvp > .pp-seg{margin-top:0;padding:0 18px}.pp-cb{flex:1;padding-top:16px}.pp-pad{padding:0 18px 14px}
-  .pp-thm{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;padding:0 18px 12px}.pp-thm button{aspect-ratio:1.25;padding:0;border:0;border-radius:14px;overflow:hidden;background:var(--psf2);cursor:pointer}.pp-thm img{display:block;width:100%;height:100%;object-fit:cover}.pp-thm .on{box-shadow:0 0 0 2px var(--pbg),0 0 0 3.8px var(--pg)}
+  .pp-own{display:grid;gap:10px}
   .pp-shp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding:0 18px}.pp-shp button{display:grid;justify-items:center;align-content:center;gap:7px;min-height:84px;padding:0;border:0;border-radius:14px;background:none;box-shadow:inset 0 0 0 1px var(--pln);color:var(--pink);font:inherit;font-size:12.5px;cursor:pointer}.pp-shp svg{width:40px;height:32px;color:var(--pg)}.pp-shp .on{box-shadow:inset 0 0 0 1.8px var(--pg);color:var(--pg)}
   && .pp-h2{margin:20px 18px 10px;color:var(--pink);font:600 15px/1.5 var(--pfh)}
   .pp-sl{display:grid;grid-template-columns:96px 1fr 34px;align-items:center;gap:10px;min-height:44px;padding:0 18px;font-size:14px}.pp-sl output{color:var(--pmu);font-size:13px;text-align:end}
