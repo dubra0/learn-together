@@ -204,7 +204,7 @@
       <div class="reel-info">
         <div class="nm" data-person="${esc(post.user_id)}" dir="auto"><span>${esc(u.name)}</span> ${flag(u.country)} ${lvHtml(u)}</div>
         ${(img || vid) && post.body ? `<div class="cap" dir="auto">${linkify(post.body)}</div>` : ""}
-        <div class="tm">${u.native_lang && learn ? `<span class="pp-lng">${esc(pfLangName(u.native_lang))}${ic("arr", "flip")}${esc(pfLangName(learn))}</span>` : ""}<span>${esc(shortTime(post.created_at))}</span><span class="pp-vw">${ic("eye")}<span data-views="${post.id}">${fmtNum(post.view_count)}</span></span></div>
+        <div class="tm">${window.PostStudio?.lang(post) || (u.native_lang && learn ? `<span class="pp-lng">${esc(pfLangName(u.native_lang))}${ic("arr", "flip")}${esc(pfLangName(learn))}</span>` : "")}${window.PostStudio?.chips(post) || ""}<span>${esc(shortTime(post.created_at))}</span><span class="pp-vw">${ic("eye")}<span data-views="${post.id}">${fmtNum(post.view_count)}</span></span></div>
       </div>${vid ? `<div class="pp-prog"><i></i></div>` : ""}</section>`;
   };
   const oldWire = window.wireReels;
@@ -706,7 +706,7 @@
   });
   ["input", "click", "keyup"].forEach((ev) => ta.addEventListener(ev, paintCap));
   new MutationObserver(() => { if (!$("#screen-compose").hidden) paintCap(); }).observe($("#screen-compose"), { attributes: true, attributeFilter: ["hidden"] });
-  function compose(tag) { openCompose(); if ($("#screen-compose").hidden) return; ta.value = "#" + tag + " "; ta.dispatchEvent(new Event("input")); }
+  function compose(tag) { openCompose("#" + tag + " "); if ($("#screen-compose").hidden) return; ta.value = "#" + tag + " "; ta.dispatchEvent(new Event("input")); }
   const faceIcon = (id, k) => { const b = $(id); if (b?.firstChild) b.firstChild.nodeType === 3 ? (b.removeChild(b.firstChild), b.insertAdjacentHTML("afterbegin", ic(k))) : 0; };
   faceIcon("#compose-photo", "img"); faceIcon("#compose-vbtn", "vid");
 
@@ -726,7 +726,7 @@
     setMine(n); if (!noLook) sb.from("profiles").update({ look: mine }).eq("id", me.id).then((r) => { if (missing(r.error)) noLook = true; }, () => {});
   });
 
-  window.ProPages = { ic, linkify, tagsOf, openTag, openFind, openCover, compose, back };
+  window.ProPages = { ic, linkify, tagsOf, openTag, openFind, openCover, compose, back, trending, searchTags };
 
   /* ================= the styles ( && = a stronger "html", so these win over the older ones ) ================= */
   const NIGHT = `--pg:#ecd092;--pmu:#aca1b3;--pln:rgba(236,208,146,.15);--psf:rgba(255,255,255,.05);--psf2:rgba(255,255,255,.09);--pbg:#0b0814;--pink:#f8f2e7;--ruby:#ff4d68;--pbtn:linear-gradient(105deg,#f8e8bd,#e4c27a 55%,#cfa250);--pfh:"Noto Kufi Arabic","Vazirmatn","Manrope",sans-serif`;

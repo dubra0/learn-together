@@ -4094,7 +4094,7 @@ function reelObserver() {
 function pauseReels() { document.querySelectorAll("#tab-feed video").forEach((v) => v.pause()); }
 /* 🔇 pages that open OVER the feed (📞 call, 🛒 shop, 🎧 support, a story, the post viewer, the editor …): the feed's video and its
    sound stop the moment one opens, and go on when it closes (not a video the person paused with a tap) */
-const OVER_FEED = "body > :is(#rcall, #lt-shop, #lt-sup, #post-viewer, #st-view, #st-make, #pe, #vf-shop, #pp-crop)";
+const OVER_FEED = "body > :is(#rcall, #lt-shop, #lt-sup, #post-viewer, #st-view, #st-make, #pe, #pz, #vf-shop, #pp-crop)";
 const feedOnTop = () => !document.hidden && currentTab === "feed" && !$("#screen-main").hidden && !$("#tab-feed").hidden && !document.querySelector(OVER_FEED);
 function resumeReel() {
   if (!feedOnTop()) return;
@@ -4402,6 +4402,7 @@ async function deletePost(id) {
     sb.storage.from("videos").remove([post.video_url, light, tiny].filter(Boolean).map((u) => u.slice(VIDEO_PREFIX.length).split("?")[0]));
     const p = posterOf(post.video_url); if (p) sb.storage.from("avatars").remove([p.slice(AVATAR_PREFIX.length)]);
   }
+  const voice = post.user_id === me.id && window.PostStudio?.voiceFile(post); if (voice) sb.storage.from("videos").remove([voice]);
   feedCache.delete(id);
   closeSheet();
   if (!$("#screen-main").hidden) renderTab(true);

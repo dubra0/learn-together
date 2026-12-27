@@ -44,7 +44,7 @@
     }
     if (e.mute === true) out.mute = true;
     if (e.vol != null && num(e.vol, 0, 1, 1) < 1) out.vol = Math.round(num(e.vol, 0, 1, 1) * 100) / 100;
-    if (Array.isArray(e.texts)) {
+    if (Array.isArray(e.texts) && !(e.v === 2 && window.PostStudio)) {   // (v:2 = made in post-studio.js, which draws everything itself)
       const tx = e.texts.slice(0, 6).map((x) => x && typeof x === "object" && typeof x.s === "string" && x.s.trim() ? {
         s: x.s.slice(0, 80), c: COLORS.includes(x.c) ? x.c : "#ffffff", st: x.st === "boxed" ? "boxed" : "shadow",
         f: Math.round(num(x.f, 0.04, 0.14, 0.07) * 1000) / 1000, x: Math.round(num(x.x, 5, 95, 50)), y: Math.round(num(x.y, 5, 95, 50)),

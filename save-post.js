@@ -17,7 +17,7 @@
   const isIOS = platform === "ios" || /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const canShareFile = (f) => { try { return !!navigator.canShare?.({ files: [f] }); } catch { return false; } };
   // the Android app cannot save files yet (its web view has no download): no button there
-  const can = (post) => (platform !== "android" || canShareFile(new File(["x"], "x.jpg", { type: "image/jpeg" }))) &&
+  const can = (post) => !window.PostStudio?.noDownload(post) && (platform !== "android" || canShareFile(new File(["x"], "x.jpg", { type: "image/jpeg" }))) &&
     !!(safeVideo(post.video_url) ? typeof VideoEncoder !== "undefined" : post.image_url && safeAvatar(post.image_url));
 
   /* ---------- the small mark: logo + Learn Together + @name ---------- */
@@ -104,18 +104,19 @@
     for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onPart(got / all); }
     return new Blob(parts, { type: "video/mp4" });
   }
-  async function video(file, name, edit, onPart, job) {
+  async function video(file, name, edit, onPart, job, raw) {
     const M = await import(LIB);
     const input = new M.Input({ source: new M.BlobSource(file), formats: M.ALL_FORMATS });
     const vt = await input.getPrimaryVideoTrack(), at = await input.getPrimaryAudioTrack(); if (!vt) throw new Error("no picture");
     const even = (n) => Math.max(2, Math.round(n / 2) * 2), k = Math.min(1, 1080 / Math.min(vt.displayWidth, vt.displayHeight));
-    const w = even(vt.displayWidth * k), h = even(vt.displayHeight * k), top = overlay(w, h, name, edit?.texts);
+    const film = (await window.PostStudio?.film(raw, vt.displayWidth * k, vt.displayHeight * k)) || null;   // made in the new editor: drawn as in the feed
+    const w = film?.w || even(vt.displayWidth * k), h = film?.h || even(vt.displayHeight * k), top = overlay(w, h, name, edit?.texts);
     const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d", { alpha: false });
     const target = new M.BufferTarget(), output = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: "in-memory" }), target });
     const conv = await M.Conversion.init({
       input, output, ...(edit?.b ? { trim: { start: edit.a || 0, end: edit.b } } : {}),
-      video: { width: w, height: h, fit: "contain", codec: "avc", bitrate: Math.round(Math.min(6e6, Math.max(9e5, w * h * 3))), forceTranscode: true, allowRotationMetadata: false,
-        processedWidth: w, processedHeight: h, process: (s) => { s.draw(g, 0, 0, w, h); g.drawImage(top, 0, 0); return c; } },
+      video: { ...(film ? { width: even(vt.displayWidth * k) } : { width: w, height: h, fit: "contain" }), codec: "avc", bitrate: Math.round(Math.min(6e6, Math.max(9e5, w * h * 3))), forceTranscode: true, allowRotationMetadata: false,
+        processedWidth: w, processedHeight: h, process: async (s) => { if (film) await film.draw(g, s); else s.draw(g, 0, 0, w, h); g.drawImage(top, 0, 0); return c; } },
       audio: edit?.mute ? { discard: true } : { codec: "aac" },
     });
     if (!conv.isValid) throw new Error("not possible");
@@ -142,7 +143,7 @@
       const who = profileCache.get(post.user_id) || (await getProfile(post.user_id)) || {}, name = who.name || "";
       try { await Promise.race([document.fonts.load('900 20px Cinzel', "LT"), new Promise((r) => setTimeout(r, 2500))]); } catch {}
       bar(.05);
-      const blob = vid ? await video(await getVideo(vid, (p) => bar(.05 + p * .3), stop.signal), name, edit, (p) => bar(.35 + p * .65), job) : await photo(post.image_url, name, edit);
+      const blob = vid ? await video(await getVideo(vid, (p) => bar(.05 + p * .3), stop.signal), name, edit, (p) => bar(.35 + p * .65), job, post.edit) : await photo(post.image_url, name, edit);
       if (job.off) return;
       const file = new File([blob], `learn-together-${post.id}.${vid ? "mp4" : "jpg"}`, { type: blob.type });
       href = URL.createObjectURL(blob);
@@ -164,7 +165,7 @@
   }
 
   /* ---------- hold a finger on a photo / video → share · download ---------- */
-  const HOLD_MS = 450, HOLD_ON = ".reel[data-post], [data-post] .post-img, [data-post] .post-video";
+  const HOLD_MS = 450, HOLD_ON = ".reel[data-post], [data-post] .post-img, [data-post] .post-video, [data-post] .pz-in";
   let timer = 0, from = null, held = false;   // held: the menu came from this touch, so lifting the finger must not press anything
   function postAt(el) {
     if (!el?.closest || el.closest("button, a, input, textarea, .reel-rail, .reel-info") || !el.closest(HOLD_ON)) return null;
