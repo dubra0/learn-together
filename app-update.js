@@ -1,0 +1,86 @@
+/* 🔄 The iPhone / Android app must be up to date.
+   When the App Store / Google Play has a newer version than the one on this phone, the app goes to update.html
+   ("a new version is here") and nobody gets in until the app is updated. After the update it opens as always.
+   Nothing has to be written anywhere for a new version: the app asks the store itself.
+     iPhone   → Apple's public list of apps (its version number, 1.3, 1.4 …)
+     Android  → Google Play itself, through the plugin "AppUpdate" (native-android/package.json)
+   The app's own version is written into native-config.js at build time (codemagic.yaml).
+   Switch it off for everybody at once: app-version.json on GitHub → "ios": false or "android": false.
+   It never locks anybody out by mistake: a store that doesn't answer, an app from TestFlight that is newer than the store,
+   an iPhone too old for the new version, or a version that came out less than 3 hours ago (the App Store needs some time
+   to show it everywhere) → the app opens. On the website this file does nothing. */
+window.AppUpdate = (() => {
+  const C = window.Capacitor;
+  const P = (() => { try { return C && C.isNativePlatform() ? C.getPlatform() : "web"; } catch { return "web"; } })();
+  const PAGE = /\/update\.html$/.test(location.pathname);
+  const MINE = window.LT_NATIVE || {};
+  if (P === "web" || !MINE.version || !MINE.build) { if (PAGE) location.replace("./"); return null; }
+
+  const APPLE_ID = "6838831294", PACKAGE = "com.learntogether.live", SITE = "https://dubra0.github.io/learn-together/";
+  const KEY = "lt_must_update", MIN = 60e3, HOUR = 60 * MIN;
+  const plug = (n) => (C.Plugins && C.Plugins[n]) || C.registerPlugin(n);
+  const limit = (p, ms = 8000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("too slow")), ms))]);
+  const newer = (a, b) => {                       // "1.10" is newer than "1.9"
+    const x = String(a).split("."), y = String(b).split(".");
+    for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (parseInt(x[i], 10) || 0) - (parseInt(y[i], 10) || 0); if (d) return d > 0; }
+    return false;
+  };
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+  const write = (w) => { try { if (w) localStorage.setItem(KEY, JSON.stringify({ v: w.v, at: Date.now() })); else localStorage.removeItem(KEY); } catch {} };
+  // is the app on this phone still older than what the store has? (after the update: no → straight in, no internet needed)
+  const older = (w) => !!w && (P === "ios" ? newer(w.v, MINE.version) : Number(w.v) > Number(MINE.build));
+
+  async function json(url) {
+    try { const r = await limit(fetch(url, { cache: "no-store" })); if (!r.ok) throw new Error(r.status); return await r.json(); }
+    catch { const r = await limit(plug("CapacitorHttp").get({ url })); return typeof r.data === "string" ? JSON.parse(r.data) : r.data; }
+  }
+  async function askStore() {
+    const hour = Math.floor(Date.now() / HOUR);
+    const sw = await json(SITE + "app-version.json?h=" + hour).catch(() => ({}));
+    if (sw && sw[P] === false) return null;
+    if (P === "ios") {
+      const s = (await json(`https://itunes.apple.com/lookup?id=${APPLE_ID}&country=us&t=${hour}`)).results[0];
+      if (!newer(s.version, MINE.version)) return null;
+      if (Date.now() - Date.parse(s.currentVersionReleaseDate) < 3 * HOUR) return null;
+      const os = /OS (\d+)_(\d+)/.exec(navigator.userAgent);
+      if (os && s.minimumOsVersion && newer(s.minimumOsVersion, os[1] + "." + os[2])) return null;
+      return { v: s.version };
+    }
+    const i = await limit(plug("AppUpdate").getAppUpdateInfo());
+    return [2, 3].includes(Number(i.updateAvailability)) ? { v: Number(i.availableVersionCode) || Number(MINE.build) + 1 } : null;
+  }
+  // the answer: { v } = must update, null = up to date. No internet → what we knew the last time.
+  async function check() {
+    let w; try { w = await askStore(); write(older(w) ? w : null); } catch { w = read(); }
+    return older(w) ? w : null;
+  }
+
+  // the button. Android: Google's own update screen inside the app (it opens the app again by itself); iPhone: the App Store page
+  async function update() {
+    if (P === "ios") { location.href = "https://apps.apple.com/app/id" + APPLE_ID; return; }
+    const U = plug("AppUpdate");
+    try {
+      await limit(U.getAppUpdateInfo());
+      const r = await U.performImmediateUpdate();
+      if (r.code === 0 || r.code === 1) return;   // done, or the person closed it: the page stays
+    } catch {}
+    try { await U.openAppStore(); } catch { location.href = "https://play.google.com/store/apps/details?id=" + PACKAGE; }
+  }
+
+  if (!PAGE) {
+    const lock = () => location.replace("update.html");
+    if (older(read())) { lock(); return null; }
+    // never in the middle of a live or a call: it waits until the person is out of it
+    const busy = () => { try { if (lk) return true; } catch {} try { if (RC.room) return true; } catch {} return false; };
+    const lockWhenFree = () => (busy() ? setTimeout(lockWhenFree, 3000) : lock());
+    let away = 0, found = false;
+    const look = async () => { if (!found && await check()) { found = true; lockWhenFree(); } };
+    look();
+    // the app was in the background for a while and is opened again (choosing a photo for a post doesn't count)
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) away = Date.now(); else if (away && Date.now() - away > 10 * MIN) look();
+    });
+    window.addEventListener("pageshow", (e) => { if (e.persisted && older(read())) lock(); });
+  }
+  return { check, update, read, older, mine: MINE, platform: P };
+})();

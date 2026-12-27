@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Learn Together</title>
+<meta name="theme-color" content="#0a0806">
+<!-- 🔄 "a new version is here": the only page the iPhone / Android app shows until it is updated (app-update.js) -->
+<script src="native-config.js"></script>
+<script src="app-update.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0a0806;color:#f6ecd6;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{font-family:Vazirmatn,"Noto Sans Arabic","Noto Sans",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:100vh;min-height:100dvh;
+  padding:calc(24px + env(safe-area-inset-top)) 28px calc(24px + env(safe-area-inset-bottom));
+  background:radial-gradient(90% 46% at 50% 34%,rgba(214,164,65,.20),rgba(214,164,65,.05) 55%,transparent 75%),#0a0806}
+.logo{position:relative;width:148px;height:148px;margin-bottom:34px;display:grid;place-items:center}
+.logo img{width:104px;height:104px;border-radius:26px;display:block;box-shadow:0 14px 34px rgba(0,0,0,.6),0 0 0 1px rgba(255,232,178,.35)}
+.logo svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.logo .spin{transform-origin:74px 74px;animation:spin 5s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+h1{margin:0 0 10px;font-size:1.62rem;line-height:1.35;font-weight:800;background:linear-gradient(100deg,#e9bd63,#fff3cf 50%,#e0ad4d);-webkit-background-clip:text;background-clip:text;color:transparent}
+p{margin:0;max-width:320px;font-size:1.04rem;line-height:1.65;color:#d9ccb0}
+.v{margin-top:14px;font-size:.86rem;letter-spacing:.04em;color:#a8976f;min-height:1.2em}
+button{font:inherit;border:0;cursor:pointer;margin-top:30px;width:min(320px,100%);min-height:56px;padding:12px 22px;border-radius:28px;font-size:1.1rem;font-weight:800;color:#2a1a04;
+  background:linear-gradient(100deg,#d9a441,#fff0c4 48%,#e2b254);box-shadow:0 10px 26px rgba(214,164,65,.28),inset 0 1px 0 rgba(255,255,255,.7);transition:transform .15s,opacity .15s}
+button:active{transform:scale(.98)} button:focus-visible{outline:2px solid #fff3cf;outline-offset:4px} button[disabled]{opacity:.6}
+.foot{margin-top:20px;font-size:.88rem;color:#a8976f}
+@media (max-height:560px){.logo{width:104px;height:104px;margin-bottom:18px}.logo img{width:74px;height:74px;border-radius:19px}button{margin-top:18px}}
+@media (prefers-reduced-motion:reduce){.logo .spin{animation:none}}
+</style>
+</head>
+<body>
+<div class="logo" aria-hidden="true">
+  <svg viewBox="0 0 148 148"><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#8a5a1c"/><stop offset=".5" stop-color="#fff3cf"/><stop offset="1" stop-color="#b8862b"/></linearGradient></defs>
+    <circle cx="74" cy="74" r="72" fill="none" stroke="url(#g)" stroke-width="1.4" opacity=".55"/>
+    <g class="spin"><path d="M74 2 A72 72 0 0 1 136.4 38" fill="none" stroke="url(#g)" stroke-width="3" stroke-linecap="round"/><circle cx="136.4" cy="38" r="4" fill="#fff3cf"/></g></svg>
+  <img src="icons/icon-512.png" alt="">
+</div>
+<h1 id="h"></h1>
+<p id="p"></p>
+<div class="v" id="v" dir="ltr"></div>
+<button type="button" id="go"></button>
+<p class="foot" id="f"></p>
+<script>
+(() => {
+  const T = {
+    en: ["A new version is here", "Update the app to go in.", "Update now", "After the update you go straight in. Your account and coins stay the same."],
+    ckb: ["وەشانی نوێ هاتووە", "بۆ ئەوەی بچیتە ژوورەوە، ئەپەکە نوێ بکەرەوە.", "نوێی بکەرەوە", "دوای نوێکردنەوە یەکسەر دەچیتە ژوورەوە. ئەکاونت و کۆینەکانت وەک خۆیان دەمێننەوە."],
+    ar: ["يتوفر إصدار جديد", "حدّث التطبيق لتتمكن من الدخول.", "حدّث الآن", "بعد التحديث تدخل مباشرة. حسابك وعملاتك تبقى كما هي."],
+    tr: ["Yeni sürüm hazır", "Girmek için uygulamayı güncelle.", "Şimdi güncelle", "Güncelledikten sonra doğrudan girersin. Hesabın ve coinlerin aynı kalır."],
+    fa: ["نسخهٔ جدید آمده است", "برای ورود، برنامه را به‌روز کنید.", "به‌روزرسانی", "بعد از به‌روزرسانی مستقیم وارد می‌شوید. حساب و سکه‌هایتان همان‌طور می‌ماند."],
+    de: ["Eine neue Version ist da", "Aktualisiere die App, um hineinzukommen.", "Jetzt aktualisieren", "Nach dem Update bist du direkt drin. Dein Konto und deine Coins bleiben, wie sie sind."],
+    fr: ["Une nouvelle version est là", "Mets l’application à jour pour entrer.", "Mettre à jour", "Après la mise à jour, tu entres directement. Ton compte et tes pièces ne changent pas."],
+    es: ["Hay una versión nueva", "Actualiza la app para entrar.", "Actualizar ahora", "Después de actualizar entras directamente. Tu cuenta y tus monedas siguen igual."],
+  };
+  let l = "en"; try { l = localStorage.getItem("uiLang") || "en"; } catch {}
+  if (!T[l]) l = "en";
+  document.documentElement.lang = l; document.documentElement.dir = ["ckb", "ar", "fa"].includes(l) ? "rtl" : "ltr";
+  const $ = (id) => document.getElementById(id), A = window.AppUpdate;
+  ["h", "p", "go", "f"].forEach((id, i) => { $(id).textContent = T[l][i]; });
+  if (!A) return;                                   // the website: app-update.js already sent us back to the app
+  const w = A.read();
+  if (A.platform === "ios" && w) $("v").textContent = A.mine.version + "  →  " + w.v;
+  $("go").addEventListener("click", async () => {
+    $("go").disabled = true; setTimeout(() => { $("go").disabled = false; }, 2500);
+    await A.update();
+  });
+  // asked again when the app is opened on this page and when somebody comes back to it: no longer needed → straight in
+  const again = async () => { if (!(await A.check())) location.replace("./"); };
+  if (!A.older(w)) location.replace("./");
+  else if (Date.now() - w.at > 60e3) again();       // just sent here by the app: it has asked a moment ago
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) again(); });
+})();
+</script>
+</body>
+</html>

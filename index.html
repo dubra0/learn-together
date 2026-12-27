@@ -14,6 +14,8 @@ try { localStorage.removeItem("themeMode"); localStorage.removeItem("lt_look"); 
 try { if ((navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)) document.documentElement.classList.add("lowend"); } catch (e) {}
 // 🔄 while the app starts: a dark feed look if the feed will open, otherwise a list look (never a blank white screen)
 try { var lp = JSON.parse(sessionStorage.getItem("lt_page") || "null"); if (!lp || (lp.tab === "feed" && !lp.screen)) document.documentElement.classList.add("boot-feed"); } catch (e) { document.documentElement.classList.add("boot-feed"); }</script>
+<!-- 🔄 only inside the iPhone / Android app: an old version goes to update.html before anything else starts (app-update.js) -->
+<script>if (window.Capacitor) document.write('<script src="native-config.js"><\/script><script src="app-update.js"><\/script>');</script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">

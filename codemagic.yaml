@@ -23,6 +23,9 @@ workflows:
       vars:
         BUNDLE_ID: com.learntogether.live
         APP_STORE_APPLE_ID: 0            # put the app's Apple ID number here after making the app in App Store Connect
+        # the version people see in the App Store. 1.2 is already released (Apple closes it for new builds),
+        # so every new App Store release needs a higher number here: 1.3, 1.4, … (app-update.js compares it with the store)
+        APP_VERSION: "1.3"
       node: 20
       xcode: 26.6                        # fixed version: "latest" jumped to Xcode 27.2 and the old Capacitor 6 project no longer archives there
       cocoapods: default
@@ -37,8 +40,9 @@ workflows:
             --exclude admin.html --exclude admin-wallet.html --exclude demo.html --exclude admin-support.html --exclude jewel-frames-3d.js \
             ./ native/www/
           echo "$(ls native/www/frames/*.mp4 | wc -l) moving frames inside the app"
-          # the public RevenueCat key the app uses for Apple purchases (not a secret)
-          echo "window.LT_NATIVE = { revenuecatKey: '${REVENUECAT_IOS_KEY}' };" > native/www/native-config.js
+          # the public RevenueCat key the app uses for Apple purchases (not a secret) + this app's own version (app-update.js)
+          echo "window.LT_NATIVE = { revenuecatKey: '${REVENUECAT_IOS_KEY}', version: '${APP_VERSION}', build: $(($BUILD_NUMBER + 1)) };" > native/www/native-config.js
+          grep -o "version: .*" native/www/native-config.js
       - name: Put the admin's gift videos inside the iPhone app
         script: |
           # every active gift video from the admin panel goes INTO the app, so it shows with no internet.
@@ -236,9 +240,7 @@ workflows:
         script: |
           cd native/ios/App
           agvtool new-version -all $(($BUILD_NUMBER + 1))
-          # the version people see in the App Store. 1.2 is already released (Apple closes it for new builds),
-          # so every new App Store release needs a higher number here: 1.3, 1.4, …
-          agvtool new-marketing-version 1.3
+          agvtool new-marketing-version "$APP_VERSION"      # the number is at the top of this file
       - name: Build the .ipa
         script: |
           xcode-project build-ipa --workspace native/ios/App/App.xcworkspace --scheme App
@@ -281,6 +283,8 @@ workflows:
     environment:
       android_signing:
         - lt_upload_key
+      vars:
+        APP_VERSION: "1.3"               # the version people see in Google Play (the build number goes up by itself)
       node: 20
       java: 21
     triggering:
@@ -295,7 +299,9 @@ workflows:
             ./ native-android/www/
           echo "$(ls native-android/www/frames/*.mp4 | wc -l) moving frames inside the app"
           # no Apple purchases on Android: coins can't be bought here (Google's rule: only Google Play Billing)
-          echo "window.LT_NATIVE = {};" > native-android/www/native-config.js
+          # version + build: this app's own number (app-update.js compares it with Google Play)
+          echo "window.LT_NATIVE = { version: '${APP_VERSION}', build: ${BUILD_NUMBER} };" > native-android/www/native-config.js
+          cat native-android/www/native-config.js
       - name: Put the admin's gift videos inside the Android app
         script: |
           WWW=native-android/www python3 - <<'PY'
@@ -397,7 +403,8 @@ workflows:
           perl -pi -e 's/minSdkVersion = \d+/minSdkVersion = 24/; s/compileSdkVersion = \d+/compileSdkVersion = 36/; s/targetSdkVersion = \d+/targetSdkVersion = 36/' "$V"
           grep -n "SdkVersion" "$V"
           G=native-android/android/app/build.gradle
-          perl -pi -e "s/versionCode \d+/versionCode $BUILD_NUMBER/; s/versionName \"[^\"]*\"/versionName \"1.3\"/" "$G"
+          perl -pi -e "s/versionCode \d+/versionCode $BUILD_NUMBER/; s/versionName \"[^\"]*\"/versionName \"$APP_VERSION\"/" "$G"
+          grep -n "versionCode\|versionName" "$G"
           grep -q "signingConfigs" "$G" || perl -0pi -e 's|(\n[ \t]*)buildTypes \{(\s*)release \{|${1}signingConfigs {${1}    release {${1}        storeFile file(System.getenv("CM_KEYSTORE_PATH"))${1}        storePassword System.getenv("CM_KEYSTORE_PASSWORD")${1}        keyAlias System.getenv("CM_KEY_ALIAS")${1}        keyPassword System.getenv("CM_KEY_PASSWORD")${1}    }${1}}${1}buildTypes {${2}release {${2}    signingConfig signingConfigs.release|' "$G"
           grep -n -A12 "signingConfigs" "$G"
           cat "$V"
