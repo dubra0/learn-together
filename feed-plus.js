@@ -293,7 +293,6 @@
       openSheet(`<div class="mo-grid">
         ${b("save", saved.has(id) ? "🔖" : "📑", saved.has(id) ? t("fp_saved") : t("fp_save"))}
         ${mine ? b("pin", "📌", post.pinned_at ? t("fp_unpin") : t("fp_pin")) : b("repost", "🔁", reposted.has(id) ? t("fp_unreposted") : t("fp_repost"))}
-        ${post.body ? b("tr", "🌐", t("translate")) : ""}
         ${window.SavePost?.can(post) ? b("dl", "⬇️", t("sp_dl")) : ""}
         ${b("link", "🔗", t("fp_copyLink"))}
         ${mine || isAdmin ? b("del", "🗑️", t("deletePost"), "bad") : ""}
@@ -308,7 +307,6 @@
         if (k === "dl") SavePost.open(post);   // ⬇️ with the logo and the poster's name on it (save-post.js)
         else if (k === "save") toggleSave(id);
         else if (k === "repost") toggleRepost(id);
-        else if (k === "tr") translateText(post.body || "");
         else if (k === "report") openReport({ userId: post.user_id, postId: id });
         else if (k === "link") { const url = postLink(id); try { await navigator.clipboard.writeText(url); toast(t("linkCopied")); } catch { prompt(t("fp_copyLink"), url); } }
         else if (k === "pin") {

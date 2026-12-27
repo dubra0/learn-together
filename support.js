@@ -1,5 +1,5 @@
 /* 💬 Live support: a private chat between one person and the Learn Together team (update-46).
-   Settings → 💬 Support opens the chat. The team's answers arrive live, and a red number shows unread answers.
+   Settings → Support (or the 🎧 button on my profile) opens the chat; under it the contacts from the admin panel (update-80). The team's answers arrive live, and a red number shows unread answers.
    Admins answer from admin-support.html. */
 (() => {
   const W = {
@@ -16,6 +16,10 @@
       sp_fail: "تعذّر الإرسال: ", sp_new: "💬 ردّ عليك الدعم", sp_open: "فتح",
       sp_onl: "نحن هنا لمساعدتك", sp_hi: "مرحباً، كيف نساعدك؟", sp_q1: "لم تصل عملاتي", sp_q2: "سحب الأموال", sp_q3: "مشكلة في البث", sp_q4: "الإبلاغ عن شخص", sp_q5: "لدي فكرة" },
   };
+  // Settings → Support, in all languages
+  const ROW = { en: ["Support", "Live chat with us", "Email"], ckb: ["پشتگیری", "چاتی ڕاستەوخۆ لەگەڵمان", "ئیمەیڵ"], ar: ["الدعم", "محادثة مباشرة معنا", "البريد"], tr: ["Destek", "Bizimle canlı sohbet", "E-posta"],
+    fa: ["پشتیبانی", "گفتگوی زنده با ما", "ایمیل"], de: ["Support", "Live-Chat mit uns", "E-Mail"], fr: ["Assistance", "Discuter avec nous", "E-mail"], es: ["Ayuda", "Chat en vivo con nosotros", "Correo"] };
+  try { for (const l of Object.keys(I18N)) { const r = ROW[l] || ROW.en; Object.assign(W[l] || (W[l] = {}), { sp_row: r[0], sp_chat: r[1], sp_mail: r[2] }); } } catch {}
   try { for (const [l, o] of Object.entries(W)) if (I18N[l]) Object.assign(I18N[l], o); for (const l of Object.keys(I18N)) for (const [k, v] of Object.entries(W.en)) if (!(k in I18N[l])) I18N[l][k] = v; } catch {}
 
   const css = document.createElement("style");
@@ -84,7 +88,7 @@
       .subscribe();
   }
 
-  // 🎧 the support page: its own full screen (not in Settings any more), opened from the 🎧 button on my profile
+  // 🎧 the support page: its own full screen, opened from the 🎧 button on my profile and from Settings → Support
   const HEAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="2"/><rect x="17" y="14" width="4" height="6" rx="2"/><path d="M19 20a4 4 0 0 1-4 2h-2"/></svg>';
   let pageEl = null;
   function closePage() {
@@ -141,10 +145,41 @@
     setTimeout(() => inp.focus(), 100);
   }
 
-  // (no row in Settings any more: the 🎧 button on my profile opens it; this only keeps the red number fresh)
-  function settings() { listen(); refreshDot(); }
+  // ---------- Settings → Support: the live chat, then the contacts written in the admin panel (update-80). An empty one is not shown. ----------
+  const KEEP = "support_links_v1";
+  const kept = () => { try { return JSON.parse(localStorage.getItem(KEEP) || "{}") || {}; } catch { return {}; } };
+  // what the admin wrote (a link, a name or a number) → an address that opens; anything that is not clear gives ""
+  const toUrl = {
+    page: (v, base) => /^https?:\/\//i.test(v) ? v.replace(/^http:/i, "https:") : /^[\w-]+(\.[\w-]+)+\/\S+$/.test(v) ? "https://" + v : /^@?[\w.\-]{2,}$/.test(v) ? base + encodeURIComponent(v.replace(/^@/, "")) : "",
+    facebook: (v) => toUrl.page(v, "https://www.facebook.com/"),
+    instagram: (v) => toUrl.page(v, "https://www.instagram.com/"),
+    tiktok: (v) => toUrl.page(v, "https://www.tiktok.com/@"),
+    email: (v) => { v = v.replace(/^mailto:/i, ""); return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? "mailto:" + encodeURIComponent(v).replace("%40", "@") : ""; },
+    whatsapp: (v) => {
+      if (/^https?:\/\//i.test(v)) return v.replace(/^http:/i, "https:");
+      const n = v.replace(/[٠-٩۰-۹]/g, (c) => c.charCodeAt(0) & 15).replace(/\D/g, "").replace(/^00/, "").replace(/^0(?=7\d{9}$)/, "964");   // 0750… = an Iraqi number
+      return n.length >= 8 ? "https://wa.me/" + n : "";
+    },
+  };
+  const linksHtml = (o) => [["facebook", "Facebook"], ["instagram", "Instagram"], ["tiktok", "TikTok"], ["email", t("sp_mail")], ["whatsapp", "WhatsApp"]].map(([k, name]) => {
+    const url = toUrl[k](String(o[k] || "").trim());
+    return url ? `<a class="sup-link" href="${esc(url)}" ${k === "email" ? "" : `target="_blank"`} rel="noopener noreferrer">${esc(name)}<span class="chev">↗</span></a>` : "";
+  }).join("");
+  const rowsHtml = () => `<button type="button" id="me-support">${esc(t("sp_chat"))}<span class="sp-dot" id="me-support-dot" hidden></span><span class="chev">›</span></button>${linksHtml(kept())}`;
+  function settings() {
+    listen(); refreshDot();
+    document.getElementById("me-support")?.addEventListener("click", open);
+    sb.from("support_links").select("key,value").then(({ data, error }) => {
+      const chat = document.getElementById("me-support"); if (error || !data) return;
+      const o = Object.fromEntries(data.map((r) => [r.key, r.value]));
+      try { localStorage.setItem(KEEP, JSON.stringify(o)); } catch {}
+      if (!chat) return;
+      chat.parentElement.querySelectorAll(".sup-link").forEach((a) => a.remove());
+      chat.insertAdjacentHTML("afterend", linksHtml(o));
+    }, () => {});
+  }
 
-  window.Support = { settings, open, listen, refreshDot };
+  window.Support = { settings, open, listen, refreshDot, rowsHtml, toUrl };
   // start listening once signed in (the red number on the 🎧 button works without opening Settings)
   (function wait(n) { if (typeof me !== "undefined" && me?.id && typeof sb !== "undefined" && sb) { listen(); refreshDot(); } else if (n < 120) setTimeout(() => wait(n + 1), 1000); })(0);
 })();

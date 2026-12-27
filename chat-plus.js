@@ -343,20 +343,19 @@
     },
     menu(m) {
       const myR = asList((S.reacts.get(m.id) || {})[me.id]);
-      const mine = m.sender === me.id, [kind, words] = msgSnip(m), plain = !kind;   // (only words can be translated or saved, not a photo or a card)
+      const mine = m.sender === me.id, [kind, words] = msgSnip(m), plain = !kind;   // (only words can be saved, not a photo or a card)
       openSheet(`<div class="muted small" dir="auto" style="margin-bottom:8px">${esc(words.slice(0, 300))}</div>
         <div class="cp-emo">${EMO.map((e) => `<button type="button" data-emo="${e}" class="${myR.includes(e) ? "on" : ""}">${e}</button>`).join("")}</div>
         <div class="menu" style="box-shadow:none">
           ${dmCanSend ? `<button type="button" id="cp-reply">${esc(t("cp_reply"))}</button>` : ""}
           ${m.body && window.Extras ? `<button type="button" id="cp-fwd">↪️ ${esc(uiLang === "ckb" ? "ناردن بۆ کەسێکی تر" : uiLang === "ar" ? "إعادة توجيه" : "Forward")}</button>` : ""}
-          ${plain ? `<button type="button" id="cp-tr">🌐 ${esc(t("translate"))}</button><button type="button" id="cp-save">⭐ ${esc(t("saveWord"))}</button>` : ""}
+          ${plain ? `<button type="button" id="cp-save">⭐ ${esc(t("saveWord"))}</button>` : ""}
           ${mine ? `<button type="button" id="cp-del" class="danger">${esc(t("cp_del"))}</button>` : ""}
           <button type="button" id="cp-close">${esc(t("close"))}</button></div>`);
       // tap several faces: the sheet stays open so you can add more than one
       document.querySelectorAll("#sheet [data-emo]").forEach((b) => b.addEventListener("click", async () => { b.classList.toggle("on"); await react(m, b.dataset.emo); }));
       document.getElementById("cp-reply")?.addEventListener("click", () => { closeSheet(); S.replyTo = m; replyBar(); });
       document.getElementById("cp-fwd")?.addEventListener("click", () => { closeSheet(); window.Extras?.forward(m); });
-      document.getElementById("cp-tr")?.addEventListener("click", () => { closeSheet(); translateText(m.body); });
       document.getElementById("cp-save")?.addEventListener("click", () => { closeSheet(); saveWord(m.body); });
       document.getElementById("cp-del")?.addEventListener("click", () => { closeSheet(); del(m); });
       document.getElementById("cp-close")?.addEventListener("click", closeSheet);

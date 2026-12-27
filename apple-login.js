@@ -95,8 +95,8 @@
     document.getElementById("me-apple")?.remove();
     const on = hasApple();
     anchor.insertAdjacentHTML("afterend", on
-      ? `<button type="button" id="me-apple" disabled>🍏 ${esc(t("al_linked"))}<span class="end">✓</span></button>`
-      : `<button type="button" id="me-apple">🍏 ${esc(t("al_link"))}<span class="chev">›</span></button>`);
+      ? `<button type="button" id="me-apple" disabled>${esc(t("al_linked"))}<span class="end">✓</span></button>`
+      : `<button type="button" id="me-apple">${esc(t("al_link"))}<span class="chev">›</span></button>`);
     if (!on) document.getElementById("me-apple").addEventListener("click", (e) => link(e.currentTarget));
   }
 

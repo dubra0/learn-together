@@ -398,6 +398,7 @@ async function enterApp() {
   if (!restoreSocial()) await socialP;
   restorePage();   // 🔄 a refresh opens the same page you were on (not always the feed)
   await sb.auth.getSession().catch(() => {});   // the live connections below need a valid pass (the page is already open)
+  window.SettingsPlus?.cameBack?.();   // the account was going to be deleted, but the person is here again: it stays (update-80)
   subscribeRooms();
   subscribeMessages();
   refreshUnread().catch(() => {});
@@ -1384,45 +1385,46 @@ function openSettings() {
   const p = profile || {};
   show("screen-settings");
   const SP = window.SettingsPlus;
-  // each section is its own page: Settings first shows only their names (SettingsPlus.pages), a tap opens one
-  const sec = (key, icon, title, inner) => `<section class="stc" data-page="${key}" data-icon="${icon}" data-title="${esc(title)}"><h3>${icon} ${esc(title)}</h3><div class="menu">${inner}</div></section>`;
+  // each section is its own page: Settings first shows only their names (SettingsPlus.pages), a tap opens one.
+  // Plain text, no pictures: the ones that are part of a word (t("pn_menu") …) are taken off by SettingsPlus.decorate()
+  const sec = (key, title, inner) => `<section class="stc" data-page="${key}" data-title="${esc(title)}"><h3>${esc(title)}</h3><div class="menu">${inner}</div></section>`;
   const tgl = (id, label, stId) => `<button type="button" id="${id}" class="tgl">${label}<span class="end" id="${stId}">…</span><span class="sw" aria-hidden="true"></span></button>`;
   $("#settings-body").innerHTML =
-    sec("account", "👤", t("st_account"), `${SP ? SP.accountHtml() : ""}
-      <button type="button" id="me-edit">✏️ ${esc(t("editProfile"))}<span class="chev">›</span></button>
-      ${typeof openWallet === "function" && !window.Shop ? `<button type="button" id="me-wallet">💰 ${esc(t("w_wallet"))}<span class="chev">›</span></button>` : ""}
-      <button type="button" id="me-photos">📷 ${esc(t("photos"))}<span class="end">${(p.photos || []).length}/6</span></button>
-      <button type="button" id="me-id">🪪 ${esc(t("yourId"))}<span class="end" id="me-id-v">…</span></button>
-      ${window.PeopleSearch && !window.Shop ? `<button type="button" id="me-nice">💎 ${esc(t("ps_niceTitle"))}<span class="chev">›</span></button>` : ""}
+    sec("account", t("st_account"), `${SP ? SP.accountHtml() : ""}
+      <button type="button" id="me-edit">${esc(t("editProfile"))}<span class="chev">›</span></button>
+      ${typeof openWallet === "function" && !window.Shop ? `<button type="button" id="me-wallet">${esc(t("w_wallet"))}<span class="chev">›</span></button>` : ""}
+      <button type="button" id="me-photos">${esc(t("photos"))}<span class="end">${(p.photos || []).length}/6</span></button>
+      <button type="button" id="me-id">${esc(t("yourId"))}<span class="end" id="me-id-v">…</span></button>
+      ${window.PeopleSearch && !window.Shop ? `<button type="button" id="me-nice">${esc(t("ps_niceTitle"))}<span class="chev">›</span></button>` : ""}
       ${window.MePlus ? `<button type="button" id="me-bday">${esc(t("mp_bday"))}<span class="end" id="me-bday-st">…</span></button>` : ""}`) +
-    sec("prefs", "⚙️", t("st_prefs"), `
+    sec("prefs", t("st_prefs"), `
       ${window.Push ? tgl("me-push", esc(t("pn_menu")), "me-push-st") : ""}
       ${SP && !window.NewLook ? SP.themeHtml() : ""}
       ${window.ChatPlus ? tgl("me-hide", esc(t("cp_hide")), "me-hide-st") : ""}`) +
-    sec("privacy", "🔒", t("st_privacy"), `
+    sec("privacy", t("st_privacy"), `
       ${window.Visitors ? tgl("me-dm", esc(t("dm_menu")), "me-dm-st") : ""}
       ${SP ? SP.friendsHtml() + SP.blockedHtml() : ""}`) +
-    sec("mine", "📚", t("st_things"), `
-      <button type="button" id="me-inbox">💬 ${esc(t("messagesTitle"))}<span class="chev">›</span></button>
-      <button type="button" id="me-saved">⭐ ${esc(t("savedWords"))}<span class="chev">›</span></button>
+    sec("mine", t("st_things"), `
+      <button type="button" id="me-inbox">${esc(t("messagesTitle"))}<span class="chev">›</span></button>
+      <button type="button" id="me-saved">${esc(t("savedWords"))}<span class="chev">›</span></button>
       ${window.FeedPlus ? `<button type="button" id="me-savedposts">${esc(t("fp_savedTitle"))}<span class="chev">›</span></button>` : ""}`) +
-    sec("lang", "🌐", t("appLanguage"), `<label class="st-lang"><select id="me-lang">${uiLangOptions()}</select></label>`) +
-    sec("legal", "📄", t("st_legal"), `<a href="privacy.html" target="_blank" rel="noopener">📄 ${esc(t("privacy"))}<span class="chev">↗</span></a>`) +
-    (isAdmin ? sec("admin", "🛡️", t("st_admin"), `
-      <a href="admin.html" target="_blank" rel="noopener">🛡️ ${esc(t("adminPanel"))}<span class="chev">↗</span></a>
-      <a href="admin-wallet.html" target="_blank" rel="noopener">💰 ${esc(t("w_adminWallet"))}<span class="chev">↗</span></a>
-      <a href="admin-support.html" target="_blank" rel="noopener">💬 Support<span class="chev">↗</span></a>`) : "") +
-    sec("danger", "⚠️", t("st_danger"), `<button type="button" id="me-logout">🚪 ${esc(t("logOut"))}<span class="chev">›</span></button>
-      <button type="button" id="me-delete" class="danger">🗑️ ${esc(t("deleteAccount"))}</button>`);
+    sec("lang", t("appLanguage"), `<label class="st-lang"><select id="me-lang">${uiLangOptions()}</select></label>`) +
+    (window.Support ? sec("support", t("sp_row"), window.Support.rowsHtml()) : "") +   // live chat + Facebook, Instagram, TikTok, email, WhatsApp
+    sec("legal", t("st_legal"), `<a href="privacy.html" target="_blank" rel="noopener">${esc(t("privacy"))}<span class="chev">↗</span></a>
+      <button type="button" id="me-delete" class="danger">${esc(t("deleteAccount"))}<span class="chev">›</span></button>`) +
+    (isAdmin ? sec("admin", t("st_admin"), `
+      <a href="admin.html" target="_blank" rel="noopener">${esc(t("adminPanel"))}<span class="chev">↗</span></a>
+      <a href="admin-wallet.html" target="_blank" rel="noopener">${esc(t("w_adminWallet"))}<span class="chev">↗</span></a>
+      <a href="admin-support.html" target="_blank" rel="noopener">${esc(t("sp_row"))}<span class="chev">↗</span></a>`) : "");
   window.SettingsPlus?.decorate(); // 🌙 the night look + real on / off switches
-  window.SettingsPlus?.pages?.();  // 📑 the list of sections; each one opens as its own page
+  window.SettingsPlus?.pages?.();  // 📑 the list of sections (each one opens as its own page) + "Log out" at its end
   window.AppleLogin?.settings();   // 🍏 save my account with Apple (iPhone app only)
-  window.Support?.settings();      // 💬 live chat with the Learn Together team
+  window.Support?.settings();      // 💬 the red number + the newest contacts from the admin panel
   if (isAdmin) planWarn();         // 💡 a free plan is close to its limit → a warning in settings (update-48)
   $("#me-edit").addEventListener("click", openEditProfile);
   $("#me-wallet")?.addEventListener("click", openWallet);
   $("#me-photos").addEventListener("click", () => {
-    openSheet(`<h1>📷 ${esc(t("photos"))}</h1>${galleryHtml(profile || {}, true)}`);
+    openSheet(`<h1>${esc(t("photos"))}</h1>${galleryHtml(profile || {}, true)}`);
     document.querySelectorAll("#sheet [data-photo]").forEach((b) => b.addEventListener("click", () => viewPhoto(profile, Number(b.dataset.photo), true)));
     document.querySelectorAll("#sheet [data-addphoto]").forEach((b) => b.addEventListener("click", () => { closeSheet(); pickPhoto("gallery"); }));
   });
@@ -1445,8 +1447,8 @@ function openSettings() {
   sb.rpc("public_id_of", { p_user: me.id }).then(({ data }) => { myPid = data ? String(data) : null; if ($("#me-id-v")) $("#me-id-v").textContent = myPid || "—"; }, () => {});
   $("#me-id").addEventListener("click", async () => { if (!myPid) return; try { await navigator.clipboard.writeText(myPid); toast(t("copied")); } catch { prompt(t("yourId"), myPid); } });
   $("#me-nice")?.addEventListener("click", () => PeopleSearch.openNiceIds());
-  $("#me-logout").addEventListener("click", logOut);
-  $("#me-delete").addEventListener("click", deleteAccount);
+  $("#me-logout")?.addEventListener("click", logOut);
+  $("#me-delete").addEventListener("click", () => SettingsPlus.openDelete());   // why + 7 days (settings-plus.js)
 }
 
 /* followers / following of anyone, newest first */
@@ -1761,18 +1763,12 @@ async function openSaved() {
   const rows = data || [];
   box.innerHTML = rows.length ? rows.map((w) => `<div class="row-item" style="cursor:default">
       <div class="info"><div class="name" dir="auto" style="white-space:normal">${esc(w.text)}</div><div class="meta">${esc(new Date(w.created_at).toLocaleDateString(uiLang))}</div></div>
-      <button class="icon-btn" data-tr="${esc(w.text)}" aria-label="translate">🌐</button>
       <button class="icon-btn" data-delw="${w.id}" aria-label="delete">🗑️</button></div>`).join("")
     : `<div class="empty"><span class="big">⭐</span>${esc(t("noSaved"))}</div>`;
-  box.querySelectorAll("[data-tr]").forEach((b) => b.addEventListener("click", () => translateText(b.dataset.tr)));
   box.querySelectorAll("[data-delw]").forEach((b) => b.addEventListener("click", async () => {
     await sb.from("saved_words").delete().eq("id", Number(b.dataset.delw));
     openSaved();
   }));
-}
-function translateText(text) {
-  const tl = uiLang === "ckb" ? "ckb" : uiLang;
-  window.open(`https://translate.google.com/?sl=auto&tl=${encodeURIComponent(tl)}&text=${encodeURIComponent(text)}&op=translate`, "_blank", "noopener");
 }
 async function saveWord(text) {
   const { error } = await sb.from("saved_words").insert({ text: text.slice(0, 300) });
@@ -1784,12 +1780,12 @@ async function saveWord(text) {
 async function planWarn() {
   try {
     const { data: u, error } = await sb.rpc("admin_usage"); if (error || !u) return;
-    const NAMES = { db_mb: "🗄️ Database", storage_mb: "🖼️ Storage", mau: "👥 Users", emails_day: "✉️ Emails", voice_min_month: "🎙️ Voice" };
+    const NAMES = { db_mb: "Database", storage_mb: "Storage", mau: "Users", emails_day: "Emails", voice_min_month: "Voice" };
     const near = Object.keys(NAMES).map((k) => ({ k, p: u.limits?.[k] ? (Number(u[k] || 0) / Number(u.limits[k])) * 100 : 0 })).filter((x) => x.p >= 70);
     if (!near.length || document.getElementById("me-planwarn")) return;
     const anchor = document.querySelector('a[href="admin.html"]'); if (!anchor) return;
-    anchor.insertAdjacentHTML("beforebegin", `<a href="admin.html" target="_blank" rel="noopener" id="me-planwarn" style="color:#e11d48;font-weight:800">${near.some((x) => x.p >= 90) ? "🚨" : "⚠️"} ${near.map((x) => `${NAMES[x.k]} ${Math.round(x.p)}%`).join(" · ")}<span class="chev">↗</span></a>`);
-    const row = document.querySelector('.st-hub [data-open="admin"] .sub'); if (row) { row.textContent = near.some((x) => x.p >= 90) ? "🚨" : "⚠️"; row.hidden = false; }
+    anchor.insertAdjacentHTML("beforebegin", `<a href="admin.html" target="_blank" rel="noopener" id="me-planwarn" style="color:#e11d48;font-weight:800">${near.map((x) => `${NAMES[x.k]} ${Math.round(x.p)}%`).join(" · ")}<span class="chev">↗</span></a>`);
+    const row = document.querySelector('.st-hub [data-open="admin"] .sub'); if (row) { row.innerHTML = `<bdi>${near.map((x) => `${NAMES[x.k]} ${Math.round(x.p)}%`).join(" · ")}</bdi>`; row.style.color = "#e11d48"; row.style.opacity = 1; row.hidden = false; }
   } catch {}
 }
 
@@ -1799,20 +1795,6 @@ async function logOut() {
   await signOutHere();
   me = null; profile = null; following.clear(); blocked.clear();
   location.reload();   // back to the welcome screen
-}
-
-async function deleteAccount() {
-  if (!confirm(t("deleteConfirm"))) return;
-  try {
-    await sb.storage.from("avatars").remove([`${me.id}/avatar.jpg`, `${me.id}/avatar-big.jpg`]).catch(() => {});
-    const { error } = await sb.rpc("delete_my_account");
-    if (error) { if (/owner_cannot_delete/.test(error.message)) return toast("👑 The owner account can't be deleted."); throw error; }
-    await signOutHere();
-    me = null; profile = null; following.clear(); blocked.clear();
-    toast(t("deleted"));
-    show("screen-name");
-    leavingApp = false;   // the same page stays open: a new account can be made here
-  } catch (err) { toast(t("error") + (err?.message || err)); }
 }
 
 /* =====================================================================
@@ -3071,13 +3053,11 @@ function msgActions(name, text, p) {
   openSheet(`<div class="muted small" dir="auto" style="margin-bottom:8px"><b>${esc(name)}:</b> ${esc(text)}</div>
     <div class="menu" style="box-shadow:none">
       <button type="button" id="ma-reply">↩️ ${esc(t("reply"))}</button>
-      <button type="button" id="ma-tr">🌐 ${esc(t("translate"))}</button>
       <button type="button" id="ma-save">⭐ ${esc(t("saveWord"))}</button>
       ${window.LiveHost?.msgRows(p) || ""}
       <button type="button" id="ma-close">${esc(t("close"))}</button></div>`);
   window.LiveHost?.wireMsg(p);
   $("#ma-reply").addEventListener("click", () => { closeSheet(); setReply(name, text); });
-  $("#ma-tr").addEventListener("click", () => { closeSheet(); translateText(text); });
   $("#ma-save").addEventListener("click", () => { closeSheet(); saveWord(text); });
   $("#ma-close").addEventListener("click", closeSheet);
 }
@@ -3592,10 +3572,8 @@ function voiceBubble(div, m, tm) {
 function dmActions(text) {
   openSheet(`<div class="muted small" dir="auto" style="margin-bottom:8px">${esc(text)}</div>
     <div class="menu" style="box-shadow:none">
-      <button type="button" id="da-tr">🌐 ${esc(t("translate"))}</button>
       <button type="button" id="da-save">⭐ ${esc(t("saveWord"))}</button>
       <button type="button" id="da-close">${esc(t("close"))}</button></div>`);
-  $("#da-tr").addEventListener("click", () => { closeSheet(); translateText(text); });
   $("#da-save").addEventListener("click", () => { closeSheet(); saveWord(text); });
   $("#da-close").addEventListener("click", closeSheet);
 }
@@ -4002,7 +3980,6 @@ function reelHtml(post, i) {
         ${canFollow ? `<button type="button" class="plus" data-rfollow="${esc(post.user_id)}" aria-label="follow">+</button>` : ""}</div>
       <button type="button" class="rail-btn ${likedSet.has(post.id) ? "on" : ""}" data-like="${post.id}">${likeBtnInner(post)}</button>
       <button type="button" class="rail-btn" data-cm="${post.id}"><span>💬</span><span>${post.comment_count || 0}</span></button>
-      ${post.body && !vid && !window.FeedPlus ? `<button type="button" class="rail-btn" data-ptr="${post.id}"><span>🌐</span><span>${esc(t("translate"))}</span></button>` : ""}
       <button type="button" class="rail-btn" data-pshare="${post.id}"><span>↪️</span><span>${esc(t("share"))}</span></button>
       <button type="button" class="rail-btn" data-pmore="${post.id}"><span>⋯</span><span></span></button>
     </div>
@@ -4016,7 +3993,6 @@ function reelHtml(post, i) {
 function wireReels(root) {
   root.querySelectorAll("[data-like]").forEach((b) => b.addEventListener("click", () => toggleLike(Number(b.dataset.like))));
   root.querySelectorAll("[data-cm]").forEach((b) => b.addEventListener("click", () => openComments(Number(b.dataset.cm))));
-  root.querySelectorAll("[data-ptr]").forEach((b) => b.addEventListener("click", () => translateText(feedCache.get(Number(b.dataset.ptr))?.body || "")));
   root.querySelectorAll("[data-pmore]").forEach((b) => b.addEventListener("click", () => postMenu(Number(b.dataset.pmore))));
   root.querySelectorAll("[data-pshare]").forEach((b) => b.addEventListener("click", () => sharePost(Number(b.dataset.pshare))));
   root.querySelectorAll("[data-rfollow]").forEach((b) => b.addEventListener("click", async (e) => {
@@ -4132,10 +4108,12 @@ function sharedPostId(body) { const m = SHARED_RE.exec(body || ""); return m ? N
 function postLink(id) { return `${location.href.split("?")[0].split("#")[0]}?post=${id}`; }
 async function sharePost(id) {
   const post = feedCache.get(id); if (!post) return;
-  const friends = mutualFriends();
-  openSheet(`<h1>↪️ ${esc(t("share"))}</h1>
+  // everyone I follow; first the ones who follow me too (they can always get my message)
+  const both = mutualFriends(), friends = [...both, ...[...following].filter((x) => !both.includes(x) && !blocked.has(x))].slice(0, 200);
+  openSheet(`<h1>${esc(t("share"))}</h1>
     <div class="muted small">${esc(t("shareToFriends"))}</div>
-    <div class="share-friends" id="share-friends">${friends.length ? "<div class='empty'>…</div>" : `<div class="muted small" style="grid-column:1/-1;padding:8px 0">${esc(t("noFriendsYet"))}</div>`}</div>
+    ${friends.length > 12 ? `<input class="chat-search" id="share-find" type="search" placeholder="${esc(t("searchChats"))}" aria-label="${esc(t("searchChats"))}" autocomplete="off" style="margin:8px 0 0">` : ""}
+    <div class="share-friends" id="share-friends" style="max-height:44vh;overflow-y:auto">${friends.length ? "<div class='empty'>…</div>" : `<div class="muted small" style="grid-column:1/-1;padding:8px 0">${esc(t("shareNobody"))}</div>`}</div>
     <div class="menu" style="box-shadow:none">
       <button type="button" id="sh-other">📤 ${esc(t("shareOtherApps"))}</button>
       <button type="button" id="sh-copy">🔗 ${esc(t("copyLink"))}</button>
@@ -4147,16 +4125,21 @@ async function sharePost(id) {
   if (!friends.length) return;
   await loadProfiles(friends);
   const box = $("#share-friends"); if (!box) return;
-  box.innerHTML = friends.map((fid) => {
-    const p = profileCache.get(fid) || { name: t("guest") };
+  box.innerHTML = friends.filter((fid) => profileCache.has(fid)).map((fid) => {
+    const p = profileCache.get(fid);
     return `<button type="button" data-to="${esc(fid)}">${avHtml(p.name, p.avatar_url, "md")}<span class="fn" dir="auto">${esc(p.name)}</span></button>`;
   }).join("");
+  $("#share-find")?.addEventListener("input", (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    box.querySelectorAll("[data-to]").forEach((b) => { b.style.display = !q || b.querySelector(".fn").textContent.toLowerCase().includes(q) ? "" : "none"; });
+  });
   box.querySelectorAll("[data-to]").forEach((b) => b.addEventListener("click", async () => {
     if (b.classList.contains("sent")) return;
     b.classList.add("sent");
     const { error } = await sb.from("messages").insert({ receiver: b.dataset.to, body: `[post:${post.id}]` });
     if (error) { b.classList.remove("sent"); return toast(/row-level|policy/i.test(error.message) ? t("mutualOnly") : t("error") + error.message); }
     toast(t("sentTo", { name: profileCache.get(b.dataset.to)?.name || "" }));
+    window.Push?.notify("dm", { target: b.dataset.to }); // 🔔
   }));
 }
 async function shareOutside(post) {
@@ -4271,7 +4254,6 @@ function postHtml(post) {
     <div class="post-f">
       <button type="button" class="${likedSet.has(post.id) ? "on" : ""}" data-like="${post.id}">${likeBtnInner(post)}</button>
       <button type="button" data-cm="${post.id}"><span>💬</span><span>${post.comment_count || 0}</span></button>
-      ${post.body ? `<button type="button" data-ptr="${post.id}" title="${esc(t("translate"))}">🌐</button>` : ""}
       <button type="button" data-psh="${post.id}" title="${esc(t("share"))}">↪️</button>
       <span class="grow"></span>
       <button type="button" data-pmore="${post.id}" aria-label="more">⋯</button>
@@ -4281,7 +4263,6 @@ function wirePosts(root) {
   window.PostEditor?.decorate(root);
   window.VideoLight?.wire(root);
   root.querySelectorAll("[data-like]").forEach((b) => b.addEventListener("click", () => toggleLike(Number(b.dataset.like))));
-  root.querySelectorAll("[data-ptr]").forEach((b) => b.addEventListener("click", () => translateText(feedCache.get(Number(b.dataset.ptr))?.body || "")));
   root.querySelectorAll("[data-pmore]").forEach((b) => b.addEventListener("click", () => postMenu(Number(b.dataset.pmore))));
   root.querySelectorAll("[data-psh]").forEach((b) => b.addEventListener("click", () => sharePost(Number(b.dataset.psh))));
   root.querySelectorAll(".post-h[data-person]").forEach((h) => h.addEventListener("click", () => openProfile(h.dataset.person)));

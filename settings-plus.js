@@ -52,12 +52,54 @@
     Object.assign(I18N.ar, { st_account: "حسابي", st_danger: "الخروج والحذف" });
   } catch {}
   try { for (const l of Object.keys(I18N)) Object.assign(I18N[l], S3[l] || S3.en); } catch {}
+  // 🗑️ delete my account: say why, 7 days to change my mind (update-80)
+  const S4 = {
+    en: { deleteAccount: "Delete account", del_info: "Your account will be deleted after 7 days: your profile, posts, messages and coins. If you sign in again before that, it is active again at once.",
+      del_anon: "Your account will be deleted after 7 days: your profile, posts, messages and coins. This account has no email, so you will not be able to sign in to it again.",
+      del_why: "Why do you want to delete it?", del_r1: "I don't use it much", del_r2: "Something doesn't work", del_r3: "Someone bothered me", del_r4: "I worry about my privacy", del_r5: "I have another account", del_r6: "Another reason",
+      del_more: "Tell us more (optional)", del_tell: "Write your reason", del_keep: "Keep my account", del_doneT: "Your account will be deleted", del_done: "It will be deleted on {date}. If you sign in before that, it is active again.",
+      del_ok: "OK", del_back: "Welcome back! Your account is active again.", del_later: "This doesn't work right now. Please try again later.", del_owner: "The owner's account can't be deleted." },
+    ckb: { deleteAccount: "سڕینەوەی ئەکاونت", del_info: "ئەکاونتەکەت پاش ٧ ڕۆژ دەسڕێتەوە: پرۆفایل، پۆست، نامە و کۆینەکانت. ئەگەر پێش ئەوە بگەڕێیتەوە و بچیتە ژوورەوە، یەکسەر دووبارە کارا دەبێتەوە.",
+      del_anon: "ئەکاونتەکەت پاش ٧ ڕۆژ دەسڕێتەوە: پرۆفایل، پۆست، نامە و کۆینەکانت. ئەم ئەکاونتە ئیمەیڵی نییە، بۆیە ناتوانیت جارێکی تر بچیتە ناوی.",
+      del_why: "بۆچی دەتەوێت بیسڕیتەوە؟", del_r1: "زۆر بەکاری ناهێنم", del_r2: "شتێک کار ناکات", del_r3: "کەسێک بێزاری کردم", del_r4: "نیگەرانی تایبەتمەندیم", del_r5: "ئەکاونتێکی ترم هەیە", del_r6: "هۆکارێکی تر",
+      del_more: "زیاتر بنووسە (ئارەزوومەندانە)", del_tell: "هۆکارەکەت بنووسە", del_keep: "نامەوێت بیسڕمەوە", del_doneT: "ئەکاونتەکەت دەسڕێتەوە", del_done: "لە {date} دەسڕێتەوە. ئەگەر پێش ئەوە بچیتە ژوورەوە، دووبارە کارا دەبێتەوە.",
+      del_ok: "باشە", del_back: "بەخێربێیتەوە! ئەکاونتەکەت دووبارە کارایە.", del_later: "ئێستا کار ناکات. تکایە دواتر هەوڵ بدەرەوە.", del_owner: "ئەکاونتی خاوەن ناسڕدرێتەوە." },
+    ar: { deleteAccount: "حذف الحساب", del_info: "سيُحذف حسابك بعد 7 أيام: ملفك ومنشوراتك ورسائلك وعملاتك. إذا سجّلت الدخول قبل ذلك يعود نشطاً فوراً.",
+      del_anon: "سيُحذف حسابك بعد 7 أيام: ملفك ومنشوراتك ورسائلك وعملاتك. هذا الحساب بلا بريد، لذلك لن تتمكن من الدخول إليه مجدداً.",
+      del_why: "لماذا تريد حذفه؟", del_r1: "لا أستخدمه كثيراً", del_r2: "هناك شيء لا يعمل", del_r3: "أزعجني شخص", del_r4: "أقلق على خصوصيتي", del_r5: "لدي حساب آخر", del_r6: "سبب آخر",
+      del_more: "أخبرنا المزيد (اختياري)", del_tell: "اكتب السبب", del_keep: "إبقاء حسابي", del_doneT: "سيُحذف حسابك", del_done: "سيُحذف في {date}. إذا سجّلت الدخول قبل ذلك يعود نشطاً.",
+      del_ok: "حسناً", del_back: "أهلاً بعودتك! حسابك نشط من جديد.", del_later: "لا يعمل الآن. حاول لاحقاً.", del_owner: "لا يمكن حذف حساب المالك." },
+    tr: { deleteAccount: "Hesabı sil", del_info: "Hesabın 7 gün sonra silinecek: profilin, gönderilerin, mesajların ve jetonların. Bundan önce tekrar giriş yaparsan hemen yeniden aktif olur.",
+      del_anon: "Hesabın 7 gün sonra silinecek: profilin, gönderilerin, mesajların ve jetonların. Bu hesabın e-postası yok, bu yüzden tekrar giriş yapamazsın.",
+      del_why: "Neden silmek istiyorsun?", del_r1: "Pek kullanmıyorum", del_r2: "Bir şey çalışmıyor", del_r3: "Biri beni rahatsız etti", del_r4: "Gizliliğim için endişeliyim", del_r5: "Başka hesabım var", del_r6: "Başka bir neden",
+      del_more: "Daha fazla anlat (isteğe bağlı)", del_tell: "Nedenini yaz", del_keep: "Hesabımı koru", del_doneT: "Hesabın silinecek", del_done: "{date} tarihinde silinecek. Bundan önce giriş yaparsan yeniden aktif olur.",
+      del_ok: "Tamam", del_back: "Tekrar hoş geldin! Hesabın yeniden aktif.", del_later: "Şu anda çalışmıyor. Lütfen sonra tekrar dene.", del_owner: "Sahibin hesabı silinemez." },
+    fa: { deleteAccount: "حذف حساب", del_info: "حساب شما پس از ۷ روز حذف می‌شود: پروفایل، پست‌ها، پیام‌ها و سکه‌ها. اگر پیش از آن دوباره وارد شوید، فوراً فعال می‌شود.",
+      del_anon: "حساب شما پس از ۷ روز حذف می‌شود: پروفایل، پست‌ها، پیام‌ها و سکه‌ها. این حساب ایمیل ندارد، پس دیگر نمی‌توانید وارد آن شوید.",
+      del_why: "چرا می‌خواهید آن را حذف کنید؟", del_r1: "زیاد استفاده نمی‌کنم", del_r2: "چیزی کار نمی‌کند", del_r3: "کسی مزاحمم شد", del_r4: "نگران حریم خصوصی‌ام هستم", del_r5: "حساب دیگری دارم", del_r6: "دلیل دیگر",
+      del_more: "بیشتر بگویید (اختیاری)", del_tell: "دلیل را بنویسید", del_keep: "حسابم بماند", del_doneT: "حساب شما حذف می‌شود", del_done: "در {date} حذف می‌شود. اگر پیش از آن وارد شوید، دوباره فعال می‌شود.",
+      del_ok: "باشه", del_back: "خوش برگشتید! حساب شما دوباره فعال است.", del_later: "الان کار نمی‌کند. لطفاً بعداً دوباره امتحان کنید.", del_owner: "حساب مالک حذف نمی‌شود." },
+    de: { deleteAccount: "Konto löschen", del_info: "Dein Konto wird nach 7 Tagen gelöscht: Profil, Beiträge, Nachrichten und Münzen. Wenn du dich vorher wieder anmeldest, ist es sofort wieder aktiv.",
+      del_anon: "Dein Konto wird nach 7 Tagen gelöscht: Profil, Beiträge, Nachrichten und Münzen. Es hat keine E-Mail, du kannst dich also nicht mehr anmelden.",
+      del_why: "Warum möchtest du es löschen?", del_r1: "Ich nutze es kaum", del_r2: "Etwas funktioniert nicht", del_r3: "Jemand hat mich belästigt", del_r4: "Sorge um meine Privatsphäre", del_r5: "Ich habe ein anderes Konto", del_r6: "Ein anderer Grund",
+      del_more: "Erzähl uns mehr (optional)", del_tell: "Schreib deinen Grund", del_keep: "Konto behalten", del_doneT: "Dein Konto wird gelöscht", del_done: "Es wird am {date} gelöscht. Wenn du dich vorher anmeldest, ist es wieder aktiv.",
+      del_ok: "OK", del_back: "Willkommen zurück! Dein Konto ist wieder aktiv.", del_later: "Das geht gerade nicht. Bitte versuche es später.", del_owner: "Das Konto des Inhabers kann nicht gelöscht werden." },
+    fr: { deleteAccount: "Supprimer le compte", del_info: "Ton compte sera supprimé après 7 jours : profil, publications, messages et pièces. Si tu te reconnectes avant, il redevient actif tout de suite.",
+      del_anon: "Ton compte sera supprimé après 7 jours : profil, publications, messages et pièces. Il n'a pas d'e-mail, tu ne pourras donc plus t'y connecter.",
+      del_why: "Pourquoi veux-tu le supprimer ?", del_r1: "Je l'utilise peu", del_r2: "Quelque chose ne marche pas", del_r3: "Quelqu'un m'a dérangé", del_r4: "Je m'inquiète pour ma vie privée", del_r5: "J'ai un autre compte", del_r6: "Une autre raison",
+      del_more: "Dis-nous en plus (facultatif)", del_tell: "Écris ta raison", del_keep: "Garder mon compte", del_doneT: "Ton compte sera supprimé", del_done: "Il sera supprimé le {date}. Si tu te connectes avant, il redevient actif.",
+      del_ok: "OK", del_back: "Bon retour ! Ton compte est de nouveau actif.", del_later: "Ça ne marche pas pour le moment. Réessaie plus tard.", del_owner: "Le compte du propriétaire ne peut pas être supprimé." },
+    es: { deleteAccount: "Eliminar cuenta", del_info: "Tu cuenta se eliminará después de 7 días: perfil, publicaciones, mensajes y monedas. Si vuelves a entrar antes, se activa de nuevo al instante.",
+      del_anon: "Tu cuenta se eliminará después de 7 días: perfil, publicaciones, mensajes y monedas. No tiene correo, así que no podrás volver a entrar.",
+      del_why: "¿Por qué quieres eliminarla?", del_r1: "Casi no la uso", del_r2: "Algo no funciona", del_r3: "Alguien me molestó", del_r4: "Me preocupa mi privacidad", del_r5: "Tengo otra cuenta", del_r6: "Otro motivo",
+      del_more: "Cuéntanos más (opcional)", del_tell: "Escribe tu motivo", del_keep: "Conservar mi cuenta", del_doneT: "Tu cuenta se eliminará", del_done: "Se eliminará el {date}. Si entras antes, se activa de nuevo.",
+      del_ok: "OK", del_back: "¡Hola de nuevo! Tu cuenta vuelve a estar activa.", del_later: "Ahora no funciona. Inténtalo más tarde.", del_owner: "La cuenta del propietario no se puede eliminar." },
+  };
+  try { for (const l of Object.keys(I18N)) Object.assign(I18N[l], S4[l] || S4.en); } catch {}
 
   const css = document.createElement("style");
   css.textContent = `
   .sp-acc{display:flex;align-items:center;gap:12px;margin:4px 8px 10px;padding:12px 14px;border-radius:16px;background:rgba(226,182,90,.14);border:1.5px solid rgba(226,182,90,.6);color:inherit}
-  .sp-acc i{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;background:#fff;font-style:normal;font-size:1.2rem}
-  .sp-acc svg{width:22px;height:22px}
   .sp-acc button{flex:none;border:0;border-radius:999px;padding:9px 14px;font:inherit;font-size:.82rem;font-weight:800;cursor:pointer;background:linear-gradient(180deg,#f7d98b,#d9a441);color:#2a1a00}
   .ce{display:grid;gap:12px}.ce p{margin:0;line-height:1.7}.ce bdi{font-weight:800;overflow-wrap:anywhere}
   .ce input{width:100%;box-sizing:border-box;direction:ltr;text-align:left;border:1.5px solid rgba(226,182,90,.6);border-radius:16px;padding:14px;font:inherit;font-size:1rem;background:#fffaf0!important;color:#241a0a!important}
@@ -68,8 +110,17 @@
   .sp-acc span{font-size:.82rem;color:inherit;opacity:.8}
   #settings-body > .stc[hidden]{display:none}
   #settings-body > .stc[data-page] > h3{display:none}   /* the name is already at the top of the page */
-  .st-hub .menu > button{display:flex;align-items:center;gap:14px;width:100%;min-height:66px;padding:10px;text-align:start}
-  .st-hub i{width:44px;height:44px;flex:none;border-radius:14px;display:grid;place-items:center;font-style:normal;font-size:1.25rem;background:linear-gradient(180deg,rgba(247,217,139,.35),rgba(217,164,65,.18));border:1px solid rgba(226,182,90,.55)}
+  .st-hub .menu > button{display:flex;align-items:center;gap:10px;width:100%;min-height:58px;padding:10px 12px;text-align:start}
+  .st-hub .menu > .out .nm b{color:#e5484d}
+  /* 🗑️ delete my account */
+  .del p{margin:0 0 14px;line-height:1.75}.del h2{margin:0 0 6px;font-size:1rem;font-weight:800}
+  .del label{display:flex;align-items:center;gap:12px;min-height:46px;padding:4px 2px;border-top:1px solid rgba(226,182,90,.25);cursor:pointer;font-weight:600}
+  .del input{width:20px;height:20px;flex:none;margin:0;accent-color:#d9a441}
+  .del textarea{width:100%;box-sizing:border-box;min-height:74px;margin-top:10px;resize:vertical;border:1.5px solid rgba(226,182,90,.6);border-radius:16px;padding:12px 14px;font:inherit;font-size:16px;background:#fffaf0!important;color:#241a0a!important}
+  .del .err{min-height:1.4em;margin:4px 0;color:#e5484d;font-size:.86rem;font-weight:700}
+  .del .go{width:100%;min-height:50px;border:0;border-radius:999px;background:#d13b40;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+  .del .go:disabled{opacity:.45}
+  .del .keep{width:100%;min-height:46px;margin-top:8px;border:0;background:none;color:inherit;font:inherit;font-weight:700;cursor:pointer}
   .st-hub .nm{flex:1;min-width:0;display:grid;gap:2px}
   .st-hub .nm b{font-size:1.02rem;font-weight:800}
   .st-hub .sub{font-size:.8rem;font-weight:600;opacity:.72;overflow-wrap:anywhere}
@@ -94,8 +145,6 @@
   .st-night .stc{position:relative;margin:18px 0 0;padding:10px 4px 6px;border-radius:22px;
     background:linear-gradient(180deg,rgba(16,22,58,.9),rgba(10,14,40,.92));border:1.5px solid var(--g);
     box-shadow:0 0 0 1px rgba(0,0,0,.4),0 0 18px rgba(226,182,90,.22),inset 0 0 22px rgba(226,182,90,.10)}
-  .st-night .stc::after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;transform:translateX(-50%) rotate(45deg);
-    background:var(--g);border-radius:2px;box-shadow:0 0 8px rgba(226,182,90,.7)}
   .st-night .stc h3{margin:6px 14px 6px;color:var(--g);font-size:.92rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase;display:flex;align-items:center;gap:6px}
   .st-night .stc .menu,.st-night .stc .card{background:none;border:0;box-shadow:none;margin:0;padding:0 6px}
   .st-night .stc .menu > button,.st-night .stc .menu > a,.st-night .stc .menu > label,.st-night .stc .menu > .sp-row{color:var(--ink2);background:none;border:0;
@@ -130,8 +179,16 @@
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", m === "light" ? "#f2f5f3" : m === "dark" ? "#08110f" : "#0c1a17");
   }
 
-  const GOOGLE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9c-.3 1.4-1 2.5-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8C3.9 20.6 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.8 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V7H2.1C1.4 8.5 1 10.2 1 12s.4 3.5 1.1 5l3.7-2.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2C17.5 2.1 15 1 12 1 7.7 1 3.9 3.4 2.1 7l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4z"/></svg>`;
+  // Settings is plain text: a picture (emoji, flag) in front of a word is not shown there. The ✅ of the on / off rows stays
+  // (it is hidden; the switch follows it).
+  const PICTURE = /^\s*(?:[\p{Extended_Pictographic}\p{Regional_Indicator}\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}\u200D\uFE0F]\s*)+/u;
+  const bare = (txt) => String(txt ?? "").replace(PICTURE, "");
+  function plain(root) {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) if (PICTURE.test(n.data) && !n.parentElement.closest(".end, .chev")) n.data = bare(n.data);
+  }
   window.SettingsPlus = {
+    bare,
     // 👤 which account this phone is signed in with (only I see it): "you@gmail.com · Signed in with Google"
     accountHtml() {
       const u = (typeof me !== "undefined" && me) || {};
@@ -140,8 +197,7 @@
       const hidden = /privaterelay\.appleid\.com$/i.test(u.email || "");   // Apple's "Hide My Email"
       const mail = u.email && !hidden ? u.email : last?.identity_data?.email && !hidden ? last.identity_data.email : t("sp_hidden");
       const name = { google: "Google", apple: "Apple", email: t("sp_byEmail") }[how] || how;
-      const icon = how === "google" ? GOOGLE : how === "apple" ? "🍏" : "✉️";
-      return `<div class="sp-acc" id="sp-acc"><i>${icon}</i><div><b><bdi>${esc(mail)}</bdi></b><span>${esc(t("sp_via", { how: name }))}</span></div><button type="button" id="sp-mail">${esc(t("ce_btn"))}</button></div>`;
+      return `<div class="sp-acc" id="sp-acc"><div><b><bdi>${esc(mail)}</bdi></b><span>${esc(t("sp_via", { how: name }))}</span></div><button type="button" id="sp-mail">${esc(t("ce_btn"))}</button></div>`;
     },
     // the rows added to ⚙️ Settings (each one goes into its own section)
     themeHtml() {
@@ -158,6 +214,7 @@
     decorate() {
       const scr = document.getElementById("screen-settings"); if (!scr) return;
       scr.classList.add("st-night");
+      plain(document.getElementById("settings-body"));
       scr.querySelectorAll(".tgl").forEach((row) => {
         const st = row.querySelector(".end"); if (!st) return;
         const sync = () => row.classList.toggle("on", /^✅/.test(st.textContent.trim()));
@@ -172,7 +229,8 @@
       const u = (typeof me !== "undefined" && me) || {};
       const sub = { account: /privaterelay\.appleid\.com$/i.test(u.email || "") ? "" : u.email || "", lang: document.querySelector("#me-lang option:checked")?.textContent.trim() || "" };
       body.insertAdjacentHTML("afterbegin", `<nav class="stc st-hub"><div class="menu">${all.map((s) => `<button type="button" data-open="${s.dataset.page}">
-        <i>${s.dataset.icon}</i><span class="nm"><b>${esc(s.dataset.title)}</b><span class="sub" ${sub[s.dataset.page] ? "" : "hidden"}><bdi>${esc(sub[s.dataset.page] || "")}</bdi></span></span><span class="chev">›</span></button>`).join("")}</div></nav>`);
+        <span class="nm"><b>${esc(s.dataset.title)}</b><span class="sub" ${sub[s.dataset.page] ? "" : "hidden"}><bdi>${esc(sub[s.dataset.page] || "")}</bdi></span></span>${s.dataset.page === "support" ? `<span class="sp-dot pf-sup-dot" hidden></span>` : ""}<span class="chev">›</span></button>`).join("")}
+        <button type="button" id="me-logout" class="out"><span class="nm"><b>${esc(t("logOut"))}</b></span></button></div></nav>`);
       body.querySelector(".st-hub").addEventListener("click", (e) => { const b = e.target.closest("[data-open]"); if (b) SettingsPlus.openPage(b.dataset.open); });
       showPage("");
     },
@@ -235,7 +293,7 @@
   };
   function openChangeEmail() {
     const old = me?.email || "";
-    openSheet(`<h1>✉️ ${esc(t("ce_title"))}</h1><form class="ce" id="ce" novalidate>
+    openSheet(`<h1>${esc(t("ce_title"))}</h1><form class="ce" id="ce" novalidate>
       ${old ? `<p>${esc(t("ce_now"))} <bdi>${esc(old)}</bdi></p>` : ""}
       <input id="ce-em" type="email" inputmode="email" autocomplete="email" placeholder="you@gmail.com" aria-label="${esc(t("ce_new"))}" value="${esc(me?.new_email || "")}">
       <p class="err" role="alert"></p>
@@ -260,7 +318,7 @@
   }
   // the code of the new email, then (when Supabase asks for both) the code of the old one
   function askCode(next, old, second) {
-    openSheet(`<h1>🔐 ${esc(t("ce_title"))}</h1><form class="ce" id="ce" novalidate>
+    openSheet(`<h1>${esc(t("ce_title"))}</h1><form class="ce" id="ce" novalidate>
       <p>${esc(t(second ? "ce_codeOld" : "ce_codeNew"))}<br><bdi>${esc(second ? old : next)}</bdi></p>
       <input class="code" id="ce-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="${esc(t("ce_ok"))}">
       <p class="err" role="alert"></p>
@@ -296,11 +354,62 @@
     toast(left ? t("ce_old") : t("ce_done"));
   }
 
+  /* ---------- 🗑️ delete my account (update-80): I say why; it is deleted after 7 days; signing in before that brings it back ---------- */
+  const REASONS = ["not_used", "problem", "bothered", "privacy", "other_account", "other"];   // del_r1 … del_r6; the admin panel reads these names
+  const KU_MONTHS = ["کانوونی دووەم", "شوبات", "ئازار", "نیسان", "ئایار", "حوزەیران", "تەمووز", "ئاب", "ئەیلوول", "تشرینی یەکەم", "تشرینی دووەم", "کانوونی یەکەم"];
+  const dayText = (at) => {
+    const d = new Date(at);
+    if (uiLang === "ckb") return `${d.getDate()}ی ${KU_MONTHS[d.getMonth()]}`;
+    try { return d.toLocaleDateString(uiLang, { day: "numeric", month: "long" }); } catch { return d.toLocaleDateString(); }
+  };
+  SettingsPlus.openDelete = () => {
+    openSheet(`<h1>${esc(t("deleteAccount"))}</h1><form class="del" id="del" novalidate>
+      <p>${esc(t(me?.is_anonymous ? "del_anon" : "del_info"))}</p>
+      <h2 id="del-why">${esc(t("del_why"))}</h2>
+      <div role="radiogroup" aria-labelledby="del-why">${REASONS.map((r, i) => `<label><input type="radio" name="why" value="${r}"><span>${esc(t("del_r" + (i + 1)))}</span></label>`).join("")}</div>
+      <textarea id="del-more" maxlength="500" rows="2" dir="auto" placeholder="${esc(t("del_more"))}" aria-label="${esc(t("del_more"))}"></textarea>
+      <p class="err" role="alert"></p>
+      <button class="go" type="submit" disabled>${esc(t("deleteAccount"))}</button>
+      <button class="keep" type="button">${esc(t("del_keep"))}</button></form>`);
+    const f = document.getElementById("del"), go = f.querySelector(".go"), more = document.getElementById("del-more"), err = f.querySelector(".err");
+    const why = () => f.querySelector("[name=why]:checked")?.value || "";
+    // "another reason" has to be written
+    const check = () => { go.disabled = !why() || (why() === "other" && more.value.trim().length < 2); more.placeholder = t(why() === "other" ? "del_tell" : "del_more"); };
+    f.addEventListener("change", () => { check(); if (why() === "other") more.focus(); });
+    more.addEventListener("input", check);
+    f.querySelector(".keep").addEventListener("click", closeSheet);
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (go.disabled) return;
+      go.disabled = true; err.textContent = "";
+      const extra = more.value.trim();
+      try {
+        const { data: at, error } = await sb.rpc("ask_delete_account", { p_reason: why() + (extra ? ": " + extra : "") });
+        if (error) throw error;
+        await signOutHere();
+        me = null; profile = null; following.clear(); blocked.clear();
+        try { localStorage.removeItem("me_profile_v1"); } catch {}
+        show("screen-name");
+        leavingApp = false;   // the same page stays open: signing in again works here
+        openSheet(`<h1>${esc(t("del_doneT"))}</h1><div class="del"><p>${esc(t("del_done", { date: dayText(at) }))}</p><button class="btn block" type="button" id="del-ok">${esc(t("del_ok"))}</button></div>`);
+        document.getElementById("del-ok").addEventListener("click", closeSheet);
+      } catch (x) {
+        const m = `${x?.code || ""} ${x?.message || x}`;
+        err.textContent = /owner_cannot_delete/.test(m) ? t("del_owner") : /PGRST202|could not find the function/i.test(m) ? t("del_later") : t("error") + (x?.message || x);
+        check();
+      }
+    });
+  };
+  // the app calls this when it opens: a deletion that was waiting is cancelled, because the person is back
+  SettingsPlus.cameBack = async () => {
+    try { const { data } = await sb.rpc("came_back"); if (data === true) toast(t("del_back")); } catch {}
+  };
+
   async function openBlocked() {
-    openSheet(`<h1>${esc(t("sp_blocked"))}</h1><div id="sp-bl"><div class="empty">…</div></div>`);
+    openSheet(`<h1>${esc(bare(t("sp_blocked")))}</h1><div id="sp-bl"><div class="empty">…</div></div>`);
     const ids = [...blocked];
     const box = () => document.getElementById("sp-bl");
-    if (!ids.length) { if (box()) box().innerHTML = `<div class="empty"><span class="big">🚫</span>${esc(t("sp_noBlocked"))}</div>`; return; }
+    if (!ids.length) { if (box()) box().innerHTML = `<div class="empty">${esc(t("sp_noBlocked"))}</div>`; return; }
     const r = await sb.from("profiles").select(PROFILE_COLS).in("id", ids);
     (r.data || []).forEach((p) => profileCache.set(p.id, p));
     const draw = () => {
@@ -310,7 +419,7 @@
         const p = profileCache.get(id) || { name: t("guest") };
         return `<div class="sp-bl">${avHtml(p.name, p.avatar_url, "sm")}<div class="info" dir="auto">${esc(p.name)} ${flag(p.country)}</div>
           <button type="button" class="btn sm ghost" data-unb="${esc(id)}">${esc(t("sp_unblock"))}</button></div>`;
-      }).join("") : `<div class="empty"><span class="big">🚫</span>${esc(t("sp_noBlocked"))}</div>`;
+      }).join("") : `<div class="empty">${esc(t("sp_noBlocked"))}</div>`;
     };
     draw();
     box()?.addEventListener("click", async (e) => {
