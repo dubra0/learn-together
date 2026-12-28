@@ -37,7 +37,7 @@ workflows:
           mkdir -p native/www
           rsync -a --delete \
             --exclude native --exclude native-android --exclude codemagic.yaml --exclude '.git*' --exclude '*.md' \
-            --exclude recharge.html --exclude partner-api.html --exclude admin-partners.html --exclude admin.html --exclude admin-wallet.html --exclude demo.html --exclude admin-support.html --exclude jewel-frames-3d.js \
+            --exclude sell.html --exclude recharge.html --exclude partner-api.html --exclude admin-partners.html --exclude admin.html --exclude admin-wallet.html --exclude demo.html --exclude admin-support.html --exclude jewel-frames-3d.js \
             ./ native/www/
           echo "$(ls native/www/frames/*.mp4 | wc -l) moving frames inside the app"
           # the public RevenueCat key the app uses for Apple purchases (not a secret) + this app's own version (app-update.js)
@@ -295,7 +295,7 @@ workflows:
           mkdir -p native-android/www
           rsync -a --delete \
             --exclude native --exclude native-android --exclude codemagic.yaml --exclude '.git*' --exclude '*.md' \
-            --exclude recharge.html --exclude partner-api.html --exclude admin-partners.html --exclude admin.html --exclude admin-wallet.html --exclude demo.html --exclude admin-support.html --exclude jewel-frames-3d.js \
+            --exclude sell.html --exclude recharge.html --exclude partner-api.html --exclude admin-partners.html --exclude admin.html --exclude admin-wallet.html --exclude demo.html --exclude admin-support.html --exclude jewel-frames-3d.js \
             ./ native-android/www/
           echo "$(ls native-android/www/frames/*.mp4 | wc -l) moving frames inside the app"
           # no Apple purchases on Android: coins can't be bought here (Google's rule: only Google Play Billing)

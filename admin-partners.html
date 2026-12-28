@@ -79,7 +79,10 @@ const letter = (name, k) => `${name} · Learn Together
 
 API key (secret / سرّي): ${k}
 
-API guide / دليل الـ API:
+Sell codes here, no programmer needed / بيع الرموز من هنا بدون مبرمج:
+${SITE}sell.html
+
+API guide for programmers / دليل الـ API للمبرمجين:
 ${SITE}partner-api.html
 
 Recharge page for your customers / صفحة الشحن لزبائنكم:
@@ -181,7 +184,7 @@ function draw() {
     ${list.length ? `<div class="card sum"><div><b>${n(sum("o_coins"))} 🪙</b><span>هەموو کۆمپانیاکان · ${n(sum("o_codes"))} کۆد</span></div>
       <div><b class="good">${usd(sum("o_net"))}</b><span>بۆ تۆ لەم مانگەدا</span></div><div><b class="${owed ? "wait" : ""}">${usd(owed)}</b><span>هێشتا نەدراوە (هەموو مانگەکان)</span></div></div>${list.map(card).join("")}`
       : `<div class="empty">هێشتا هیچ کۆمپانیایەک نییە</div>`}
-    <div class="muted" style="margin-top:16px"><a href="partner-api.html" target="_blank" rel="noopener">📄 ڕێنمایی API بۆ کۆمپانیاکان</a> · <a href="recharge.html" target="_blank" rel="noopener">🪙 پەڕەی شەحن بۆ خەڵک</a></div>`;
+    <div class="muted" style="margin-top:16px"><a href="sell.html" target="_blank" rel="noopener">🏪 پەڕەی فرۆشتن بۆ دوکان (بێ پرۆگرامەر)</a> · <a href="partner-api.html" target="_blank" rel="noopener">📄 ڕێنمایی API بۆ کۆمپانیاکان</a> · <a href="recharge.html" target="_blank" rel="noopener">🪙 پەڕەی شەحن بۆ خەڵک</a></div>`;
   panel();
 }
 async function load() {

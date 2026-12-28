@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ckb" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Learn Together · Sell codes</title>
+<meta name="theme-color" content="#0a0806">
+<link rel="icon" href="icons/icon-192.png">
+<!-- 🏪 for shops without a programmer: the shop types its own key (admin-partners.html), picks a pack and gets a code. Same API and same counting as partner-api.html (update-81).
+     Website only: never linked from the iPhone / Android app -->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html,body{margin:0;min-height:100%;background:#0a0806;color:#f6ecd6}
+body{font-family:Vazirmatn,"Noto Sans Arabic","Noto Sans",system-ui,-apple-system,sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased;min-height:100vh;
+  background:radial-gradient(90% 420px at 50% 100px,rgba(214,164,65,.16),rgba(214,164,65,.04) 55%,transparent 78%) no-repeat #0a0806}
+.wrap{max-width:560px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 18px calc(48px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800}.brand img{width:38px;height:38px;border-radius:10px;display:block;box-shadow:0 0 0 1px rgba(255,232,178,.35)}
+select{font:inherit;font-size:.92rem;color:#f6ecd6;background:#17120b;border:1px solid rgba(233,189,99,.35);border-radius:999px;min-height:44px;padding:0 12px}
+h1{margin:30px 0 4px;text-align:center;font-size:1.6rem;line-height:1.35;font-weight:800;color:#f5d78f;overflow-wrap:anywhere}
+h2{margin:30px 0 10px;font-size:1.12rem;color:#f5d78f}.sub{margin:0 0 22px;text-align:center;color:#d9ccb0}
+label{display:block;font-weight:700;margin:0 0 7px;color:#eadcbc}
+input[type=password]{width:100%;font:16px ui-monospace,Consolas,monospace;color:#fff8e6;background:#15100a;border:1px solid rgba(233,189,99,.32);border-radius:16px;min-height:56px;padding:0 16px;direction:ltr;text-align:center;outline:none}
+input[type=password]:focus{border-color:#e9bd63;box-shadow:0 0 0 3px rgba(233,189,99,.18)}
+.keep{display:flex;align-items:center;gap:10px;min-height:48px;font-weight:500;color:#d9ccb0;margin:6px 0 0;cursor:pointer}.keep input{width:20px;height:20px;accent-color:#e2b254}
+button{font:inherit;cursor:pointer}
+.gold{border:0;width:100%;min-height:56px;border-radius:28px;font-size:1.08rem;font-weight:800;color:#2a1a04;background:linear-gradient(100deg,#d9a441,#fff0c4 48%,#e2b254);box-shadow:0 10px 26px rgba(214,164,65,.24),inset 0 1px 0 rgba(255,255,255,.7)}
+.line{border:1px solid rgba(233,189,99,.4);background:transparent;color:#f3d99c;min-height:48px;border-radius:24px;padding:0 18px;font-weight:700}
+button:active{transform:scale(.985)}button[disabled]{opacity:.5}button:focus-visible,select:focus-visible,.keep input:focus-visible{outline:2px solid #fff3cf;outline-offset:3px}
+.msg{margin-top:16px;border-radius:16px;padding:14px 16px;text-align:center;background:rgba(255,120,110,.08);border:1px solid rgba(255,140,130,.4);color:#ffc4bd}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);border-block:1px solid rgba(233,189,99,.2);margin:18px 0 0}
+.nums div{padding:12px 8px;text-align:center;border-inline-start:1px solid rgba(233,189,99,.2)}.nums div:first-child{border:0}
+.nums b{display:block;font-size:1.16rem;color:#ffe3a1;font-variant-numeric:tabular-nums}.nums span{font-size:.82rem;color:#c2b28c}
+.packs{display:grid;gap:10px}
+.pack{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:64px;padding:0 20px;border-radius:18px;border:1px solid rgba(233,189,99,.3);background:#15100a;color:#fff3d6;font-weight:800;font-size:1.16rem;font-variant-numeric:tabular-nums}
+.pack:hover:not([disabled]){border-color:#e9bd63;background:#1b150c}.pack bdi:last-child{color:#f3d488}
+.sheet{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:20px;background:rgba(5,4,2,.82);overflow:auto}
+.box{width:100%;max-width:420px;border-radius:26px;padding:26px 22px 22px;text-align:center;background:#17120b;border:1px solid rgba(233,189,99,.4);box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.box .big{display:block;font-size:1.7rem;font-weight:800;color:#ffe3a1;line-height:1.4}.box .code{direction:ltr;margin:16px 0 6px;padding:18px 8px;border-radius:18px;background:#0d0a06;border:1px dashed rgba(233,189,99,.55);font:800 clamp(1.05rem,5.2vw,1.5rem)/1.3 ui-monospace,Consolas,monospace;letter-spacing:.04em;color:#fff3cf;user-select:all}
+.box p{margin:8px 0;color:#d9ccb0;font-size:.95rem;overflow-wrap:anywhere}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px;margin-top:14px}.two .line{padding:0 8px}.box .gold{margin-top:14px}.box .line{width:100%}
+.seg{display:flex;gap:8px;margin-bottom:10px}.seg .on{background:rgba(233,189,99,.16);border-color:#e9bd63}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 2px;border-bottom:1px solid rgba(233,189,99,.14);font-variant-numeric:tabular-nums}
+.row b{display:block;color:#fff3d6}.row small{color:#b9a984;font-size:.84rem}.row .line{min-height:42px;padding:0 14px;font-size:.88rem;white-space:nowrap}
+.st{font-size:.8rem;font-weight:700;color:#e9bd63}.st.used{color:#8fe0a4}.st.cancelled{color:#ffa9a0}
+.empty{text-align:center;color:#b9a984;padding:22px 0}.foot{margin-top:28px;display:flex;justify-content:center}
+@media print{body{background:#fff}.wrap,.box .noprint{display:none!important}.sheet{position:static;background:none;display:block;padding:0}.box{border:0;box-shadow:none;background:none;margin:0 auto;padding:0;color:#000}.box *{color:#000!important}.box .code{background:none;border:1px dashed #000}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><div class="brand"><img src="icons/icon-192.png" alt="">Learn Together</div>
+    <select id="lang" aria-label="Language"><option value="ckb">کوردی</option><option value="ar">العربية</option><option value="en">English</option></select></div>
+  <div id="in" hidden>
+    <h1 data-t="title"></h1><p class="sub" data-t="sub"></p>
+    <form id="login"><label for="key" data-t="key"></label><input id="key" type="password" autocomplete="off" placeholder="lt_…">
+      <label class="keep"><input type="checkbox" id="keep"><span data-t="keep"></span></label>
+      <button class="gold" id="enter" data-t="enter"></button><div class="msg" id="lmsg" role="alert" hidden></div></form>
+  </div>
+  <div id="shop" hidden>
+    <h1 id="name"></h1>
+    <div class="nums"><div><b id="n1"></b><span data-t="sold"></span></div><div><b id="n2"></b><span data-t="pay"></span></div><div><b id="n3"></b><span data-t="left"></span></div></div>
+    <div class="msg" id="smsg" role="alert" hidden></div>
+    <h2 data-t="pick"></h2><div class="packs" id="packs"></div>
+    <h2 data-t="hist"></h2><div class="seg"><button class="line on" data-d="day" data-t="today"></button><button class="line" data-d="month" data-t="month"></button></div><div id="hist"></div>
+    <div class="foot"><button class="line" id="out" data-t="out"></button></div>
+  </div>
+</div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" hidden><div class="box" id="box"></div></div>
+<script>
+(() => {
+  "use strict";
+  const API = "https://vjuqtzhefxpiqsmasfkb.supabase.co/rest/v1/rpc/", PUB = "sb_publishable_hs16UKvg16dApnabYQM9Cw_l2S-_XAU", PAGE = "https://dubra0.github.io/learn-together/recharge.html";
+  const T = {
+    ckb: { title: "فرۆشتنی کۆدی کۆین", sub: "کلیلی دوکانەکەت دابنێ و دەست بکە بە فرۆشتن", key: "کلیلی دوکان", keep: "لەم ئامێرە بمێنێتەوە (تەنها ئەگەر هی خۆتە)", enter: "بچۆ ژوورەوە", wait: "چاوەڕێ بە…",
+      sold: "کۆد لەم مانگەدا", pay: "ماوە بیدەیت", left: "کۆین ماوە بۆ فرۆشتن", pick: "کڕیار چەند کۆینی دەوێت؟", hist: "فرۆشتنەکان", today: "ئەمڕۆ", month: "ئەم مانگە", out: "چوونەدەرەوە", none: "هێشتا هیچ نییە",
+      ask: "پارەکەت لە کڕیار وەرگرت؟", askp: "کۆدەکە دەچێتە سەر حسابی دوکانەکەت.", yes: "بەڵێ، کۆدەکە بدە", no: "نەخێر", give: "ئەم کۆدە بدە بە کڕیار", where: "کڕیار لێرە ID ـی خۆی و کۆدەکە دەنووسێت:", copy: "کۆپی", copied: "کۆپی کرا ✓", share: "ناردن", print: "چاپکردن", done: "تەواو", show: "کۆدەکە",
+      text: "کۆدی {c} کۆینی Learn Together:\n{k}\n\nID ـەکەت و کۆدەکە لێرە بنووسە:\n{p}", not_used: "بەکارنەهاتوو", used: "بەکارهاتوو", cancelled: "هەڵوەشاوە", unfT: "فرۆشتنێک تەواو نەبووە", unf: "ئینتەرنێت پچڕا پێش ئەوەی کۆدەکە بگات. هەوڵ بدەرەوە: دوو جار حساب ناکرێت.", again: "هەوڵ بدەرەوە", drop: "نامەوێت",
+      e: { bad_key: "کلیلەکە هەڵەیە", switched_off: "دوکانەکەت ڕاگیراوە. پەیوەندی بە Learn Together بکە", limit_reached: "گەیشتیتە سنووری فرۆشتن. پارەی فرۆشراوەکان بدە تا بەردەوام بیت", order_cancelled: "ئەم کۆدە هەڵوەشێنراوەتەوە", net: "ئینتەرنێت کێشەی هەیە. دووبارە هەوڵ بدەرەوە", other: "کێشەیەک ڕوویدا. دووبارە هەوڵ بدەرەوە" } },
+    ar: { title: "بيع رموز العملات", sub: "ضع مفتاح متجرك وابدأ البيع", key: "مفتاح المتجر", keep: "تذكّرني على هذا الجهاز (فقط إذا كان لك)", enter: "دخول", wait: "انتظر…",
+      sold: "رموز هذا الشهر", pay: "المبلغ المطلوب منك", left: "عملات متبقية للبيع", pick: "كم عملة يريد الزبون؟", hist: "المبيعات", today: "اليوم", month: "هذا الشهر", out: "خروج", none: "لا يوجد شيء بعد",
+      ask: "هل استلمت المبلغ من الزبون؟", askp: "سيُضاف الرمز إلى حساب متجرك.", yes: "نعم، أعطني الرمز", no: "لا", give: "أعطِ هذا الرمز للزبون", where: "يكتب الزبون معرّفه (ID) والرمز هنا:", copy: "نسخ", copied: "تم النسخ ✓", share: "إرسال", print: "طباعة", done: "تم", show: "الرمز",
+      text: "رمز {c} عملة في Learn Together:\n{k}\n\nاكتب معرّفك (ID) والرمز هنا:\n{p}", not_used: "غير مستخدم", used: "مستخدم", cancelled: "ملغى", unfT: "عملية بيع لم تكتمل", unf: "انقطع الاتصال قبل وصول الرمز. حاول مرة أخرى: لن تُحسب مرتين.", again: "حاول مرة أخرى", drop: "لا أريدها",
+      e: { bad_key: "المفتاح غير صحيح", switched_off: "متجرك موقوف. تواصل مع Learn Together", limit_reached: "وصلت إلى حد البيع. ادفع قيمة المبيعات للمتابعة", order_cancelled: "تم إلغاء هذا الرمز", net: "مشكلة في الاتصال. حاول مرة أخرى", other: "حدثت مشكلة. حاول مرة أخرى" } },
+    en: { title: "Sell coin codes", sub: "Enter your shop key and start selling", key: "Shop key", keep: "Remember on this device (only if it is yours)", enter: "Enter", wait: "Please wait…",
+      sold: "codes this month", pay: "to pay", left: "coins left to sell", pick: "How many coins does the customer want?", hist: "Sales", today: "Today", month: "This month", out: "Sign out", none: "Nothing yet",
+      ask: "Did the customer pay you?", askp: "The code is added to your shop's bill.", yes: "Yes, give me the code", no: "No", give: "Give this code to the customer", where: "The customer types their ID and the code here:", copy: "Copy", copied: "Copied ✓", share: "Send", print: "Print", done: "Done", show: "Code",
+      text: "Your code for {c} Learn Together coins:\n{k}\n\nType your ID and the code here:\n{p}", not_used: "not used", used: "used", cancelled: "cancelled", unfT: "A sale did not finish", unf: "The connection broke before the code arrived. Try again: it is not counted twice.", again: "Try again", drop: "I don't want it",
+      e: { bad_key: "The key is wrong", switched_off: "Your shop is switched off. Contact Learn Together", limit_reached: "You reached your selling limit. Pay for what you sold to continue", order_cancelled: "This code was cancelled", net: "Connection problem. Please try again", other: "Something went wrong. Please try again" } },
+  };
+  const $ = (id) => document.getElementById(id), num = (x) => Number(x || 0).toLocaleString("en"), usd = (x) => "$" + Number(x || 0).toFixed(2);
+  const store = { get: (k, s = localStorage) => { try { return s.getItem(k); } catch { return null; } }, set: (k, v, s = localStorage) => { try { v === null ? s.removeItem(k) : s.setItem(k, v); } catch {} } };
+  let l = new URLSearchParams(location.search).get("lang") || store.get("lt-sell-lang") || store.get("uiLang"); if (!T[l]) l = "ckb";
+  let key = null, st = null, span = "day", rows = null, sheet = null, busy = false;      // sheet = what the dialog shows: { kind: "ask" | "code" | "again", … }
+  const t = (k) => T[l][k], err = (e) => T[l].e[e] || T[l].e.other;
+
+  async function call(fn, args) {
+    let r; try { r = await fetch(API + fn, { method: "POST", headers: { apikey: PUB, "Content-Type": "application/json" }, body: JSON.stringify({ p_key: key, ...args }) }); } catch { return { ok: false, error: "net" }; }
+    try { const d = await r.json(); return d && typeof d.ok === "boolean" ? d : { ok: false, error: r.status >= 500 ? "net" : "other" }; } catch { return { ok: false, error: "net" }; }
+  }
+  // a sale waiting for its answer keeps its order number here until the code is on the screen: trying again gives the same code
+  const waitKey = () => "lt-sell-wait-" + key.slice(-8);
+  const waiting = () => { try { const w = JSON.parse(store.get(waitKey())); return w && w.order && w.coins ? w : null; } catch { return null; } };
+
+  const say = (id, text) => { $(id).hidden = !text; $(id).textContent = text || ""; };
+  const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text !== undefined) x.textContent = text; return x; };
+  const bdi = (text) => { const x = el("bdi", "", text); x.dir = "ltr"; return x; };
+
+  function paint() {
+    document.documentElement.lang = l; document.documentElement.dir = l === "en" ? "ltr" : "rtl"; $("lang").value = l;
+    document.querySelectorAll("[data-t]").forEach((x) => { x.textContent = t(x.dataset.t); });
+    $("in").hidden = !!st; $("shop").hidden = !st;
+    if (st) {
+      $("name").textContent = st.name; $("n1").textContent = num(st.this_month.codes); $("n2").textContent = usd(Math.max(0, st.not_paid_usd)); $("n3").textContent = num(st.left);
+      $("packs").replaceChildren(...st.packs.map((p) => { const b = el("button", "pack"); b.append(bdi(num(p.coins) + " 🪙"), bdi(usd(p.usd))); b.disabled = !st.active || p.coins > st.left; b.onclick = () => { sheet = { kind: "ask", p }; draw(); }; return b; }));
+      say("smsg", !st.active ? err("switched_off") : st.left < Math.min(...st.packs.map((p) => p.coins)) ? err("limit_reached") : "");
+      history();
+    }
+    draw();
+  }
+  function history() {
+    document.querySelectorAll("[data-d]").forEach((b) => b.classList.toggle("on", b.dataset.d === span));
+    if (!rows) return $("hist").replaceChildren(el("div", "empty", "…"));
+    if (!rows.length) return $("hist").replaceChildren(el("div", "empty", t("none")));
+    $("hist").replaceChildren(...rows.map((o) => {
+      const r = el("div", "row"), a = el("div"), b = el("b"); b.append(bdi(num(o.coins) + " 🪙"), " · ", bdi(usd(o.price_usd)));
+      const s = el("small"); s.append(bdi(new Date(o.sold_at).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })), " · …" + o.code_end + " · ", el("span", "st " + o.status, t(o.status))); a.append(b, s); r.append(a);
+      if (o.status !== "cancelled") { const c = el("button", "line", t("show")); c.onclick = () => buy({ coins: o.coins, order: o.order }, c, true); r.append(c); }
+      return r;
+    }));
+  }
+  function draw() {
+    $("sheet").hidden = !sheet; if (!sheet) return;
+    const box = $("box"), add = (...x) => box.append(...x), btn = (cls, text, fn) => { const b = el("button", cls, text); b.onclick = () => fn(b); return b; }; box.replaceChildren();
+    if (sheet.kind === "ask") {
+      const big = el("span", "big"); big.append(bdi(num(sheet.p.coins) + " 🪙"), " · ", bdi(usd(sheet.p.usd)));
+      add(big, el("p", "", t("ask")), el("p", "", t("askp")), btn("gold", t("yes"), (b) => buy({ coins: sheet.p.coins, order: "S-" + Date.now().toString(36).toUpperCase() + "-" + crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase() }, b)));
+      const n = btn("line", t("no"), () => { sheet = null; draw(); }); n.style.marginTop = "10px"; add(n); if (sheet.err) { const m = el("div", "msg", err(sheet.err)); add(m); }
+    } else if (sheet.kind === "again") {
+      add(el("span", "big", t("unfT")), el("p", "", t("unf")), btn("gold", t("again"), (b) => buy(sheet.w, b)));
+      const n = btn("line", t("drop"), async () => { store.set(waitKey(), null); sheet = null; draw(); await refresh(); }); n.style.marginTop = "10px"; add(n); if (sheet.err) add(el("div", "msg", err(sheet.err)));
+    } else {
+      const c = sheet.c, text = t("text").replace("{c}", num(c.coins)).replace("{k}", c.code).replace("{p}", PAGE);
+      const big = el("span", "big"); big.append(bdi(num(c.coins) + " 🪙")); const p2 = el("p", "", t("where") + " "); p2.append(bdi(PAGE.replace("https://", "")));
+      add(el("p", "", t("give")), big, el("div", "code", c.code)); if (c.used) add(el("p", "st used", t("used"))); add(p2);
+      const two = el("div", "two noprint"); two.append(btn("line", t("copy"), async (b) => { try { await navigator.clipboard.writeText(text); b.textContent = t("copied"); setTimeout(() => { b.textContent = t("copy"); }, 1500); } catch { getSelection().selectAllChildren(box.querySelector(".code")); } }),
+        ...(navigator.share ? [btn("line", t("share"), () => navigator.share({ text }).catch(() => {}))] : []), btn("line", t("print"), () => print())); add(two);
+      add(btn("gold noprint", t("done"), () => { sheet = null; draw(); }));
+    }
+    box.querySelector(".gold").focus({ preventScroll: true });
+  }
+
+  // look = only show a code that was already sold
+  async function buy(w, b, look) {
+    if (busy) return; busy = true; const old = b.textContent; b.disabled = true; b.textContent = look ? "…" : t("wait");
+    if (!look) store.set(waitKey(), JSON.stringify(w));
+    const r = await call("partner_buy", { p_coins: w.coins, p_order: w.order }); busy = false; b.disabled = false; b.textContent = old;
+    if (r.ok) { if (!look) store.set(waitKey(), null); sheet = { kind: "code", c: r }; draw(); if (!look) refresh(); return; }
+    if (r.error === "net" || r.error === "other") { if (look) say("smsg", err(r.error)); else { sheet = { kind: "again", w, err: r.error }; draw(); } return; }
+    if (!look) store.set(waitKey(), null);                     // a clear "no": nothing was sold
+    if (r.error === "bad_key") return leave("bad_key");
+    sheet = null; await refresh(); say("smsg", err(r.error));
+  }
+  const dayOf = (d) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Baghdad" });
+  async function orders() {
+    const s = span, to = dayOf(new Date()), r = await call("partner_orders", { p_from: s === "day" ? to : to.slice(0, 8) + "01", p_to: to });
+    if (s !== span || !st) return; if (r.ok) rows = r.orders; else if (!rows) rows = []; history();
+  }
+  async function refresh() {
+    const r = await call("partner_status", {}); if (r.ok) { st = r; paint(); orders(); return true; }
+    if (r.error === "bad_key") leave("bad_key"); else if (st) say("smsg", err(r.error)); return r.error;
+  }
+  function leave(why) { key = null; st = null; rows = null; sheet = null; store.set("lt-sell-key", null); store.set("lt-sell-key", null, sessionStorage); $("key").value = ""; paint(); say("lmsg", why ? err(why) : ""); }
+
+  $("login").addEventListener("submit", async (e) => {
+    e.preventDefault(); const k = ($("key").value.match(/lt_[0-9a-f]{48}/i) || [])[0]; if (!k) return say("lmsg", err("bad_key"));       // the whole letter can be pasted too
+    key = k.toLowerCase(); const b = $("enter"); b.disabled = true; b.textContent = t("wait"); say("lmsg", "");
+    const ok = await refresh(); b.disabled = false; b.textContent = t("enter");
+    if (ok !== true) { if (ok !== "bad_key") { key = null; say("lmsg", err(ok)); } return; }
+    store.set("lt-sell-key", key, $("keep").checked ? localStorage : sessionStorage); $("key").value = ""; const w = waiting(); if (w) { sheet = { kind: "again", w }; draw(); }
+  });
+  document.querySelectorAll("[data-d]").forEach((b) => b.addEventListener("click", () => { if (span === b.dataset.d) return; span = b.dataset.d; rows = null; history(); orders(); }));
+  $("out").addEventListener("click", () => leave());
+  $("lang").addEventListener("change", () => { l = $("lang").value; store.set("lt-sell-lang", l); paint(); });
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && sheet && !busy && sheet.kind !== "again") { sheet = null; draw(); } });
+
+  (async () => {
+    key = store.get("lt-sell-key") || store.get("lt-sell-key", sessionStorage); if (!key) return paint();
+    const ok = await refresh(); if (ok !== true) { if (ok !== "bad_key") { paint(); say("lmsg", err(ok)); $("key").value = key; } return; }
+    const w = waiting(); if (w) { sheet = { kind: "again", w }; draw(); }
+  })();
+})();
+</script>
+</body>
+</html>

@@ -35,6 +35,7 @@ a{color:#f3d488}button:focus-visible,input:focus-visible,select:focus-visible{ou
     <select id="lang" aria-label="Language"><option value="ar">العربية</option><option value="en">English</option><option value="ckb">کوردی</option></select></div>
   <h1>Partner API</h1><p data-t="intro"></p>
   <h2 data-t="howH"></h2><ol><li data-t="how1"></li><li data-t="how2"></li><li data-t="how3"></li><li data-t="how4"></li></ol>
+  <p><a href="sell.html" data-t="shop"></a></p>
   <div class="warn" data-t="secret"></div>
 
   <h2 data-t="baseH"></h2><p data-t="base"></p>
@@ -77,7 +78,7 @@ a{color:#f3d488}button:focus-visible,input:focus-visible,select:focus-visible{ou
     ar: { intro: "بيع رموز عملات تطبيق Learn Together من نظامكم مباشرة.", howH: "كيف يعمل", how1: "زبونكم يدفع لكم، ونظامكم يطلب رمزاً من هذا الـ API.", how2: "تعطون الرمز للزبون.", how3: `الزبون يكتب معرّفه (ID) والرمز في صفحة الشحن، وتصل العملات فوراً: <a href="${SHOP}">recharge.html</a>`,
       secret: "🔑 المفتاح سرّي وخاص بشركتكم. احفظوه في الخادم (Server) فقط، ولا تضعوه أبداً داخل تطبيق أو صفحة ويب. إذا تسرّب، اطلبوا منا مفتاحاً جديداً فوراً.",
       baseH: "العنوان", base: "كل الطلبات من نوع POST ومحتواها JSON. قيمة apikey أدناه عامة ونفسها للجميع، أما مفتاحكم الخاص فيُرسل في p_key.",
-      how4: "تبيعون طوال الشهر، وتدفعون لنا مرة واحدة في نهاية الشهر.", priceH: "الأسعار", price: "نفس أسعار التطبيق. بيعوا للزبون بهذا السعر دون زيادة.",
+      shop: "ليس لديكم مبرمج؟ بيعوا من صفحة البيع الجاهزة", how4: "تبيعون طوال الشهر، وتدفعون لنا مرة واحدة في نهاية الشهر.", priceH: "الأسعار", price: "نفس أسعار التطبيق. بيعوا للزبون بهذا السعر دون زيادة.",
       buyH: "شراء رمز", buy: "p_coins من الجدول أعلاه. و p_order رقم الطلب عندكم (حتى 80 حرفاً)، ويجب أن يكون مختلفاً لكل عملية بيع.", answer: "الجواب (left هو عدد العملات التي يمكنكم بيعها قبل الدفع):",
       retry: "إذا انقطع الاتصال، أعيدوا الطلب بنفس p_order: تحصلون على الرمز نفسه ولا يُحسب عليكم مرتين (repeated: true).",
       statH: "مبيعات الشهر والمبلغ المطلوب", stat: "يعيد مبيعات هذا الشهر (this_month)، والمبلغ غير المدفوع (not_paid_usd)، والحد المتبقي (left)، والأسعار.", ordH: "قائمة الطلبات", ord: "p_from و p_to اختياريان. حتى 1000 طلب، الأحدث أولاً، وحالة كل رمز: not_used أو used أو cancelled.",
@@ -86,7 +87,7 @@ a{color:#f3d488}button:focus-visible,input:focus-visible,select:focus-visible{ou
     en: { intro: "Sell Learn Together coin codes straight from your own system.", howH: "How it works", how1: "Your customer pays you, and your system asks this API for a code.", how2: "You give the code to the customer.", how3: `The customer types their ID and the code on the recharge page, and the coins arrive at once: <a href="${SHOP}">recharge.html</a>`,
       secret: "🔑 The key is secret and belongs to your company only. Keep it on your server, never inside an app or a web page. If it leaks, ask us for a new one at once.",
       baseH: "Address", base: "Every request is a POST with JSON. The apikey below is public and the same for everybody; your own secret key goes in p_key.",
-      how4: "You sell the whole month and pay us once, at the end of the month.", priceH: "Prices", price: "The same prices as in the app. Sell to the customer at this price, with nothing added.",
+      shop: "No programmer? Use the ready page to sell", how4: "You sell the whole month and pay us once, at the end of the month.", priceH: "Prices", price: "The same prices as in the app. Sell to the customer at this price, with nothing added.",
       buyH: "Buy a code", buy: "p_coins is one of the numbers in the table above. p_order is your own order number (up to 80 characters), different for every sale.", answer: "Answer (left = the coins you can still sell before paying):",
       retry: "If the connection breaks, send the same p_order again: you get the same code and it is not counted twice (repeated: true).",
       statH: "This month's sales and what to pay", stat: "Gives this month's sales (this_month), the amount not paid yet (not_paid_usd), what is left of your limit (left) and the prices.", ordH: "List of orders", ord: "p_from and p_to are optional. Up to 1000 orders, newest first, each with a status: not_used, used or cancelled.",
@@ -95,7 +96,7 @@ a{color:#f3d488}button:focus-visible,input:focus-visible,select:focus-visible{ou
     ckb: { intro: "فرۆشتنی کۆدی کۆینی Learn Together ڕاستەوخۆ لە سیستەمی خۆتانەوە.", howH: "چۆن کار دەکات", how1: "کڕیارەکەتان پارە بە ئێوە دەدات، و سیستەمەکەتان لەم API ـیە داوای کۆدێک دەکات.", how2: "کۆدەکە دەدەن بە کڕیارەکە.", how3: `کڕیارەکە ID ـەکەی و کۆدەکە لە پەڕەی شەحن دەنووسێت، و کۆینەکان یەکسەر دەگەن: <a href="${SHOP}">recharge.html</a>`,
       secret: "🔑 کلیلەکە نهێنییە و تایبەتە بە کۆمپانیاکەتان. تەنها لە سێرڤەرەکەتان دایبنێن، هەرگیز مەیخەنە ناو ئەپ یان پەڕەی وێب. ئەگەر ئاشکرا بوو، یەکسەر داوای کلیلی نوێ بکەن.",
       baseH: "ناونیشان", base: "هەموو داواکارییەک POST ـە بە JSON. apikey ـی خوارەوە گشتییە و بۆ هەمووان یەکە، کلیلی نهێنیی خۆتان لە p_key دەنێرن.",
-      how4: "بەدرێژایی مانگ دەفرۆشن، و کۆتایی مانگ یەک جار پارەمان پێ دەدەن.", priceH: "نرخەکان", price: "هەمان نرخی ناو ئەپ. بەم نرخە بە کڕیار بیفرۆشن، بەبێ زیادە.",
+      shop: "پرۆگرامەرتان نییە؟ لە پەڕەی ئامادەی فرۆشتن بیفرۆشن", how4: "بەدرێژایی مانگ دەفرۆشن، و کۆتایی مانگ یەک جار پارەمان پێ دەدەن.", priceH: "نرخەکان", price: "هەمان نرخی ناو ئەپ. بەم نرخە بە کڕیار بیفرۆشن، بەبێ زیادە.",
       buyH: "کڕینی کۆد", buy: "p_coins یەکێکە لە ژمارەکانی خشتەی سەرەوە. p_order ژمارەی داواکاریی خۆتانە (تا 80 پیت)، و دەبێت بۆ هەر فرۆشتنێک جیاواز بێت.", answer: "وەڵام (left ئەو کۆینانەیە کە پێش پارەدان دەتوانن بیفرۆشن):",
       retry: "ئەگەر ئینتەرنێت پچڕا، هەمان p_order بنێرنەوە: هەمان کۆد وەردەگرنەوە و دوو جار لێتان حساب ناکرێت (repeated: true).",
       statH: "فرۆشتنی مانگ و بڕی پارەدان", stat: "فرۆشتنی ئەم مانگە (this_month)، بڕی نەدراو (not_paid_usd)، ئەوەی لە سنوورەکە ماوە (left) و نرخەکان دەگەڕێنێتەوە.", ordH: "لیستی داواکارییەکان", ord: "p_from و p_to ئارەزوومەندانەن. تا 1000 داواکاری، نوێترین لە پێشەوە، لەگەڵ دۆخی هەر کۆدێک: not_used، used یان cancelled.",
