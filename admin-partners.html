@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="ckb" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn Together — کۆمپانیاکان (بەڕێوەبەر)</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#6d4aff">
+<link rel="icon" href="icons/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;800&display=swap" rel="stylesheet">
+<!-- 🏢 only for the companies that sell our coin codes (Zain, FastPay …): own API key, what each one sold in a month, who has paid. Needs update-81 -->
+<style>
+:root{--bg:#f6f5fb;--card:#fff;--ink:#17142b;--muted:#6e6888;--line:#ebe8f5;--brand:#6d4aff;--soft:#efeaff;--danger:#e11d48;--ok:#15803d;--warn:#b45309}
+@media (prefers-color-scheme: dark){:root{--bg:#0f0d1a;--card:#1a1729;--ink:#f3f1ff;--muted:#a49fbe;--line:#2a2541;--brand:#8b72ff;--soft:#262043;--ok:#4ade80;--warn:#fbbf24;--danger:#fb7185}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans Arabic",system-ui,sans-serif;line-height:1.6}
+.wrap{max-width:900px;margin:0 auto;padding:20px 16px 70px}
+a{color:var(--brand)} h1{margin:4px 0;font-size:1.6rem} h2{margin:0 0 6px;font-size:1.15rem} .muted{color:var(--muted);font-size:.9rem}
+.btn{border:0;border-radius:12px;min-height:42px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer;background:var(--soft);color:var(--brand)}
+.btn.main{background:#6d4aff;color:#fff}.btn.ok{background:#15803d;color:#fff}.btn.danger{background:transparent;color:var(--danger);border:1.5px solid currentColor}
+.btn.on{outline:2px solid var(--brand)}.btn:disabled{opacity:.5;cursor:default}.btn:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}
+.card.key{border:2px solid #f59e0b}
+.head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.month{display:flex;align-items:center;justify-content:center;gap:10px;margin:18px 0 12px}
+.month b{min-width:210px;text-align:center;font-size:1.15rem}.month .btn{width:46px;padding:0;font-size:1.3rem;line-height:1}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;padding:6px 0}
+.sum div{padding:8px 16px;border-inline-start:1px solid var(--line)}.sum div:first-child{border:0}
+.sum b,.nums b{display:block;font-size:1.45rem;line-height:1.3;font-weight:800;font-variant-numeric:tabular-nums}.sum span,.nums span{font-size:.84rem;color:var(--muted)}
+.good{color:var(--ok)}.wait{color:var(--warn)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 16px;margin:12px 0}
+.pay{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-radius:14px;padding:10px 14px;background:var(--bg);font-weight:700}
+.bar{height:8px;border-radius:99px;background:var(--soft);overflow:hidden;margin:12px 0 4px}.bar i{display:block;height:100%;background:var(--brand);border-radius:99px}.bar.low i{background:#f59e0b}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.tag{border-radius:999px;padding:2px 11px;font-size:.78rem;font-weight:700;white-space:nowrap;background:#dcfce7;color:#166534}
+.tag.void{background:#ffe4e6;color:#9f1239}.tag.new{background:#fef3c7;color:#92400e}
+label{display:block;font-weight:700;margin:10px 0 4px;font-size:.92rem}label small{font-weight:400;color:var(--muted)}
+input,textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;min-height:46px;padding:9px 12px}
+input[type=number]{direction:ltr;text-align:left}
+textarea{direction:ltr;text-align:left;font:14px/1.6 ui-monospace,Consolas,monospace;min-height:190px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:2px 14px;align-items:end}
+.more{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap}th{color:var(--muted);font-size:.8rem}
+td{font-variant-numeric:tabular-nums}td .btn{min-height:36px;padding:4px 12px;font-size:.84rem}
+code{direction:ltr;display:inline-block}.empty{text-align:center;padding:26px;color:var(--muted)}s{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a href="admin.html">→ پانێڵی بەڕێوەبەر</a>
+  <div class="head"><h1>🏢 کۆمپانیاکان</h1><button class="btn main" id="new" hidden>➕ کۆمپانیای نوێ</button></div>
+  <div id="top"></div>
+  <div id="box"><div class="empty">…</div></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
+<script>
+(() => {
+"use strict";
+const sb = supabase.createClient("https://vjuqtzhefxpiqsmasfkb.supabase.co", "sb_publishable_hs16UKvg16dApnabYQM9Cw_l2S-_XAU");
+const SITE = "https://dubra0.github.io/learn-together/";
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const n = (x) => Number(x || 0).toLocaleString("en");
+const usd = (x) => { const v = Number(x || 0); return `<bdi dir="ltr">${v < 0 ? "-" : ""}$${Math.abs(v).toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</bdi>`; };
+const plain = (x) => "$" + Number(x || 0).toFixed(2);
+const at = (s) => s ? new Date(s).toLocaleString("en-GB", { timeZone: "Asia/Baghdad", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
+const MONTHS = ["کانوونی دووەم", "شوبات", "ئازار", "نیسان", "ئایار", "حوزەیران", "تەممووز", "ئاب", "ئەیلوول", "تشرینی یەکەم", "تشرینی دووەم", "کانوونی یەکەم"];
+const mName = (m) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
+const thisMonth = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Baghdad" }).slice(0, 7) + "-01";
+const step = (m, d) => { const x = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + d, 1)); return x.toISOString().slice(0, 10); };
+const ERR = { not_admin: "تۆ بەڕێوەبەر نیت.", bad_name: "ناوی کۆمپانیاکە بنووسە (٢ تا ٦٠ پیت).", bad_share: "بەشی کۆمپانیا دەبێت لە نێوان 0 و 90 بێت.", bad_limit: "سنوورەکە هەڵەیە.",
+  no_partner: "ئەم کۆمپانیایە نەدۆزرایەوە.", nothing_due: "هیچ پارەیەک نەماوە بۆ وەرگرتن.", changed: "لەم ماوەیەدا فرۆشتنی نوێ هاتووە و بڕەکە گۆڕا. سەیری بڕە نوێیەکە بکە و دووبارە دایبگرە." };
+const why = (e) => Object.entries(ERR).find(([k]) => new RegExp("\\b" + k + "\\b").test(e.message || ""))?.[1] || e.message || String(e);
+async function rpc(fn, args) { const { data, error } = await sb.rpc(fn, args); if (error) throw error; return data; }
+
+let month = thisMonth(), list = [], open = null, adding = false, key = null, turn = 0;   // open = { id, kind: "sales" | "months" | "set" }; key = shown one time only
+
+const letter = (name, k) => `${name} · Learn Together
+
+API key (secret / سرّي): ${k}
+
+API guide / دليل الـ API:
+${SITE}partner-api.html
+
+Recharge page for your customers / صفحة الشحن لزبائنكم:
+${SITE}recharge.html`;
+const bill = (p) => `${p.o_name} · Learn Together
+${month.slice(5, 7)}/${month.slice(0, 4)}
+Sold / المباع: ${n(p.o_codes)} codes · ${n(p.o_coins)} coins · ${plain(p.o_usd)}
+To pay until the end of this month / المبلغ المطلوب حتى نهاية هذا الشهر: ${plain(p.o_due)}`;
+async function copy(text, b) { try { await navigator.clipboard.writeText(text); const old = b.textContent; b.textContent = "کۆپی کرا ✅"; setTimeout(() => { b.textContent = old; }, 1600); } catch { prompt("کۆپی بکە:", text); } }
+
+function top() {
+  $("#new").hidden = adding;
+  $("#top").innerHTML = `${key ? `<div class="card key"><h2>🔑 نامەی «${esc(key.name)}» ئامادەیە</h2>
+      <div class="muted">کلیلەکە <b>تەنها ئێستا</b> دەردەکەوێت. نامەکە کۆپی بکە و تەنها بۆ خودی کۆمپانیاکە بینێرە.</div>
+      <textarea id="k-text" readonly style="margin-top:10px">${esc(letter(key.name, key.key))}</textarea>
+      <div class="acts"><button class="btn main" id="k-copy">📋 کۆپیکردنی نامەکە</button><button class="btn" id="k-ok">کۆپیم کرد، دایبخە</button></div></div>` : ""}
+    ${adding ? `<form class="card" id="add"><h2>➕ کۆمپانیای نوێ</h2>
+      <div class="form">
+        <div><label for="a-name">ناوی کۆمپانیا</label><input id="a-name" maxlength="60" placeholder="Zain" autocomplete="off" list="a-list"><datalist id="a-list"><option>Zain</option><option>FastPay</option><option>ZainCash</option><option>FIB</option><option>Asiacell</option><option>Korek</option></datalist></div>
+        <div><label for="a-share">بەشی کۆمپانیا ٪ <small>(0 = هیچ)</small></label><input id="a-share" type="number" min="0" max="90" step="0.5" value="0"></div>
+        <div><label for="a-limit">سنووری فرۆشتن پێش پارەدان 🪙</label><input id="a-limit" type="number" min="0" max="100000000" step="1000" value="100000"></div>
+      </div>
+      <div class="muted" style="margin-top:8px">نرخەکان هەمان نرخی ناو ئەپن (5,000 🪙 = $4.99). کۆمپانیاکە بەدرێژایی مانگ دەفرۆشێت و کۆتایی مانگ پارە دەدات. ئەگەر گەیشتە سنوورەکە، دەوەستێت تا پارەکە دەدات.</div>
+      <div class="acts"><button class="btn main">🏢 دروستی بکە</button><button type="button" class="btn" id="a-no">داخستن</button></div></form>` : ""}`;
+  $("#k-copy")?.addEventListener("click", (e) => copy($("#k-text").value, e.target));
+  $("#k-ok")?.addEventListener("click", () => { key = null; top(); });
+  $("#a-no")?.addEventListener("click", () => { adding = false; top(); });
+  $("#add")?.addEventListener("submit", async (e) => {
+    e.preventDefault(); const b = e.target.querySelector(".btn.main"), name = $("#a-name").value.trim(), share = $("#a-share").value, limit = $("#a-limit").value;
+    if (name.length < 2) return alert(ERR.bad_name);
+    if (share === "" || !(share >= 0 && share <= 90)) return alert(ERR.bad_share);
+    if (limit === "" || !(limit >= 0)) return alert(ERR.bad_limit);
+    b.disabled = true;
+    try { const d = await rpc("admin_partner_add", { p_name: name, p_share: Number(share), p_limit: Math.trunc(Number(limit)) }); key = { name, key: d[0].o_key }; adding = false; top(); await load(); scrollTo(0, 0); }
+    catch (er) { b.disabled = false; alert(why(er)); }
+  });
+}
+$("#new").addEventListener("click", () => { adding = true; top(); $("#a-name").focus(); });
+
+function card(p) {
+  const due = Number(p.o_due), net = Number(p.o_net), used = Math.max(0, Number(p.o_limit) - Number(p.o_left)), pc = Number(p.o_limit) ? Math.min(100, used / Number(p.o_limit) * 100) : 100, low = pc >= 80;
+  const btn = (k, t) => `<button class="btn ${open?.id === p.o_id && open.kind === k ? "on" : ""}" data-open="${k}" aria-expanded="${open?.id === p.o_id && open.kind === k}">${t}</button>`;
+  return `<section class="card" data-p="${esc(p.o_id)}">
+    <div class="head"><h2 style="margin:0">🏢 ${esc(p.o_name)}</h2><span class="tag ${p.o_active ? "" : "void"}">${p.o_active ? "کار دەکات" : "ڕاگیراوە"}</span></div>
+    <div class="nums">
+      <div><b>${n(p.o_coins)} 🪙</b><span>فرۆشراو لەم مانگەدا · ${n(p.o_codes)} کۆد</span></div>
+      <div><b class="good">${usd(net)}</b><span>بۆ تۆ${Number(p.o_share) ? ` · کۆی فرۆشتن ${usd(p.o_usd)}` : ""}</span></div>
+      <div><b>${n(p.o_today_coins)} 🪙</b><span>ئەمڕۆ · ${n(p.o_today_codes)} کۆد</span></div>
+    </div>
+    <div class="pay">${due > 0 ? `<span class="wait">⏳ ${usd(due)} ماوە بیدات${due > net ? " (لەگەڵ مانگەکانی پێشوو)" : ""}</span><button class="btn ok" data-do="paid">💵 پارەم وەرگرت</button>`
+      : net > 0 ? `<span class="good">✅ پارەی ئەم مانگەی داوە</span>` : `<span class="muted">لەم مانگەدا هیچی نەفرۆشتووە</span>`}</div>
+    <div class="bar ${low ? "low" : ""}"><i style="width:${pc}%"></i></div>
+    <div class="muted">${low && Number(p.o_left) < 5000 ? "⚠️ گەیشتە سنوورەکە. " : ""}دەتوانێت ${n(p.o_left)} 🪙 ـی تر بفرۆشێت پێش پارەدان (سنوور: ${n(p.o_limit)})</div>
+    <div class="acts">${btn("sales", "📋 فرۆشتنەکان")}${btn("months", "📅 هەموو مانگەکان")}${due > 0 ? `<button class="btn" data-do="bill">🧾 کۆپیکردنی حساب</button>` : ""}${btn("set", "⚙️ ڕێکخستن")}</div>
+    <div class="more" hidden></div></section>`;
+}
+
+const PANEL = {
+  async sales(p) {
+    const r = await rpc("admin_partner_sales", { p_id: p.o_id, p_month: month });
+    if (!r.length) return `<div class="empty">لە ${mName(month)} هیچی نەفرۆشتووە</div>`;
+    const S = { new: ["new", "بەکارنەهاتوو"], redeemed: ["", "بەکارهاتوو"], void: ["void", "هەڵوەشاوە"] };
+    return `<div class="scroll"><table><tr><th>فرۆشرا</th><th>کۆین</th><th>نرخ</th><th>دۆخ</th><th>کێ بەکاری هێنا</th><th>ژمارەی داواکاری</th><th></th></tr>${r.map((s) => `<tr>
+      <td>${at(s.o_at)}</td><td>${n(s.o_coins)}</td><td>${usd(s.o_usd)}</td><td><span class="tag ${S[s.o_status][0]}">${S[s.o_status][1]}</span></td>
+      <td>${esc(s.o_who || "")}${s.o_pid ? ` <span class="muted">${esc(s.o_pid)}</span>` : ""}</td><td><code>${esc(s.o_order)}</code></td>
+      <td>${s.o_status === "new" ? `<button class="btn" data-void="${s.o_id}">هەڵوەشاندنەوە</button>` : ""}</td></tr>`).join("")}</table></div>${r.length === 500 ? `<div class="muted">تەنها 500 ـی کۆتایی پیشان دراون.</div>` : ""}`;
+  },
+  async months(p) {
+    const [m, y] = await Promise.all([rpc("admin_partner_months", { p_id: p.o_id }), rpc("admin_partner_payments", { p_id: p.o_id })]);
+    if (!m.length && !y.length) return `<div class="empty">هێشتا هیچی نەفرۆشتووە</div>`;
+    return `<div class="scroll"><table><tr><th>مانگ</th><th>کۆد</th><th>کۆین</th><th>بۆ تۆ</th><th>پارە</th></tr>${m.map((x) => `<tr><td><b>${mName(x.o_month)}</b></td><td>${n(x.o_codes)}</td><td>${n(x.o_coins)}</td><td>${usd(x.o_net)}</td>
+        <td>${Number(x.o_due) > 0 ? `<span class="tag new">⏳ ${usd(x.o_due)} ماوە</span>` : `<span class="tag">✅ دراوە</span>`}</td></tr>`).join("")}</table></div>
+      ${y.length ? `<h2 style="margin-top:18px">💵 پارە وەرگیراوەکان</h2><div class="scroll"><table><tr><th>کەی</th><th>تا کۆتایی</th><th>بڕ</th><th></th></tr>${y.map((x) => { const v = usd(x.o_usd); return `<tr><td>${at(x.o_at)}</td><td>${mName(x.o_month)}</td><td>${x.o_cancelled ? `<s>${v}</s>` : `<b>${v}</b>`}</td>
+        <td>${x.o_cancelled ? `<span class="tag void">هەڵوەشاوە</span>` : `<button class="btn" data-unpay="${x.o_id}">بەهەڵە بوو</button>`}</td></tr>`; }).join("")}</table></div>` : ""}`;
+  },
+  async set(p) {
+    return `<form data-set><div class="form">
+        <div><label>ناو</label><input name="name" maxlength="60" value="${esc(p.o_name)}"></div>
+        <div><label>بەشی کۆمپانیا ٪ <small>(بۆ فرۆشتنی داهاتوو)</small></label><input name="share" type="number" min="0" max="90" step="0.5" value="${Number(p.o_share)}"></div>
+        <div><label>سنووری فرۆشتن پێش پارەدان 🪙</label><input name="limit" type="number" min="0" max="100000000" step="1000" value="${Number(p.o_limit)}"></div></div>
+      <div class="acts"><button class="btn main">پاشەکەوتی بکە</button><button type="button" class="btn" data-do="key">🔑 کلیلی نوێ</button><button type="button" class="btn ${p.o_active ? "danger" : "ok"}" data-do="toggle">${p.o_active ? "⏸️ ڕایبگرە" : "▶️ کاری پێ بکەرەوە"}</button></div>
+      <div class="muted" style="margin-top:8px">کۆتایی کلیلەکە: <code>…${esc(p.o_last4)}</code> · کۆی هەموو کات: ${n(p.o_all_codes)} کۆد، ${n(p.o_all_coins)} 🪙</div></form>`;
+  },
+};
+async function panel() {
+  document.querySelectorAll("[data-p]").forEach((el) => {
+    const mine = open?.id === el.dataset.p; if (!mine) { el.querySelector(".more").hidden = true; }
+    el.querySelectorAll("[data-open]").forEach((b) => { const on = mine && b.dataset.open === open.kind; b.classList.toggle("on", on); b.setAttribute("aria-expanded", on); });
+  });
+  const o = open, p = o && list.find((x) => x.o_id === o.id), el = p && document.querySelector(`[data-p="${o.id}"] .more`); if (!el) return;
+  el.hidden = false; el.innerHTML = `<div class="empty">…</div>`;
+  let html; try { html = await PANEL[o.kind](p); } catch (e) { html = `<div class="empty">⚠️ ${esc(why(e))}</div>`; }
+  if (open === o && el.isConnected) el.innerHTML = html;
+}
+
+function draw() {
+  const sum = (k) => list.reduce((a, p) => a + Number(p[k]), 0), owed = list.reduce((a, p) => a + Math.max(0, Number(p.o_owed)), 0), now = thisMonth();
+  $("#box").innerHTML = `<div class="month"><button class="btn" data-m="-1" aria-label="مانگی پێشوو">›</button><b>${mName(month)}</b><button class="btn" data-m="1" aria-label="مانگی دواتر" ${month >= now ? "disabled" : ""}>‹</button></div>
+    ${list.length ? `<div class="card sum"><div><b>${n(sum("o_coins"))} 🪙</b><span>هەموو کۆمپانیاکان · ${n(sum("o_codes"))} کۆد</span></div>
+      <div><b class="good">${usd(sum("o_net"))}</b><span>بۆ تۆ لەم مانگەدا</span></div><div><b class="${owed ? "wait" : ""}">${usd(owed)}</b><span>هێشتا نەدراوە (هەموو مانگەکان)</span></div></div>${list.map(card).join("")}`
+      : `<div class="empty">هێشتا هیچ کۆمپانیایەک نییە</div>`}
+    <div class="muted" style="margin-top:16px"><a href="partner-api.html" target="_blank" rel="noopener">📄 ڕێنمایی API بۆ کۆمپانیاکان</a> · <a href="recharge.html" target="_blank" rel="noopener">🪙 پەڕەی شەحن بۆ خەڵک</a></div>`;
+  panel();
+}
+async function load() {
+  const my = ++turn, m = month;
+  try { const d = await rpc("admin_partners", { p_month: m }); if (my !== turn) return; list = d || []; draw(); }
+  catch (e) { if (my === turn) $("#box").innerHTML = `<div class="card">${/admin_partners|function/i.test(e.message || "") ? "سەرەتا SQL ـی update-81-partners Run بکە." : "⚠️ " + esc(why(e))}</div>`; }
+}
+
+$("#box").addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.m) { month = step(month, Number(b.dataset.m)); return load(); }
+  const p = list.find((x) => x.o_id === b.closest("[data-p]")?.dataset.p); if (!p) return;
+  const run = async (fn, args) => { b.disabled = true; try { return await rpc(fn, args); } catch (er) { alert(why(er)); return undefined; } finally { b.disabled = false; } };
+  if (b.dataset.open) { open = open?.id === p.o_id && open.kind === b.dataset.open ? null : { id: p.o_id, kind: b.dataset.open }; return panel(); }
+  if (b.dataset.void) {
+    if (!confirm("ئەم کۆدە هەڵبوەشێنرێتەوە؟ ئیتر کار ناکات و لە حسابی کۆمپانیاکە دەسڕێتەوە.")) return;
+    if (await run("admin_void_code", { p_id: Number(b.dataset.void) }) !== undefined) load(); return;
+  }
+  if (b.dataset.unpay) {
+    if (!confirm("ئەم پارە وەرگرتنە هەڵبوەشێنرێتەوە؟ بڕەکە دووبارە دەبێتە «نەدراو».")) return;
+    if (await run("admin_partner_unpay", { p_payment: Number(b.dataset.unpay) }) !== undefined) load(); return;
+  }
+  const act = b.dataset.do;
+  if (act === "bill") return copy(bill(p), b);
+  if (act === "paid") {
+    if (!confirm(`${plain(p.o_due)} ـت لە «${p.o_name}» وەرگرت؟${month === thisMonth() ? "\n\nئەم مانگە هێشتا تەواو نەبووە. فرۆشتنی دواتر جیا حساب دەکرێت." : ""}`)) return;
+    await run("admin_partner_paid", { p_id: p.o_id, p_month: month, p_seen: Number(p.o_due) }); load();
+  } else if (act === "toggle") {
+    if (p.o_active && !confirm(`«${p.o_name}» ڕابگیرێت؟ کۆدی نوێ وەرناگرێت، بەڵام کۆدە فرۆشراوەکان هەر کار دەکەن.`)) return;
+    if (await run("admin_partner_set", { p_id: p.o_id, p_name: p.o_name, p_share: Number(p.o_share), p_limit: Number(p.o_limit), p_active: !p.o_active }) !== undefined) load();
+  } else if (act === "key") {
+    if (!confirm(`کلیلی نوێ بۆ «${p.o_name}»؟ کلیلە کۆنەکە یەکسەر لەکار دەکەوێت.`)) return;
+    const k = await run("admin_partner_new_key", { p_id: p.o_id }); if (k) { key = { name: p.o_name, key: k }; top(); load(); scrollTo(0, 0); }
+  }
+});
+$("#box").addEventListener("submit", async (e) => {
+  if (!e.target.matches("[data-set]")) return; e.preventDefault();
+  const f = e.target.elements, p = list.find((x) => x.o_id === e.target.closest("[data-p]").dataset.p), name = f.name.value.trim(), share = f.share.value, limit = f.limit.value;
+  if (name.length < 2) return alert(ERR.bad_name);
+  if (share === "" || !(share >= 0 && share <= 90)) return alert(ERR.bad_share);
+  if (limit === "" || !(limit >= 0)) return alert(ERR.bad_limit);
+  try { await rpc("admin_partner_set", { p_id: p.o_id, p_name: name, p_share: Number(share), p_limit: Math.trunc(Number(limit)), p_active: p.o_active }); open = null; load(); } catch (er) { alert(why(er)); }
+});
+
+(async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { $("#box").innerHTML = `<div class="card">سەرەتا <a href="./">ئەپەکە</a> لەم وێبگەڕەدا بکەرەوە و بچۆ ژوورەوە.</div>`; return; }
+  const { data: ok } = await sb.rpc("is_admin");
+  if (!ok) { $("#box").innerHTML = `<div class="card">⛔ تۆ بەڕێوەبەر نیت.</div>`; return; }
+  top(); await load();
+  if (!list.length && !$("#box .month")) $("#new").hidden = true;      // update-81 is not there yet
+})();
+})();
+</script>
+</body>
+</html>

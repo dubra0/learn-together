@@ -16,7 +16,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans Arabi
 .wrap{max-width:900px;margin:0 auto;padding:20px 16px 60px}
 h1{margin:0 0 4px} h2{margin:6px 0 10px;font-size:1.1rem} .muted{color:var(--muted)}
 .tabs{display:flex;gap:8px;margin:16px 0;flex-wrap:wrap}
-.tabs button,.btn{border:0;border-radius:12px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer;background:var(--soft);color:var(--brand)}
+.tabs button,.tabs a,.btn{border:0;border-radius:12px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer;background:var(--soft);color:var(--brand);text-decoration:none}
 .tabs button.on{background:var(--brand);color:#fff}
 .btn.main{background:var(--brand);color:#fff} .btn.ok{background:var(--ok);color:#fff} .btn.danger{background:var(--danger);color:#fff}
 .btn:disabled{opacity:.5}
@@ -81,7 +81,7 @@ details.ci-old{margin-top:16px}details.ci-old summary{cursor:pointer;font-weight
     <button data-t="apple">🍎 Apple</button>
     <button data-t="make">🪙 کۆین و کۆد</button>
     <button data-t="codes">🗂️ کۆدەکان</button>
-    <button data-t="partners">🏢 کۆمپانیاکان</button>
+    <a href="admin-partners.html">🏢 کۆمپانیاکان ↗</a>
     <button data-t="payouts">💵 ڕاکێشانەکان</button>
     <button data-t="settings">⚙️ ڕێکخستن</button>
     <button data-t="prices">🎁 نرخی دیاری</button>
@@ -119,6 +119,7 @@ $("#tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-
 addEventListener("beforeunload", (e) => { if (unsaved()) { e.preventDefault(); e.returnValue = ""; } });
 
 async function start() {
+  if (location.hash === "#partners") return location.replace("admin-partners.html");   // the companies have their own page now
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { $("#box").innerHTML = `<div class="card">سەرەتا ئەپەکە لەم وێبگەڕەدا بکەرەوە و بچۆ ژوورەوە.</div>`; return; }
   const { data: ok } = await sb.rpc("is_admin");
@@ -144,7 +145,7 @@ async function findPid(v) {
 async function load() {
   unsaved = () => 0;
   const box = $("#box"); box.innerHTML = `<div class="empty">…</div>`;
-  try { await ({ stats, items, apple, make, codes, partners, payouts, settingsTab, prices, newgift, vipids, admins })[tab === "settings" ? "settingsTab" : tab](box); }
+  try { await ({ stats, items, apple, make, codes, payouts, settingsTab, prices, newgift, vipids, admins })[tab === "settings" ? "settingsTab" : tab](box); }
   catch (err) { box.innerHTML = `<div class="card">⚠️ ${esc(err.message || err)}</div>`; }
 }
 
@@ -474,105 +475,6 @@ async function codes(box) {
   box.querySelectorAll("[data-void]").forEach((b) => b.addEventListener("click", async () => {
     if (!confirm("ئەم کۆدە هەڵبوەشێنرێتەوە؟ ئیتر کار ناکات.")) return;
     const { error: e2 } = await sb.rpc("admin_void_code", { p_id: Number(b.dataset.void) }); if (e2) alert(e2.message); load();
-  }));
-}
-
-/* 🏢 companies that sell our codes with their own API key (update-81) */
-const SITE = "https://dubra0.github.io/learn-together/";
-let freshKey = null;   // a key is shown one time only: { name, key }
-const P_ERR = { not_admin: "تۆ بەڕێوەبەر نیت.", bad_name: "ناوی کۆمپانیاکە بنووسە (لانیکەم ٢ پیت).", bad_share: "بەشی کۆمپانیا دەبێت لە نێوان ٠ و ٩٠ بێت.",
-  bad_coins: "ژمارەی کۆین هەڵەیە.", below_zero: "ناتوانیت لەوە زیاتر کەم بکەیتەوە کە ماوە.", no_partner: "ئەم کۆمپانیایە نەدۆزرایەوە." };
-const pErr = (e) => alert(Object.entries(P_ERR).find(([k]) => String(e.message || "").includes(k))?.[1] || e.message || e);
-const letter = (name, key) => `${name}
-Learn Together Partner API
-Docs: ${SITE}partner-api.html
-API key (secret): ${key}
-Recharge page for customers: ${SITE}recharge.html`;
-async function partners(box) {
-  const { data, error } = await sb.rpc("admin_partners");
-  if (error) { box.innerHTML = `<div class="card">${/admin_partners|function/i.test(error.message) ? "سەرەتا SQL ـی update-81-partners Run بکە." : esc(error.message)}</div>`; return; }
-  const list = data || [], key = freshKey; freshKey = null;
-  const card = (p) => {
-    const all = priceOf(p.o_coins), mine = all * (1 - Number(p.o_share) / 100), low = Number(p.o_balance) < 5000;
-    return `<div class="card" data-p="${esc(p.o_id)}">
-      <div class="ci-h" style="margin:0 0 10px"><h2>🏢 ${esc(p.o_name)} <small>کلیل: <code>…${esc(p.o_last4)}</code></small></h2>
-        <span class="tag ${p.o_active ? "redeemed" : "void"}">${p.o_active ? "✅ کار دەکات" : "⏸️ ڕاگیراوە"}</span></div>
-      <div class="grid">
-        <div class="stat ${low ? "warn" : ""}"><b>${n(p.o_balance)} 🪙</b><span>ماوە بۆ فرۆشتن (لە ${n(p.o_given)})</span></div>
-        <div class="stat money"><b>${n(p.o_codes)} کۆد</b><span>فرۆشراو · ${n(p.o_coins)} 🪙 · ${usd(all)}</span></div>
-        <div class="stat money"><b>${usd(mine)}</b><span>بۆ تۆ، دوای ${Number(p.o_share)}٪ـی کۆمپانیا (${usd(all - mine)})</span></div>
-        <div class="stat"><b>${n(p.o_used)}</b><span>کۆدی بەکارهاتوو · ئەمڕۆ ${n(p.o_today_coins)} 🪙 · ئەم مانگە ${n(p.o_month_coins)} 🪙</span></div>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <div><label>کۆینی پێ بدە بۆ فرۆشتن</label><input data-coins type="number" step="1000" placeholder="100000" style="direction:ltr"></div>
-        <div><label>تێبینی (ئارەزوومەندانە)</label><input data-note maxlength="120" placeholder="پارەی دا: 100$"></div>
-        <button class="btn main" data-do="credit" style="flex:0 1 auto">➕ زیاد بکە</button>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-        <button class="btn" data-do="sales">📋 فرۆشتنەکان</button>
-        <button class="btn" data-do="share">٪ بەشی کۆمپانیا</button>
-        <button class="btn" data-do="toggle">${p.o_active ? "⏸️ ڕایبگرە" : "▶️ کاری پێ بکەرەوە"}</button>
-        <button class="btn" data-do="key">🔑 کلیلی نوێ</button>
-      </div>
-      <div data-sales style="margin-top:10px"></div></div>`;
-  };
-  box.innerHTML = `${key ? `<div class="card" style="border-color:var(--gold)">
-      <h2>🔑 کلیلی «${esc(key.name)}»</h2>
-      <div class="muted">⚠️ ئەم کلیلە <b>تەنها ئێستا</b> دەردەکەوێت. کۆپی بکە و تەنها بۆ خودی کۆمپانیاکە بینێرە. هەرکەسێک کلیلەکەی هەبێت دەتوانێت کۆد وەربگرێت.</div>
-      <textarea id="p-key" readonly style="min-height:130px;margin-top:10px;letter-spacing:0">${esc(letter(key.name, key.key))}</textarea>
-      <button class="btn main" id="p-copy" style="margin-top:10px">📋 کۆپیکردنی نامەکە</button></div>` : ""}
-    <div class="card"><h2>➕ کۆمپانیای نوێ</h2>
-      <div class="muted">هەر کۆمپانیایەک کلیلی API ـی تایبەتی خۆی هەیە. کۆمپانیاکە کۆد وەردەگرێت و دەیفرۆشێت، کڕیارەکە خۆی کۆدەکە لە <a href="recharge.html" target="_blank" rel="noopener">پەڕەی شەحن</a> دەنووسێت. تەنها بەو ژمارە کۆینە دەفرۆشێت کە تۆ پێی دەدەیت.</div>
-      <div class="row">
-        <div><label for="p-name">ناوی کۆمپانیا</label><input id="p-name" maxlength="60" placeholder="Zain" autocomplete="off"></div>
-        <div><label for="p-share">بەشی کۆمپانیا (٪)</label><input id="p-share" type="number" min="0" max="90" step="0.5" value="10" style="direction:ltr"></div>
-        <button class="btn main" id="p-add" style="flex:0 1 auto">🏢 دروستی بکە</button>
-      </div>
-      <div class="muted" style="margin-top:8px"><a href="partner-api.html" target="_blank" rel="noopener">📄 ڕێنمایی API بۆ کۆمپانیاکان</a></div></div>
-    ${list.length ? list.map(card).join("") : `<div class="empty">هێشتا هیچ کۆمپانیایەک نییە</div>`}`;
-
-  $("#p-copy")?.addEventListener("click", async () => { const el = $("#p-key"); try { await navigator.clipboard.writeText(el.value); alert("کۆپی کرا ✅"); } catch { el.select(); } });
-  $("#p-add").addEventListener("click", async (e) => {
-    const name = $("#p-name").value.trim(), share = Number($("#p-share").value);
-    if (name.length < 2) return alert(P_ERR.bad_name);
-    if (!(share >= 0 && share <= 90)) return alert(P_ERR.bad_share);
-    e.target.disabled = true;
-    const { data: d, error: er } = await sb.rpc("admin_partner_add", { p_name: name, p_share: share });
-    e.target.disabled = false;
-    if (er) return pErr(er);
-    freshKey = { name, key: d[0].o_key }; await partners(box); scrollTo(0, 0);
-  });
-  box.querySelectorAll("[data-do]").forEach((b) => b.addEventListener("click", async () => {
-    const el = b.closest("[data-p]"), p = list.find((x) => x.o_id === el.dataset.p), act = b.dataset.do;
-    const run = async (fn, args) => { b.disabled = true; const r = await sb.rpc(fn, { p_id: p.o_id, ...args }); b.disabled = false; if (r.error) { pErr(r.error); return null; } return r; };
-    if (act === "credit") {
-      const coins = Math.trunc(Number(el.querySelector("[data-coins]").value)), note = el.querySelector("[data-note]").value.trim();
-      if (!coins) return alert(P_ERR.bad_coins);
-      if (!confirm(coins > 0 ? `«${p.o_name}» بتوانێت ${n(coins)} 🪙 ـی تر بفرۆشێت (${usd(priceOf(coins))})؟` : `${n(-coins)} 🪙 لە «${p.o_name}» کەم بکرێتەوە؟`)) return;
-      if (await run("admin_partner_credit", { p_coins: coins, p_note: note || null })) partners(box);
-    } else if (act === "toggle") {
-      if (p.o_active && !confirm(`«${p.o_name}» ڕابگیرێت؟ ئیتر کۆدی نوێ وەرناگرێت. ئەو کۆدانەی فرۆشراون هەر کار دەکەن.`)) return;
-      if (await run("admin_partner_set", { p_active: !p.o_active, p_share: Number(p.o_share) })) partners(box);
-    } else if (act === "share") {
-      const v = prompt(`بەشی «${p.o_name}» لە فرۆشتن (٪):`, String(Number(p.o_share))); if (v === null) return;
-      if (v.trim() === "" || !(Number(v) >= 0 && Number(v) <= 90)) return alert(P_ERR.bad_share);
-      if (await run("admin_partner_set", { p_active: p.o_active, p_share: Number(v) })) partners(box);
-    } else if (act === "key") {
-      if (!confirm(`کلیلی نوێ بۆ «${p.o_name}»؟ کلیلە کۆنەکە یەکسەر لەکار دەکەوێت.`)) return;
-      const r = await run("admin_partner_new_key", {}); if (r) { freshKey = { name: p.o_name, key: r.data }; await partners(box); scrollTo(0, 0); }
-    } else if (act === "sales") {
-      const out = el.querySelector("[data-sales]"); if (out.innerHTML) { out.innerHTML = ""; return; }
-      const r = await run("admin_partner_sales", {}); if (!r) return;
-      out.innerHTML = r.data.length ? `<div class="scroll"><table><tr><th>ژمارەی داواکاری</th><th>کۆد</th><th>کۆین</th><th>دۆخ</th><th>شەحن کرا بۆ</th><th>فرۆشرا</th><th></th></tr>
-        ${r.data.map((s) => `<tr><td><code>${esc(s.o_order)}</code></td><td><code>…${esc(s.o_last4)}</code></td><td class="num">${n(s.o_coins)}</td>
-          <td><span class="tag ${s.o_status}">${s.o_status === "new" ? "بەکارنەهاتوو" : ST[s.o_status]}</span></td>
-          <td>${esc(s.o_who || "")}${s.o_pid ? ` <span class="muted num">${esc(String(s.o_pid))}</span>` : ""}</td><td class="num">${day(s.o_at)}</td>
-          <td>${s.o_status === "new" ? `<button class="btn" data-pvoid="${s.o_id}">هەڵوەشاندنەوە</button>` : ""}</td></tr>`).join("")}</table></div>` : `<div class="empty">هێشتا هیچی نەفرۆشتووە</div>`;
-      out.querySelectorAll("[data-pvoid]").forEach((v) => v.addEventListener("click", async () => {
-        if (!confirm("ئەم کۆدە هەڵبوەشێنرێتەوە؟ ئیتر کار ناکات، و کۆینەکەی دەگەڕێتەوە بۆ کۆمپانیاکە.")) return;
-        const { error: e2 } = await sb.rpc("admin_void_code", { p_id: Number(v.dataset.pvoid) }); if (e2) return alert(e2.message); partners(box);
-      }));
-    }
   }));
 }
 
