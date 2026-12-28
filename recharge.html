@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Learn Together · Recharge</title>
+<meta name="theme-color" content="#0a0806">
+<link rel="icon" href="icons/icon-192.png">
+<!-- 🪙 type a code bought from a company → the coins go to the account (update-81). Website only: never linked from the iPhone / Android app -->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:#0a0806;color:#f6ecd6}
+body{font-family:Vazirmatn,"Noto Sans Arabic","Noto Sans",system-ui,-apple-system,sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased;min-height:100vh;
+  background:radial-gradient(90% 420px at 50% 120px,rgba(214,164,65,.18),rgba(214,164,65,.05) 55%,transparent 78%) no-repeat #0a0806}
+.wrap{max-width:440px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800}
+.brand img{width:38px;height:38px;border-radius:10px;display:block;box-shadow:0 0 0 1px rgba(255,232,178,.35)}
+select{font:inherit;font-size:.92rem;color:#f6ecd6;background:#17120b;border:1px solid rgba(233,189,99,.35);border-radius:999px;min-height:42px;padding:0 12px}
+h1{margin:34px 0 6px;text-align:center;font-size:1.7rem;line-height:1.35;font-weight:800;background:linear-gradient(100deg,#e9bd63,#fff3cf 50%,#e0ad4d);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{margin:0 0 26px;text-align:center;color:#d9ccb0}
+label{display:block;font-weight:700;margin:18px 0 7px;color:#eadcbc}
+input{width:100%;font:inherit;font-size:1.12rem;font-weight:700;color:#fff8e6;background:#15100a;border:1px solid rgba(233,189,99,.32);border-radius:16px;min-height:56px;padding:0 16px;direction:ltr;text-align:center;letter-spacing:.06em;outline:none}
+input::placeholder{color:#7d6f52;font-weight:500}
+input:focus{border-color:#e9bd63;box-shadow:0 0 0 3px rgba(233,189,99,.18)}
+#code{text-transform:uppercase;letter-spacing:.1em}
+.hint{font-size:.9rem;color:#b9a984;margin-top:7px;min-height:1.5em;text-align:center}
+.hint.ok{color:#8fe0a4;font-weight:700}.hint.bad{color:#ffa9a0}
+button{font:inherit;border:0;cursor:pointer;margin-top:22px;width:100%;min-height:58px;border-radius:29px;font-size:1.12rem;font-weight:800;color:#2a1a04;
+  background:linear-gradient(100deg,#d9a441,#fff0c4 48%,#e2b254);box-shadow:0 10px 26px rgba(214,164,65,.26),inset 0 1px 0 rgba(255,255,255,.7)}
+button:active{transform:scale(.985)}button[disabled]{opacity:.55}button:focus-visible,select:focus-visible{outline:2px solid #fff3cf;outline-offset:3px}
+.res{margin-top:18px;border-radius:18px;padding:18px;text-align:center}
+.res[hidden]{display:none}
+.res.ok{background:rgba(143,224,164,.09);border:1px solid rgba(143,224,164,.4)}
+.res.bad{background:rgba(255,120,110,.08);border:1px solid rgba(255,140,130,.4);color:#ffc4bd}
+.res b{display:block;font-size:1.7rem;color:#ffe3a1;line-height:1.4}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><div class="brand"><img src="icons/icon-192.png" alt="">Learn Together</div><select id="lang" aria-label="Language"></select></div>
+  <h1 id="h"></h1><p class="sub" id="s"></p>
+  <form id="form" autocomplete="off">
+    <label for="pid" id="l1"></label><input id="pid" inputmode="numeric" maxlength="14" placeholder="4829105736">
+    <div class="hint" id="who" aria-live="polite"></div>
+    <label for="code" id="l2" style="margin-top:8px"></label><input id="code" autocapitalize="characters" spellcheck="false" maxlength="60" placeholder="XXXX-XXXX-XXXX-XXXX">
+    <button id="go"></button>
+    <div class="res" id="res" role="status" hidden></div>
+  </form>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
+<script>
+(() => {
+  "use strict";
+  // only the public key: every check happens in the database
+  const sb = supabase.createClient("https://vjuqtzhefxpiqsmasfkb.supabase.co", "sb_publishable_hs16UKvg16dApnabYQM9Cw_l2S-_XAU", { auth: { persistSession: false, autoRefreshToken: false, storageKey: "lt-recharge" } });
+  // h title · s line · l1 ID · hint where · l2 code · go button · wait · ok · done · no ID · wrong · used · too many · net · fill
+  const K = ["h", "s", "l1", "hint", "l2", "go", "wait", "ok", "noid", "bad", "used", "many", "net", "fill"];
+  const L = {
+    ckb: ["کوردی", "شەحنکردنی کۆین", "کۆدەکەت بنووسە، کۆینەکان یەکسەر دەچنە ئەکاونتەکەت", "ID ـەکەت", "لە ئەپەکە: جزدان ← کۆپیکردنی ID", "کۆدەکە", "شەحنی بکە", "چاوەڕێ بە…", "زیاد کرا بۆ {name}", "ئەم ID ـیە نەدۆزرایەوە", "کۆدەکە هەڵەیە", "ئەم کۆدە پێشتر بەکارهاتووە", "زۆر جار هەڵە نووسرا. دوای ١٥ خولەک هەوڵ بدەرەوە", "ئینتەرنێت کێشەی هەیە. دووبارە هەوڵ بدەرەوە", "ID و کۆدەکە بنووسە"],
+    ar: ["العربية", "شحن العملات", "اكتب الرمز وتصل العملات إلى حسابك فوراً", "المعرّف (ID)", "في التطبيق: المحفظة ← نسخ المعرّف", "الرمز", "اشحن الآن", "انتظر…", "أُضيفت إلى {name}", "لم يُعثر على هذا المعرّف", "الرمز غير صحيح", "تم استخدام هذا الرمز من قبل", "محاولات خاطئة كثيرة. حاول بعد ١٥ دقيقة", "مشكلة في الاتصال. حاول مرة أخرى", "اكتب المعرّف والرمز"],
+    en: ["English", "Recharge coins", "Type your code and the coins go straight to your account", "Your ID", "In the app: Wallet → Copy ID", "Code", "Recharge", "Please wait…", "added to {name}", "No account with this ID", "This code is not right", "This code was already used", "Too many wrong tries. Try again in 15 minutes", "Connection problem. Please try again", "Type the ID and the code"],
+    tr: ["Türkçe", "Coin yükle", "Kodunu yaz, coinler hemen hesabına geçsin", "Kimliğin (ID)", "Uygulamada: Cüzdan → ID'yi kopyala", "Kod", "Yükle", "Bekle…", "{name} hesabına eklendi", "Bu ID bulunamadı", "Kod yanlış", "Bu kod daha önce kullanıldı", "Çok fazla yanlış deneme. 15 dakika sonra tekrar dene", "Bağlantı sorunu. Tekrar dene", "ID'yi ve kodu yaz"],
+    fa: ["فارسی", "شارژ سکه", "کد را بنویسید، سکه‌ها فوراً به حسابتان می‌رسد", "شناسه (ID)", "در برنامه: کیف پول ← کپی شناسه", "کد", "شارژ کن", "صبر کنید…", "به {name} اضافه شد", "این شناسه پیدا نشد", "کد درست نیست", "این کد قبلاً استفاده شده است", "تلاش نادرست زیاد بود. ۱۵ دقیقه بعد دوباره امتحان کنید", "مشکل اتصال. دوباره امتحان کنید", "شناسه و کد را بنویسید"],
+    de: ["Deutsch", "Coins aufladen", "Gib deinen Code ein, die Coins sind sofort auf deinem Konto", "Deine ID", "In der App: Wallet → ID kopieren", "Code", "Aufladen", "Bitte warten…", "für {name} gutgeschrieben", "Kein Konto mit dieser ID", "Der Code stimmt nicht", "Dieser Code wurde schon benutzt", "Zu viele falsche Versuche. In 15 Minuten nochmal", "Verbindungsproblem. Bitte nochmal versuchen", "Gib die ID und den Code ein"],
+    fr: ["Français", "Recharger des pièces", "Saisis ton code, les pièces arrivent tout de suite sur ton compte", "Ton identifiant (ID)", "Dans l’app : Portefeuille → Copier l’ID", "Code", "Recharger", "Patiente…", "ajoutées à {name}", "Aucun compte avec cet ID", "Ce code n’est pas bon", "Ce code a déjà été utilisé", "Trop d’essais. Réessaie dans 15 minutes", "Problème de connexion. Réessaie", "Saisis l’ID et le code"],
+    es: ["Español", "Recargar monedas", "Escribe tu código y las monedas llegan al momento a tu cuenta", "Tu ID", "En la app: Cartera → Copiar ID", "Código", "Recargar", "Espera…", "añadidas a {name}", "No hay ninguna cuenta con este ID", "El código no es correcto", "Este código ya se usó", "Demasiados intentos. Prueba en 15 minutos", "Problema de conexión. Inténtalo otra vez", "Escribe el ID y el código"],
+  };
+  const $ = (id) => document.getElementById(id), qs = new URLSearchParams(location.search);
+  let l = qs.get("lang"); try { l = l || localStorage.getItem("uiLang"); } catch {}
+  if (!L[l]) l = L[(navigator.language || "").slice(0, 2)] ? navigator.language.slice(0, 2) : "ckb";
+  const t = (k) => L[l][K.indexOf(k) + 1];
+  // ٤٥٦ / ۴۵۶ → 456, so Kurdish, Arabic and Persian keyboards work too
+  const latin = (s) => s.replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 0x6f0);
+  let name = null, seen = "", timer = 0, busy = false;
+
+  const hint = (text, cls = "") => { $("who").textContent = text; $("who").className = "hint " + cls; };
+  function paint() {
+    document.documentElement.lang = l; document.documentElement.dir = ["ckb", "ar", "fa"].includes(l) ? "rtl" : "ltr";
+    ["h", "s", "l1", "l2"].forEach((k) => { $(k).textContent = t(k); });
+    if (!busy) $("go").textContent = t("go");
+    if (name) hint("✅ " + name, "ok"); else hint(seen ? t("noid") : t("hint"), seen ? "bad" : "");
+  }
+  $("lang").innerHTML = Object.entries(L).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join(""); $("lang").value = l;
+  $("lang").addEventListener("change", () => { l = $("lang").value; $("res").hidden = true; paint(); });
+
+  const pid = () => latin($("pid").value).replace(/\D/g, "").slice(0, 10);
+  async function look() {
+    const id = pid(); if (id.length < 3 || id === seen) return;
+    const { data, error } = await sb.rpc("recharge_who", { p_pid: Number(id) });
+    if (pid() !== id || error) return;
+    seen = id; name = data || null; paint();
+  }
+  $("pid").addEventListener("input", () => { const v = pid(); if ($("pid").value !== v) $("pid").value = v; name = null; seen = ""; paint(); clearTimeout(timer); timer = setTimeout(look, 450); });
+  $("code").addEventListener("input", () => {
+    const raw = latin($("code").value).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 40);
+    const v = raw.length <= 16 ? raw.replace(/(.{4})(?=.)/g, "$1-") : raw;      // codes the admin wrote by hand can be longer
+    if ($("code").value !== v) $("code").value = v;
+  });
+
+  const show = (ok, big, text) => { const r = $("res"); r.hidden = false; r.className = "res " + (ok ? "ok" : "bad"); r.textContent = ""; if (big) { const b = document.createElement("b"); b.textContent = big; r.append(b); } r.append(text); };
+  $("form").addEventListener("submit", async (e) => {
+    e.preventDefault(); if (busy) return;
+    const id = pid(), code = $("code").value.replace(/[^A-Z0-9]/gi, "");
+    if (id.length < 3 || code.length < 10) return show(false, "", id.length < 3 || !code ? t("fill") : t("bad"));
+    busy = true; $("go").disabled = true; $("go").textContent = t("wait");
+    try {
+      const { data, error } = await sb.rpc("recharge_code", { p_pid: Number(id), p_code: code }); if (error) throw error;
+      const r = (data || [])[0] || {};
+      if (r.o_status === "ok") { show(true, "+" + Number(r.o_coins).toLocaleString("en") + " 🪙", t("ok").replace("{name}", r.o_name)); $("code").value = ""; }
+      else show(false, "", t({ used: "used", too_many: "many", no_user: "noid" }[r.o_status] || "bad"));
+    } catch { show(false, "", t("net")); }
+    busy = false; $("go").disabled = false; $("go").textContent = t("go");
+  });
+  if (/^\d{3,10}$/.test(qs.get("id") || "")) { $("pid").value = qs.get("id"); look(); }
+  paint();
+})();
+</script>
+</body>
+</html>
