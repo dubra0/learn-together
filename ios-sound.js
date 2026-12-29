@@ -9,6 +9,9 @@
    5) (v173) and even when it says "running", the iPhone may keep that sound engine silent while a live or the microphone is
       on. The voices are always heard, because they come out of an <audio> player. So the sound of a video gift now comes
       out of an <audio> player too; the old way is only used if the player refuses.
+   6) (v176) inside the iPhone APP the gift videos are files of the app itself. The app gives such a file back without the
+      "200 OK" of the internet, so gift-fx.js thought the reading had failed: picture yes, sound no (Safari was fine).
+      In the app the file is not read at all any more: the player plays the very same file the picture comes from.
    There is ONE sound engine for the page: it is made inside a tap and given to whoever asks for one. */
 (() => {
   "use strict";
@@ -23,11 +26,33 @@
   const quiet = (p) => { try { p?.catch?.(() => {}); } catch {} };
   const inLive = () => { const r = document.getElementById("screen-room"); return !!r && !r.hidden && !document.hidden; };
 
+  /* ---------- 6) inside the app: the gift files of the app itself ---------- */
+  const APP = !/^https?:$/.test(location.protocol);            // the app's own pages are capacitor://…
+  const fetch0 = window.fetch.bind(window);
+  const inside = new Map();                                    // size of the stand-in → the file in the app
+  // gift-fx.js asks for the file: it gets a tiny stand-in, known again by its size (nothing else is ever that small)
+  function standIn(file) {
+    let n = 301; while (inside.has(n) && inside.get(n) !== file) n++;
+    inside.set(n, file); return new Response(new Uint8Array(n));
+  }
+  if (APP) {
+    window.fetch = (...a) => (typeof a[0] === "string" && /^gifts\/.+\.(mp4|mov|m4v)$/i.test(a[0]) ? Promise.resolve(standIn(a[0])) : fetch0(...a));
+    const url0 = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (x) => (/^video\//.test(x?.type || "") && inside.get(x.size)) || url0(x);      // the picture: straight from the file, as before
+  }
+  async function readInside(file) {                            // only if the player refuses: the file itself, whatever "status" the app gives it
+    for (const how of [undefined, { headers: { Range: "bytes=0-" } }]) {
+      try { const d = await (await fetch0(file, how)).arrayBuffer(); if (d.byteLength > 5000) return d; } catch {}
+    }
+    return null;
+  }
+
   /* ---------- small sound files made here ---------- */
   function wav(bytes, rate, ch, bits, data) {
     const d = new DataView(new ArrayBuffer(44)), put = (o, s) => [...s].forEach((c, i) => d.setUint8(o + i, c.charCodeAt(0)));
     put(0, "RIFF"); d.setUint32(4, 36 + bytes, true); put(8, "WAVEfmt "); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, ch, true);
     d.setUint32(24, rate, true); d.setUint32(28, rate * ch * bits / 8, true); d.setUint16(32, ch * bits / 8, true); d.setUint16(34, bits, true); put(36, "data"); d.setUint32(40, bytes, true);
+    if (APP && bytes < 20000) return "data:audio/wav;base64," + btoa(String.fromCharCode(...new Uint8Array(d.buffer), ...data));   // the app's player may not take a blob: address
     return URL.createObjectURL(new Blob([d.buffer, data], { type: "audio/wav" }));
   }
   let hush = "";
@@ -135,7 +160,7 @@
       held = true; document.getElementById("ios-sound-info")?.remove();
       const box = document.createElement("div"); box.id = "ios-sound-info"; box.dir = "ltr";
       box.style.cssText = "position:fixed;inset-inline:24px;top:30%;z-index:99999;padding:16px;border-radius:16px;background:#14100a;color:#f4d58a;border:1px solid #c9a24a;font:600 15px/1.7 ui-monospace,monospace;white-space:pre-wrap";
-      box.textContent = `gift sound (v174)\nread: ${info.read}\nplayed: ${info.via} ${info.err}\nplayer: ${playerOk ? "ok" : "not yet"} ${player ? (player.paused ? "paused" : "playing") + " " + player.currentTime.toFixed(1) + (player.error ? " error " + player.error.code : "") : ""}\nengine: ${ctx ? ctx.state + " " + ctx.currentTime.toFixed(1) + (broken ? " broken" : "") : "none"}\nlast gift: ${info.at ? Math.round((Date.now() - info.at) / 1000) + " s ago" : "none"}`;
+      box.textContent = `gift sound (v176${APP ? ", app" : ""})\nread: ${info.read}\nplayed: ${info.via} ${info.err}\nplayer: ${playerOk ? "ok" : "not yet"} ${player ? (player.paused ? "paused" : "playing") + " " + player.currentTime.toFixed(1) + (player.error ? " error " + player.error.code : "") : ""}\nengine: ${ctx ? ctx.state + " " + ctx.currentTime.toFixed(1) + (broken ? " broken" : "") : "none"}\nlast gift: ${info.at ? Math.round((Date.now() - info.at) / 1000) + " s ago" : "none"}`;
       box.addEventListener("click", () => box.remove()); document.body.appendChild(box);
     }, 1200);
   }, { capture: true, passive: true });
@@ -152,6 +177,12 @@
     const read = c.decodeAudioData.bind(c), ask = (x) => new Promise((ok, no) => { quiet(read(x, ok, no)); });
     const soon = (x) => Promise.race([ask(x), sleep(4000).then(() => { throw new Error("late"); })]);
     c.decodeAudioData = (data, ok, no) => {
+      const file = inside.get(data.byteLength);
+      if (file) {                                              // a file of the app: ready at once, the player opens it itself
+        const b = c.createBuffer(1, 1, 22050); Object.defineProperty(b, "duration", { value: 60 });
+        files.set(b, { url: file, file }); info.read = "app file"; if (ok) setTimeout(() => ok(b), 0);
+        return Promise.resolve(b);
+      }
       const track = trackOf(data);
       const p = !track ? ask(data) : soon(data).then((b) => { info.read = "video"; return b; })
         .catch(() => soon(track.data.slice(0)).then((b) => { info.read = "track"; return b; }))
@@ -165,13 +196,23 @@
     };
     const source = c.createBufferSource.bind(c);
     c.createBufferSource = () => {
-      const s = source(), start = s.start.bind(s), stop = s.stop.bind(s); let mine = null;
+      const s = source(), start = s.start.bind(s), stop = s.stop.bind(s); let mine = null, late = null, gone = false;
+      // the player refused a file of the app: read it and give it to the engine
+      const engine = async (file, t0) => {
+        const t1 = performance.now(), data = await readInside(file); if (!data || gone) return;
+        const b = await soon(data.slice(0)).catch(() => { const k = trackOf(data); return k && soon(k.data); }).catch(() => null);
+        const t = t0 + (performance.now() - t1) / 1000; if (!b || gone || !inLive() || t > b.duration - 0.1) return;
+        try { late = source(); late.buffer = b; late.connect(c.destination); late.start(0, t); info.via = "engine"; } catch {}
+      };
       s.start = (...x) => {
         if (!files.has(s.buffer) || !inLive()) return start(...x);
-        const b = s.buffer;
-        mine = playGift(b, x[1] || 0, (t) => { if (t < b.duration - 0.1) { try { start(0, t); info.via = "engine"; } catch {} } });
+        const b = s.buffer, { file } = files.get(b);
+        mine = playGift(b, x[1] || 0, (t) => { if (file) return engine(file, t); if (t < b.duration - 0.1) { try { start(0, t); info.via = "engine"; } catch {} } });
       };
-      s.stop = (...x) => { if (!mine) return stop(...x); mine.over = true; if (now === mine) hushGift(); if (mine.other) { try { stop(...x); } catch {} } };
+      s.stop = (...x) => {
+        gone = true; try { late?.stop(); } catch {}
+        if (!mine) return stop(...x); mine.over = true; if (now === mine) hushGift(); if (mine.other) { try { stop(...x); } catch {} }
+      };
       return s;
     };
     let tries = 0;
