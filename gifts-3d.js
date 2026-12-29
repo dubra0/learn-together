@@ -4,6 +4,7 @@
      a gift picture or the jet is needed — never while the app is opening.
    - Every gift builds itself piece by piece (from below, left, right, front, above),
      then shines with gold dust and twinkles, and flies away. No name on screen: only the gift.
+   - No sound, and no dark screen: the live stays visible behind the gift (v172).
    - window.Gifts3D = { list, has, emoji, play(id), entrance(name), thumb(id), stop(), ready() }
    ===================================================================== */
 (() => {
@@ -22,7 +23,8 @@
   css.textContent = `
 #g3fx{position:fixed;inset:0;z-index:96;pointer-events:none;opacity:0;transition:opacity .45s}
 #g3fx.on{opacity:1}
-#g3fx .g3-stage{position:absolute;inset:0;background:radial-gradient(70% 45% at 50% 42%,rgba(58,40,16,.88),rgba(14,10,6,.86) 55%,rgba(3,2,2,.9));transition:opacity .45s}
+/* only a soft warm shade right behind the gift: the live stays visible all around it (never a black screen) */
+#g3fx .g3-stage{position:absolute;inset:0;background:radial-gradient(62% 34% at 50% 44%,rgba(255,206,110,.42),rgba(150,98,26,.24) 50%,rgba(120,76,16,0) 100%);transition:opacity .45s}
 #g3fx.nostage .g3-stage{opacity:0}
 #g3fx canvas{position:absolute;inset:0;width:100%;height:100%}
 #g3fx .g3-ban{position:absolute;top:calc(18% + env(safe-area-inset-top,0px));left:50%;transform:translate(-50%,-30px);opacity:0;display:flex;align-items:center;gap:8px;
@@ -49,24 +51,18 @@
     if (!engineP) {
       engineP = (async () => {
         const THREE = await import(CDN + "+esm");
-        let post = null;
-        try {
-          const n = ["EffectComposer", "RenderPass", "UnrealBloomPass", "OutputPass"];
-          const m = await Promise.all(n.map((x) => import(CDN + "examples/jsm/postprocessing/" + x + ".js/+esm")));
-          post = Object.fromEntries(n.map((x, i) => [x, m[i][x]]));
-        } catch (e) { console.warn("3D glow not available", e); }
-        return build(THREE, post);
+        return build(THREE);
       })().catch((e) => { engineP = null; throw e; });
     }
     return engineP;
   }
 
-  function build(THREE, post) {
+  function build(THREE) {
     const L = getLayer(), canvas = L.querySelector("canvas");
     const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
     const DPR = Math.min(1.5, devicePixelRatio || 1);
     renderer.setPixelRatio(DPR);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.4; renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.setClearColor(0x000000, 0);
     const scene = new THREE.Scene();
     // ✨ a "jeweller's studio" for the reflections: bright soft-boxes in a warm room
@@ -83,37 +79,33 @@
     const k1 = new THREE.DirectionalLight(0xfff1d0, 2.6); k1.position.set(4, 7, 9); scene.add(k1);
     const k2 = new THREE.DirectionalLight(0xffc070, 2.2); k2.position.set(-7, 3, -5); scene.add(k2);
     scene.add(new THREE.AmbientLight(0x403020, .5));
-    // 🌟 glow on the brightest gold and gems (skipped on weak phones)
-    const weak = (navigator.deviceMemory && navigator.deviceMemory <= 3) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
-    let composer = null;
-    if (post && !weak) {
-      try {
-        composer = new post.EffectComposer(renderer);
-        composer.addPass(new post.RenderPass(scene, camera));
-        composer.addPass(new post.UnrealBloomPass(new THREE.Vector2(256, 256), .42, .4, .9));
-        composer.addPass(new post.OutputPass());
-      } catch (e) { composer = null; }
-    }
+    // ⚫ no bloom pass here: it paints the whole canvas solid black (it has no transparency). It ran only on phones
+    //    with more than 4 cores, so Android showed a black screen over the live and iPhone did not (v172).
     let W = 0, H = 0;
     function size() {
       W = innerWidth; H = innerHeight;
-      renderer.setSize(W, H, false); composer?.setSize(W, H);
+      renderer.setSize(W, H, false);
       camera.aspect = W / H; camera.updateProjectionMatrix();
     }
     size(); addEventListener("resize", () => { if (!thumbing) size(); });
-    const draw = () => (composer ? composer.render() : renderer.render(scene, camera));
+    const draw = () => renderer.render(scene, camera);
+    // the phone took the graphics memory back: end the gift at once (no dead picture on the live), and the next
+    // gift starts with a fresh canvas
+    canvas.addEventListener("webglcontextlost", () => { finish(); L.remove(); if (layer === L) { layer = null; engineP = null; } });
 
     /* 💎 materials */
     const M = THREE.MeshPhysicalMaterial;
     const GOLD = new M({ color: 0xffc94d, metalness: 1, roughness: .1, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 1.4 });
     const GOLD2 = new M({ color: 0xffcf5c, metalness: 1, roughness: .14, clearcoat: 1, side: THREE.DoubleSide, emissive: 0x4a3008, emissiveIntensity: .5, envMapIntensity: 1.4 });
     const GOLD_D = new M({ color: 0xc8922e, metalness: 1, roughness: .2, envMapIntensity: 1.3 });
-    const gem = (c, e) => new M({ color: c, metalness: 0, roughness: 0, transmission: .5, thickness: .6, ior: 1.77, clearcoat: 1, emissive: e, emissiveIntensity: 1.6, flatShading: true, envMapIntensity: 2 });
+    // see-through glass needs a second full-screen picture every frame: too heavy next to a live on many Android phones
+    const CLEAR = /android/i.test(navigator.userAgent) ? 0 : 1;
+    const gem = (c, e) => new M({ color: c, metalness: 0, roughness: 0, transmission: .5 * CLEAR,thickness: .6, ior: 1.77, clearcoat: 1, emissive: e, emissiveIntensity: 1.6, flatShading: true, envMapIntensity: 2 });
     const RUBY = gem(0xd0102a, 0x4a0010), SAPPH = gem(0x1d4fd8, 0x0a1a55), EMER = gem(0x0f9d58, 0x053a20);
     const DIAM = new M({ color: 0xeef4ff, metalness: .35, roughness: 0, clearcoat: 1, clearcoatRoughness: 0, iridescence: 1, iridescenceIOR: 2.0, iridescenceThicknessRange: [150, 900], flatShading: true, envMapIntensity: 4, emissive: 0x2a3a66, emissiveIntensity: .45 });
     const PEARL = new M({ color: 0xf4ecdc, metalness: .25, roughness: .25, clearcoat: 1 });
     const VELVET = new THREE.MeshStandardMaterial({ color: 0x5a0d1a, roughness: .95 });
-    const GLASS = new M({ color: 0xffffff, metalness: 0, roughness: .03, transmission: .95, thickness: .2, transparent: true, opacity: .35, side: THREE.DoubleSide });
+    const GLASS = new M({ color: 0xffffff, metalness: 0, roughness: .03, transmission: .95 * CLEAR, thickness: .2, transparent: true, opacity: .35, side: THREE.DoubleSide });
     const LACQ = new M({ color: 0x6e0816, roughness: .35, metalness: 0, clearcoat: .6, clearcoatRoughness: .08, emissive: 0x250306, emissiveIntensity: .5, envMapIntensity: .45, side: THREE.DoubleSide });
     const HEART_GOLD = new M({ color: 0xf3c862, metalness: 1, roughness: .28, clearcoat: 1 });
     const RUBY_H = new M({ color: 0xb00a1e, metalness: 0, roughness: .04, clearcoat: 1, clearcoatRoughness: 0, emissive: 0x4a0010, emissiveIntensity: .9, envMapIntensity: 1.2 });
@@ -451,12 +443,23 @@
           }
           // × 10: the whole amount in one gold badge (one animation, never the same gift again and again)
           const qty = Math.floor(Number(opts.qty) || 1);
-          if (qty > 1) {
-            const b = L.querySelector(".g3-ban"); b.classList.add("low");
-            b.innerHTML = `<span>${EMOJI[id] || "🎁"}</span><b class="g3-qty">× ${qty.toLocaleString("en-US")}</b>`;
-            setTimeout(() => cur?.obj === obj && b.classList.add("show"), cur.dur * .36);
-            setTimeout(() => b.classList.remove("show"), cur.dur * .84);
-          }
+          L.classList.remove("nostage");
+          // the shaders are made ready first (the slow part on a phone); the layer appears only with a finished picture
+          const go = () => {
+            if (cur?.obj !== obj) return;
+            cur.t0 = performance.now();
+            L.classList.add("on"); loop();
+            setTimeout(() => cur?.obj === obj && finish(), cur.dur + 700);   // a phone that stops drawing can't leave the gift on the live
+            if (qty > 1) {
+              const b = L.querySelector(".g3-ban"), dur = cur.dur; b.classList.add("low");
+              b.innerHTML = `<span>${EMOJI[id] || "🎁"}</span><b class="g3-qty">× ${qty.toLocaleString("en-US")}</b>`;
+              setTimeout(() => cur?.obj === obj && b.classList.add("show"), dur * .36);
+              setTimeout(() => cur?.obj === obj && b.classList.remove("show"), dur * .84);
+            }
+          };
+          const made = renderer.compileAsync ? Promise.resolve().then(() => renderer.compileAsync(scene, camera)).catch(() => {}) : Promise.resolve();
+          Promise.race([made, new Promise((r) => setTimeout(r, 2500))]).then(go);
+          return;
         } else {
           const b = L.querySelector(".g3-ban"); b.classList.remove("low");
           b.innerHTML = `<span>✈️</span><b dir="auto"></b><span>VIP</span>`;

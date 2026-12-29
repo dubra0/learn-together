@@ -769,8 +769,8 @@ async function realLionGift(g, to) {
 async function volcanoGift(g, to) {
   banner(g, to, 9800);
   glow("rgba(255,90,20,.55)", 9800, 1);
-  play("rocket"); shake(1600);
-  setTimeout(() => { play("fireworks"); rays(3200); sparks(W / 2, H * 0.88, "#ff7a2a", 120, 640); shake(1200); }, 1800);
+  play("rocket", true); shake(1600);
+  setTimeout(() => { play("fireworks", true); rays(3200); sparks(W / 2, H * 0.88, "#ff7a2a", 120, 640); shake(1200); }, 1800);
   setTimeout(() => { sparks(W / 2, H * 0.9, "#ffcf4d", 80, 520); }, 5200);
   // the clip's green is rgb(7,165,8); it has thin black bars (8 px top, 4 px bottom of 464) that are skipped
   // a little further away: smaller, sitting on the horizon, so the whole eruption is in view
@@ -990,7 +990,9 @@ function farRoar(t) {
 }
 SOUNDS.roarFar = farRoar;
 function harp(t, root) { [1, 1.25, 1.5, 2, 2.5, 3, 4].forEach((m, i) => pluck(t + i * 0.06, root * m, 0.2)); }
-function play(name) { if (!soundOn || !audio() || !SOUNDS[name]) return; try { SOUNDS[name](now() + 0.03); } catch (e) { console.warn(e); } }
+// 🔇 the gifts drawn by code are silent (the owner's wish, v172). Video gifts keep the sound of their clip;
+// only the volcano video has no sound of its own, so it alone still uses the made-up sounds (clip = true).
+function play(name, clip) { if (!clip || !soundOn || !audio() || !SOUNDS[name]) return; try { SOUNDS[name](now() + 0.03); } catch (e) { console.warn(e); } }
 
 /* ---------- app versions of the demo helpers (these later declarations replace the demo ones) ---------- */
 function banner(g, to, ms = 3200) {
