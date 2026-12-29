@@ -1031,6 +1031,8 @@ const lvHtml = (x, noVf) => {
   if (L >= 20 && window.LevelFX) return vf + LevelFX.badge(L);   // 👑 Lv 20–100: a new look every 2 levels (levels.js)
   return vf + `<span class="lvb k${lvKind(L)}">${L >= 90 ? "👑" : L >= 80 ? "💎" : ""}Lv ${L}</span>`;
 };
+// 🏷️ on a profile page: the small "LV 60" tag, every level its own (level-tags.js)
+const lvPlate = (x) => (window.LevelTags ? LevelTags.html(coinLevel(x)) : lvHtml(x, true));
 const ringCls = (x) => "lr" + lvKind(coinLevel(x));
 async function followCounts(id) {
   const [a, b] = await Promise.all([
@@ -1135,7 +1137,7 @@ function profileCardHtml(p, o) {
       <div class="pf2-avrow">
         <button type="button" class="pf2-av${kind >= 5 ? " tier" + kind : ""}" aria-label="photo">
           ${avHtml(p.name, p.avatar_url, "lg")}${isMe ? `<span class="pf2-cam">📷</span>` : ""}
-          <span class="pf2-lv" data-act="level">${lvHtml(p, true)}</span>
+          <span class="pf2-lv" data-act="level">${lvPlate(p)}</span>
         </button>
         <button type="button" class="pf2-idline" hidden></button>
         <div class="pf2-acts">${acts}</div>
@@ -1663,7 +1665,7 @@ function refreshLevel(userId, coins) {
   if (typeof pfId !== "undefined" && pfId === userId) roots.push(document.getElementById("pf-body"));
   for (const root of roots) {
     if (!root) continue;
-    const lv = root.querySelector(".pf2-lv"); if (lv) lv.innerHTML = lvHtml(p, true);
+    const lv = root.querySelector(".pf2-lv"); if (lv) lv.innerHTML = lvPlate(p);
     const bar = root.querySelector(".pf2-lvbar");
     if (bar) { const tmp = document.createElement("div"); tmp.innerHTML = pfLevelBarHtml(p); bar.innerHTML = tmp.firstElementChild.innerHTML; }
   }

@@ -1,5 +1,5 @@
 /* 🛒 Shop: one page with 7 tabs — ✔️ blue tick · 🎙️ rooms · 📞 calls (pro.js) · 🪙 coins · 🪪 VIP ID · 👑 VIP frames · 💵 withdraw.
-   (The private jet is no longer sold; whoever bought it keeps it until its 30 days end — vip-jet.js.)
+   (The private jet is gone since v171, also for the people who had bought it — update-82-remove-jet.sql. vip-jet.js is not loaded any more.)
    It reuses the parts the app already has (wallet.js, people-search.js, vip-frames.js): their content is
    shown inside the shop instead of in a sheet, so buying, withdrawing and the server checks stay exactly the same. */
 (() => {

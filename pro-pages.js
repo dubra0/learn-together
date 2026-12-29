@@ -337,7 +337,7 @@
       <div class="pf2-head">
         <button type="button" class="pf2-av" aria-label="photo">${avHtml(p.name, p.avatar_url, "lg")}${isMe ? `<span class="pf2-cam">${ic("cam")}</span>` : ""}</button>
         <div class="pf2-name" dir="auto"><span>${esc(p.name || "")}</span>${vfHtml(p)} ${flag(p.country)}</div>
-        <div class="pp-at"><button type="button" class="pf2-idline" hidden></button><span class="pf2-lv" data-act="level">${lvHtml(p, true)}</span>${rel ? `<span class="tag">${esc(rel)}</span>` : ""}</div>
+        <div class="pp-at"><button type="button" class="pf2-idline" hidden></button><span class="pf2-lv" data-act="level">${lvPlate(p)}</span>${rel ? `<span class="tag">${esc(rel)}</span>` : ""}</div>
         ${p.bio ? `<p class="pf2-bio" dir="auto">${linkify(p.bio)}</p>` : ""}
         ${langs ? `<div class="pp-lang">${langs}</div>` : ""}
         <div class="pp-ints">${intsHtml(L)}</div>
@@ -909,7 +909,7 @@
   && .pf2.pp .pf2-name{justify-content:center;gap:7px;margin:13px 0 0;font-size:23px;font-weight:700;line-height:1.4}
   && .pf2.pp .pp-at{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 10px;margin-top:3px;color:var(--pmu);font-size:13.5px}
   && .pf2.pp .pf2-idline:not(.idtag):not(.nice){margin:0;color:var(--pmu);font-size:13.5px;font-weight:500}&& .pf2.pp .pf2-idline::after{content:none}
-  && .pf2.pp .pf2-lv{position:static;transform:none}&& .pf2.pp .pf2-lv .lvb{border:0}
+  && .pf2.pp .pf2-lv{position:static;transform:none;order:2;flex:0 0 100%;display:flex;justify-content:center;margin:7px 0 3px}&& .pf2.pp .pf2-lv .lvb{border:0}
   && .pf2.pp .pp-at .tag{padding:2px 10px;border-radius:8px;background:var(--psf2);color:var(--pg);font-size:12.5px;font-weight:600}
   && .pf2.pp .pf2-bio{max-width:36ch;margin:9px auto 0;color:var(--pink);font-size:15px;line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}
   && .pf2.pp .pp-lang{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 9px;margin-top:11px;font-size:13.5px;font-weight:600}

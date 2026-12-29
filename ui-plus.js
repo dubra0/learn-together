@@ -77,7 +77,7 @@ function openLevelSheet(p, isMe) {
   const coins = Number(p.gift_coins || 0), L = coinLevel(coins), k = lvKind(L);
   const pct = L >= 100 ? 100 : Math.min(100, ((coins - LV_NEED[L]) / (LV_NEED[L + 1] - LV_NEED[L])) * 100);
   openSheet(`<div class="lv-hero">
-      <div class="lv-big">${lvHtml(p)}</div>
+      <div class="lv-big">${lvPlate(p)}</div>
       <div class="lv-tier">${esc(tierWord(k))}</div>
       <div class="lv-bar"><i style="width:${pct.toFixed(1)}%"></i></div>
       <div class="lv-next">${L >= 100 ? esc(t("lv_max")) : esc(t("lv_next", { n: fmtC(LV_NEED[L + 1] - coins), lv: L + 1 }))}</div>
