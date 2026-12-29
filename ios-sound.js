@@ -82,7 +82,7 @@
           out.set(B.subarray(at, at + len), w + 7); w += L; at += len;
         }
       }
-      return out.buffer.slice(0, w);
+      return { data: out.buffer.slice(0, w), secs: count * 1024 / [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350][speed] };
     } catch { return null; }
   }
 
@@ -111,16 +111,36 @@
     const a = playerEl(), t0 = performance.now(), me = (now = { over: false, on: false });
     const where = () => at + (performance.now() - t0) / 1000;
     const refuse = () => { if (me.over || me.on || now !== me) return; hushGift(); me.other = true; other(where()); };
+    let steps = 0, again = 0;
     a.onplaying = () => {
-      if (now !== me || me.on) return; me.on = true; playerOk = true;
-      const w = where(); if (Math.abs(a.currentTime - w) > 0.15 && w < b.duration - 0.2) { try { a.currentTime = w + 0.05; } catch {} }   // in step with the picture
+      if (now !== me) return; me.on = true; playerOk = true; info.via = "player";
+      const w = where(); if (steps++ < 3 && Math.abs(a.currentTime - w) > 0.15 && w < b.duration - 0.2) { try { a.currentTime = w + 0.05; } catch {} }   // in step with the picture
     };
+    // the iPhone itself stopped it (the microphone was switched on or off…): go on
+    a.onpause = () => { if (now === me && !me.over && !a.ended && again++ < 2) setTimeout(() => { if (now === me && a.paused) quiet(a.play()); }, 300); };
+    info.via = "none"; info.err = ""; info.at = Date.now();
     a.src = fileFor(b);
     if (at > 0.05) { try { a.currentTime = at; } catch {} }
-    try { a.play().catch(refuse); } catch { refuse(); }
+    try { a.play().catch((e) => { info.err = e?.name || "refused"; refuse(); }); } catch { refuse(); }
     setTimeout(refuse, 1500);
     return me;
   }
+  // 🔎 what happened with the last gift: hold the 🔊 button of a live for a moment to see it (to find a fault on a real iPhone)
+  const info = { read: "-", via: "-", err: "", at: 0 };
+  let holdT = 0, held = false;
+  const onSound = (e) => e.target?.closest?.("#ll-sound");
+  window.addEventListener("pointerdown", (e) => {
+    clearTimeout(holdT); held = false; if (!onSound(e)) return;
+    holdT = setTimeout(() => {
+      held = true; document.getElementById("ios-sound-info")?.remove();
+      const box = document.createElement("div"); box.id = "ios-sound-info"; box.dir = "ltr";
+      box.style.cssText = "position:fixed;inset-inline:24px;top:30%;z-index:99999;padding:16px;border-radius:16px;background:#14100a;color:#f4d58a;border:1px solid #c9a24a;font:600 15px/1.7 ui-monospace,monospace;white-space:pre-wrap";
+      box.textContent = `gift sound (v174)\nread: ${info.read}\nplayed: ${info.via} ${info.err}\nplayer: ${playerOk ? "ok" : "not yet"} ${player ? (player.paused ? "paused" : "playing") + " " + player.currentTime.toFixed(1) + (player.error ? " error " + player.error.code : "") : ""}\nengine: ${ctx ? ctx.state + " " + ctx.currentTime.toFixed(1) + (broken ? " broken" : "") : "none"}\nlast gift: ${info.at ? Math.round((Date.now() - info.at) / 1000) + " s ago" : "none"}`;
+      box.addEventListener("click", () => box.remove()); document.body.appendChild(box);
+    }, 1200);
+  }, { capture: true, passive: true });
+  for (const k of ["pointerup", "pointercancel"]) window.addEventListener(k, () => clearTimeout(holdT), { capture: true, passive: true });
+  window.addEventListener("click", (e) => { if (held && onSound(e)) { held = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);   // holding is not a press
 
   function make() {
     const c = new Real(); ctx = c; parked = false; broken = false;
@@ -130,9 +150,16 @@
     c.close = () => Promise.resolve();                         // shared: nobody may close it for the others
     // the sound of a video: read it (from the video itself, or else from its sound track alone) and make a file of it for the player
     const read = c.decodeAudioData.bind(c), ask = (x) => new Promise((ok, no) => { quiet(read(x, ok, no)); });
+    const soon = (x) => Promise.race([ask(x), sleep(4000).then(() => { throw new Error("late"); })]);
     c.decodeAudioData = (data, ok, no) => {
       const track = trackOf(data);
-      const p = track ? ask(data).catch(() => ask(track)).then((b) => { try { fileFor(b); } catch {} return b; }) : ask(data);
+      const p = !track ? ask(data) : soon(data).then((b) => { info.read = "video"; return b; })
+        .catch(() => soon(track.data.slice(0)).then((b) => { info.read = "track"; return b; }))
+        .then((b) => { fileFor(b); return b; })
+        .catch(() => {                                         // the engine can read nothing: the player gets the sound track as it is
+          const b = c.createBuffer(1, 1, 22050); Object.defineProperty(b, "duration", { value: track.secs });
+          files.set(b, { url: URL.createObjectURL(new Blob([track.data], { type: "audio/aac" })) }); info.read = "raw"; return b;
+        });
       if (ok || no) p.then(ok || (() => {}), no || (() => {}));
       return p;
     };
@@ -142,7 +169,7 @@
       s.start = (...x) => {
         if (!files.has(s.buffer) || !inLive()) return start(...x);
         const b = s.buffer;
-        mine = playGift(b, x[1] || 0, (t) => { if (t < b.duration - 0.1) { try { start(0, t); } catch {} } });
+        mine = playGift(b, x[1] || 0, (t) => { if (t < b.duration - 0.1) { try { start(0, t); info.via = "engine"; } catch {} } });
       };
       s.stop = (...x) => { if (!mine) return stop(...x); mine.over = true; if (now === mine) hushGift(); if (mine.other) { try { stop(...x); } catch {} } };
       return s;
@@ -175,11 +202,12 @@
   }
 
   /* ---------- before every gift: is the sound really on? ---------- */
-  async function wake() {
+  async function wake(id) {
     if (!inLive()) return;
     hold();
     if (!ctx) return;                                          // gift-fx.js makes it now
     if (ctx.state !== "running" || parked) quiet(ctx.resume());
+    if (playerOk && id !== "volcano") return;                  // the player works: only the volcano's made-up sound still needs the engine
     if (checking) return; checking = true;
     try {
       for (let i = 0; i < 2; i++) {
@@ -192,7 +220,7 @@
     } finally { checking = false; }
   }
   const play = G.play, stopAll = G.stopAll;
-  G.play = (...a) => { wake(); return play(...a); };
+  G.play = (...a) => { wake(a[0]); return play(...a); };
   G.stopAll = (...a) => { hushGift(); return stopAll?.(...a); };
 
   /* ---------- 1) taps ---------- */
