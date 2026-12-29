@@ -2872,7 +2872,7 @@ function openInvitePicker() {
 }
 function openAudienceSheet() {
   const list = listenersSorted();
-  openSheet(`<h1>🎧 ${esc(t("listeners"))} (${list.length})</h1>` + list.map((p) => {
+  openSheet(`<h1>${esc(t("listeners"))} (${list.length})</h1>` + list.map((p) => {   // (the word already has its 🎧)
     const name = pName(p), meta = { ...partMeta(p), avatar: pPhoto(p) };
     return `<div class="row-item" data-pid="${esc(p.identity)}">${avHtml(name, meta.avatar, "sm")}
       <div class="info"><div class="name" dir="auto">${esc(name)}${window.LiveHost?.isMod(p.identity) ? ' <i class="adm-i"></i>' : ""} ${flag(meta.country)} ${amHost() && handUp(p) ? "✋" : ""}</div></div></div>`;

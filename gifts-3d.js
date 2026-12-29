@@ -15,6 +15,7 @@
     ["g3_chest", "🧰"], ["g3_castle", "🏰"], ["g3_watch", "⏱️"], ["g3_heart", "❤️"], ["g3_hourglass", "⏳"],
   ];
   const EMOJI = Object.fromEntries(LIST);
+  const PACKS = [];   // more gifts from other files (gifts-show.js …): Gifts3D.extend(list, factory)
   const CDN = "https://cdn.jsdelivr.net/npm/three@0.160.0/";
   const THUMB_KEY = "lt_g3thumb_v1:";
 
@@ -41,7 +42,7 @@
     if (layer) return layer;
     layer = document.createElement("div"); layer.id = "g3fx"; layer.setAttribute("aria-hidden", "true");
     layer.innerHTML = `<div class="g3-stage"></div><canvas></canvas><div class="g3-ban"><span>✈️</span><b dir="auto"></b><span>VIP</span></div>`;
-    document.body.appendChild(layer);
+    (document.getElementById("screen-room") || document.body).appendChild(layer);   // in a live: behind the seats and buttons (live-look.js)
     return layer;
   }
 
@@ -78,7 +79,15 @@
     const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 300);
     const k1 = new THREE.DirectionalLight(0xfff1d0, 2.6); k1.position.set(4, 7, 9); scene.add(k1);
     const k2 = new THREE.DirectionalLight(0xffc070, 2.2); k2.position.set(-7, 3, -5); scene.add(k2);
-    scene.add(new THREE.AmbientLight(0x403020, .5));
+    const k3 = new THREE.AmbientLight(0x403020, .5); scene.add(k3);
+    // 💡 the light of the room. Gifts from other files may bring their own: userData.look = { env, lights, tone, exp }
+    const ROOM = { env: scene.environment, lights: [k1, k2, k3], tone: renderer.toneMapping, exp: renderer.toneMappingExposure };
+    let look = ROOM;
+    function setLook(n) {
+      n = n || ROOM; if (n === look) return;
+      look.lights.forEach((l) => scene.remove(l)); n.lights.forEach((l) => scene.add(l));
+      scene.environment = n.env; renderer.toneMapping = n.tone; renderer.toneMappingExposure = n.exp; look = n;
+    }
     // ⚫ no bloom pass here: it paints the whole canvas solid black (it has no transparency). It ran only on phones
     //    with more than 4 cores, so Android showed a black screen over the live and iPhone did not (v172).
     let W = 0, H = 0;
@@ -409,7 +418,14 @@
         return { m, home, ry: m.rotation.y, from, step, spin: (Math.random() - .5) * 3, landed: false, late: (gp.y - box.min.y) / Math.max(sz.y, .001) * .03 };
       });
     }
-    function dispose(obj) { obj.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isSprite) o.material.dispose(); }); }
+    function dispose(obj) { obj.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.isSprite || o.material?.userData?.own) o.material.dispose(); }); }
+
+    /* ➕ gifts from other files: each has its own show → userData = { dur (seconds), show(seconds, dt, now), still, core } */
+    const kit = { THREE, renderer, scene, camera, GOLD, GOLD2, GOLD_D, RUBY, SAPPH, EMER, DIAM, PEARL, VELVET, LACQ, WIN, mesh, lathe, ext, brilliant,
+      make: (id) => MAKE[id](), hw: () => Math.tan(camera.fov * Math.PI / 360) * 15 * (W / H), pxH: () => canvas.height };
+    const packs = PACKS.map((f) => f(kit));
+    packs.forEach((p) => Object.assign(MAKE, p.make));
+    let lastNow = 0;
 
     /* 🎬 playing */
     const ease = (t) => 1 - Math.pow(1 - t, 3), easeIn = (t) => t * t * t, lerp = (a, b, t) => a + (b - a) * t;
@@ -425,10 +441,12 @@
       finish();
       const make = MAKE[id]; if (!make) return Promise.resolve();
       size();
-      const obj = make(); scene.add(obj);
+      const obj = make(); scene.add(obj); setLook(obj.userData.look);
       return new Promise((done) => {
-        cur = { id, obj, kind, base: obj.scale.x, t0: performance.now(), dur: kind === "jet" ? 7000 : opts.fast ? 5500 : 8000, burst: false, done, tw: [] };
-        if (kind === "gift") {
+        const own = obj.userData.show;
+        cur = { id, obj, kind, own, base: obj.scale.x, t0: performance.now(), dur: kind === "jet" ? 7000 : (own ? obj.userData.dur * 1000 : 8000) * (opts.fast ? .7 : 1), burst: false, done, tw: [] };
+        if (own) own(0, 0, 0);
+        else if (kind === "gift") {
           assemble(obj);
           cur.y0 = id === "g3_castle" ? .75 : .9; cur.r0 = id === "g3_castle" ? -.35 : id === "g3_ring" ? 0 : -.5;
           // twinkles over the finished shape
@@ -441,9 +459,11 @@
             sp.userData = { ph: Math.random() * 6.28, sp: 2 + Math.random() * 3, k: (.5 + Math.random() * .7) / s0 }; sp.scale.setScalar(0);
             obj.add(sp); cur.tw.push(sp);
           }
+        }
+        if (kind === "gift") {
           // × 10: the whole amount in one gold badge (one animation, never the same gift again and again)
           const qty = Math.floor(Number(opts.qty) || 1);
-          L.classList.remove("nostage");
+          L.classList.toggle("nostage", !!obj.userData.back);   // it brings its own light behind it
           // the shaders are made ready first (the slow part on a phone); the layer appears only with a finished picture
           const go = () => {
             if (cur?.obj !== obj) return;
@@ -475,11 +495,17 @@
     function loop() { if (!raf) raf = requestAnimationFrame(frame); }
     function frame(now) {
       raf = 0;
+      const dt = Math.min(.05, Math.max(0, (now - lastNow) / 1000)); lastNow = now;
       stepDust();
       camera.position.set(0, 1.6, 15); camera.lookAt(0, .2, 0);
       if (cur) {
-        const t = (now - cur.t0) / cur.dur, { obj, id } = cur, u = obj.userData;
+        const t = Math.max(0, (now - cur.t0) / cur.dur), { obj, id } = cur, u = obj.userData;
         if (t >= 1) { finish(); }
+        else if (cur.own) {
+          if (t > .94) L.classList.remove("on");
+          camera.position.z = 15 - Math.sin(Math.min(1, Math.max(0, (t - .15) / .75)) * Math.PI) * 1; camera.lookAt(0, .2, 0);
+          cur.own(t * u.dur, dt, now / 1000);
+        }
         else if (cur.kind === "jet") {
           const V = (x, y, z) => new THREE.Vector3(x, y, z);
           const a = V(-15, 6, -8), b = V(0, .3, 0), c = V(17, 5, -6);
@@ -531,10 +557,22 @@
           camera.lookAt(0, .2, 0);
         }
       }
-      if (cur || dustLive) { draw(); loop(); }
+      let live = 0; packs.forEach((p) => (live += p.step?.(dt) || 0));
+      if (cur || dustLive || live) { draw(); loop(); }
       else { clearDust(); renderer.clear(); }
     }
 
+    // the size of what can really be seen: no light, no hidden parts, no unused copies
+    function solidBox(root) {
+      const box = new THREE.Box3(), one = new THREE.Box3(), m = new THREE.Matrix4();
+      root.traverseVisible((n) => {
+        if (!n.isMesh || n.material.isShaderMaterial || n.material.blending === THREE.AdditiveBlending) return;
+        const g = n.geometry; if (!g.boundingBox) g.computeBoundingBox();
+        if (!n.isInstancedMesh) return void box.union(one.copy(g.boundingBox).applyMatrix4(n.matrixWorld));
+        for (let i = 0; i < n.count; i++) { n.getMatrixAt(i, m); if (m.getMaxScaleOnAxis() > .001) box.union(one.copy(g.boundingBox).applyMatrix4(m.premultiply(n.matrixWorld))); }
+      });
+      return box;
+    }
     /* 🖼️ a still picture of a gift (for the gift list and the shop) */
     function thumb(id) {
       const make = MAKE[id]; if (!make || cur) return null;
@@ -542,8 +580,12 @@
       try {
         renderer.setSize(220, 220, false); camera.aspect = 1; camera.updateProjectionMatrix();
         dust.visible = false;
-        const o = make(); (o.userData.parts || []).forEach((q) => q.m.position.copy(q.home));
-        o.rotation.y += -.5;
+        const o = make(), u = o.userData; setLook(u.look); if (u.back) u.back.visible = false; (u.parts || []).forEach((q) => q.m.position.copy(q.home));
+        if (u.show) {   // a still from the middle of its show, fitted to the picture
+          u.show(u.still || u.dur * .55, 0, 1); packs.forEach((p) => p.clear?.()); o.updateMatrixWorld(true);
+          const b = solidBox(u.core || o), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), k = 3.7 / Math.max(s.x, s.y, .1);
+          o.scale.setScalar(k); o.position.set(-c.x * k, .15 - c.y * k, -c.z * k);
+        } else o.rotation.y += -.5;
         if (id === "jet") { o.scale.setScalar(.36); o.rotation.set(.25, .5, 0); o.position.y = .3; }
         scene.add(o);
         camera.position.set(0, 1.1, 7.6); camera.lookAt(0, .15, 0);
@@ -560,7 +602,12 @@
       play: (id, opts) => start(id, "gift", null, opts),
       entrance: (name) => start("jet", "jet", name),
       thumb,
-      stop: () => { finish(); clearDust(); renderer.clear(); },
+      stop: () => { finish(); clearDust(); packs.forEach((p) => p.clear?.()); renderer.clear(); },
+      frameAt(id, s) {   // one still moment of a show (for checking the gifts)
+        finish(); size(); const o = MAKE[id](); scene.add(o); setLook(o.userData.look); packs.forEach((p) => p.clear?.());
+        for (let x = 0; x <= s; x += 1 / 30) { o.userData.show(x, 1 / 30, x); packs.forEach((p) => p.step?.(1 / 30)); }
+        camera.position.set(0, 1.6, 14.2); camera.lookAt(0, .2, 0); renderer.render(scene, camera); scene.remove(o); dispose(o); return canvas;
+      },
       busy: () => !!cur,
     };
   }
@@ -575,6 +622,9 @@
   let stopped = false;
   window.Gifts3D = {
     list: LIST.map(([id]) => id),
+    // ➕ called by gifts-show.js … before gift-fx.js loads
+    extend(list, factory) { list.forEach(([id, e]) => { EMOJI[id] = e; this.list.push(id); }); PACKS.push(factory); },
+    frameAt: (id, s) => engine().then((e) => e.frameAt(id, s)),
     has: (id) => id in EMOJI,
     emoji: (id) => EMOJI[id] || "🎁",
     ready: () => engine().then(() => true).catch(() => false),

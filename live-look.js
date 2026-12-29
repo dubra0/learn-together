@@ -130,6 +130,21 @@
   #screen-room .smsg.sys.adml .bub{color:#ffe9b5;background:rgba(20,15,24,.8)}
   #screen-room #chat-new{top:-40px;padding:5px 15px;font-size:12px;background:linear-gradient(180deg,#ffeab3,#e2b65a);color:#2a1a00;font-weight:900}
 
+  /* 🎁 a gift plays BEHIND the seats, the comments, the buttons and the sender's name: it never hides them (v175) */
+  #screen-room > #tgfx,#screen-room > #g3fx{position:absolute;z-index:1}
+  #screen-room.stage-screen.gf > .stage-head,#screen-room.stage-screen.gf > .ll-row,#screen-room.stage-screen.gf > .stage-body,#screen-room.stage-screen.gf > .s-bottom{position:relative;z-index:2}
+  #screen-room > #tgfx .tg-banner{visibility:hidden}   /* the sender's own strip (levels.js) says it, above the gift */
+  /* a sheet is open (choosing a gift): the gift plays in the free part above it */
+  #screen-room > #tgfx,#screen-room > #g3fx{transform-origin:50% 100%;transition:transform .3s,opacity .45s}
+  #screen-room.gf-sheet > #tgfx,#screen-room.gf-sheet > #g3fx{transform:translateY(calc(var(--gf-h,0px) * -1)) scale(var(--gf-s,1))}
+  #sheet-backdrop.gf-clear{background:rgba(10,8,25,.12)}
+  /* while it plays: a little darker behind the buttons (easy to see), and no blur (heavy over a moving picture) */
+  #screen-room.gf-on .ll-card{background:rgba(14,10,22,.5);backdrop-filter:none;-webkit-backdrop-filter:none}
+  #screen-room.gf-on .s-round{backdrop-filter:none;-webkit-backdrop-filter:none}
+  #screen-room.gf-on .s-round:not(.ll-gift):not(.ll-off):not(.on):not(.send){background:rgba(24,20,32,.62)}
+  #screen-room.gf-on .seat.empty .ring2{background:rgba(14,8,24,.5)}
+  #screen-room.gf-on .seat .nm{text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 8px rgba(0,0,0,.6)}
+
   /* ⏻ minimize / exit */
   .ll-exit{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;justify-content:center;gap:44px;
     padding-top:calc(90px + env(safe-area-inset-top));align-items:flex-start}
@@ -365,6 +380,35 @@
     minimized = false;
     if (typeof lk !== "undefined" && lk && currentRoom) { show("screen-room"); if (typeof renderPeople === "function") renderPeople(); window.HostAway?.back(); }
   }
+
+  /* 🎁 the gift pictures live inside the room, between its background and everything you use there */
+  function giftsBehind() {
+    const room = document.getElementById("screen-room"), fx = document.getElementById("tgfx"), sh = document.getElementById("sheet"), bd = document.getElementById("sheet-backdrop");
+    if (!room) return;
+    room.classList.add("gf");
+    if (fx) room.appendChild(fx);
+    const playing = () => {
+      const g3 = document.getElementById("g3fx");
+      room.classList.toggle("gf-on", !!(fx && fx.children.length > 2) || !!g3?.classList.contains("on"));
+    };
+    const mo = new MutationObserver(playing);
+    if (fx) mo.observe(fx, { childList: true });
+    // the gold 3D gifts make their layer the first time one is needed
+    let g3on = false;
+    const find3d = () => { const g3 = document.getElementById("g3fx"); if (!g3 || g3on) return; g3on = true; if (g3.parentElement !== room) room.appendChild(g3); mo.observe(g3, { attributes: true, attributeFilter: ["class"] }); playing(); };
+    find3d();
+    new MutationObserver(find3d).observe(room, { childList: true });
+    // choosing a gift: the sheet covers the lower part, so the gift moves up above it
+    if (!sh) return;
+    const place = () => {
+      const h = room.hidden || sh.hidden ? 0 : sh.offsetHeight, H = innerHeight;
+      room.classList.toggle("gf-sheet", h > 0); bd?.classList.toggle("gf-clear", h > 0 && !!sh.querySelector(".pg-head"));
+      if (h) { room.style.setProperty("--gf-h", h + "px"); room.style.setProperty("--gf-s", Math.min(1, Math.max(.45, (H - h) / H * 1.65)).toFixed(3)); }
+    };
+    new MutationObserver(place).observe(sh, { attributes: true, attributeFilter: ["hidden"] });
+    if (typeof ResizeObserver === "function") new ResizeObserver(place).observe(sh);
+  }
+  giftsBehind();
 
   window.LiveLook = { header, isMinimized: () => minimized, restore, decorateMsg, decorateSys, setLevel };
 

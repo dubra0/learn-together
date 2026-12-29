@@ -169,6 +169,14 @@
 
   /* 🎁 a gift: name + badge + gift fly in, ~2 s; more of the same counts up */
   const strips = new Map();
+  // the comments step down while a sender's strip is there, so no comment is hidden (only as far as there is free space under them)
+  function chatDown(h) {
+    const c = h.querySelector("#chat-list"), body = c?.parentElement; if (!c) return;
+    const low = [...h.querySelectorAll('.lx-gs[data-low="1"]')], n = low.length ? Math.max(...low.map((e) => +e.dataset.k)) + 1 : 0;
+    const now = parseFloat(c.dataset.down || 0), free = body.getBoundingClientRect().bottom - c.getBoundingClientRect().bottom + now;
+    const d = Math.round(Math.max(0, Math.min(n * 64, free)));
+    c.dataset.down = d; c.style.marginTop = d ? 8 + d + "px" : "";
+  }
   function giftStrip(emoji, fromName, toName, fromId, add = 1) {
     const h = host(); if (!h) return 0;
     add = Math.max(1, Math.floor(add) || 1);
@@ -190,8 +198,11 @@
       el.innerHTML = `<div class="strip${L >= 40 ? " lg" : ""}">${avHtml(fromName || "?", who?.avatar_url, "xs")}
         <span class="tx"><span class="bd">${L >= 20 ? badge(L) : ""}</span> <span dir="auto">${nm(fromName)}</span><small dir="auto">${esc(t("lx_gift", { name: String(toName || "").slice(0, 30) }))}</small></span>
         <span class="gge">${emoji}</span><span class="ggx">x${add.toLocaleString("en-US")}</span></div>`;
-      el.style.top = 22 + h.querySelectorAll(".lx-gs").length * 9 + "%";
-      h.appendChild(el);
+      // just under the seats, so nobody's place is covered (higher up when there is no space for it there)
+      const slot = [...h.querySelectorAll(".lx-gs")].some((e) => e.dataset.k === "0") ? 1 : 0; el.dataset.k = slot;
+      const hr = h.getBoundingClientRect(), sr = h.querySelector("#seats")?.getBoundingClientRect(), y = sr && sr.height ? sr.bottom - hr.top + 8 : 0;
+      if (y > hr.height * .2 && y < hr.height * .7) { el.style.top = y + slot * 64 + "px"; el.dataset.low = "1"; } else el.style.top = 22 + slot * 9 + "%";
+      h.appendChild(el); chatDown(h);
       s = { el, n: add, timer: 0 }; strips.set(key, s);
       // a viewer may not have this person's level yet: fetch it and add the badge
       if (!who && fromId && typeof getProfile === "function") getProfile(fromId).then((p) => {
@@ -200,7 +211,7 @@
     }
     clearTimeout(s.timer);
     const me2 = s;
-    s.timer = setTimeout(() => { me2.el.classList.add("out"); setTimeout(() => { me2.el.remove(); if (strips.get(key) === me2) strips.delete(key); }, 450); }, 2400);
+    s.timer = setTimeout(() => { me2.el.classList.add("out"); setTimeout(() => { me2.el.remove(); if (strips.get(key) === me2) strips.delete(key); chatDown(h); }, 450); }, 4000);
     return s.n;
   }
 
@@ -264,6 +275,7 @@
 
 .lx-en,.lx-gs{position:absolute;inset:0;z-index:55;pointer-events:none;overflow:hidden}
 .lx-gs{inset:auto 0 auto 0;height:70px;top:22%;overflow:visible}
+#screen-room #chat-list{transition:margin-top .25s}
 .lx-en .strip,.lx-gs .strip{position:absolute;inset-inline-start:0;display:flex;align-items:center;gap:8px;padding:6px 18px 6px 8px;border-radius:999px;
   background:linear-gradient(90deg,color-mix(in srgb,var(--b) 92%,transparent),color-mix(in srgb,var(--c) 70%,transparent) 70%,transparent);
   color:#fff;font-weight:900;font-size:14px;white-space:nowrap;max-width:94vw;box-shadow:0 8px 24px color-mix(in srgb,var(--b) 45%,transparent)}

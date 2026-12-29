@@ -22,6 +22,7 @@ html.nl .sheet .card{background:rgba(255,255,255,.06)}
    (Apple rejection 4.0, Dec 2026: dark-brown labels on the dark ⋯ post menu were unreadable on iPad.) */
 html.nl .sheet{
   color-scheme:dark; color:#f6efe0;
+  --bg:#1c1431;   /* (it stayed cream by day, so on some phones the rows in a sheet were cream with cream writing) */
   --ink:#f6efe0; --muted:#c9bea8; --line:rgba(245,201,90,.22);
   --card:rgba(255,255,255,.06); --soft:rgba(245,201,90,.14); --soft-2:rgba(245,201,90,.1);
   --brand:#f5c95a; --brand-2:#e9c46a; --brand-ink:#2a1a00; --amber:#f5c95a; --amber-soft:rgba(245,201,90,.16);
