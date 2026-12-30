@@ -1,15 +1,18 @@
 /* 🔄 The iPhone / Android app must be up to date.
    When the App Store / Google Play has a newer version than the one on this phone, the app goes to update.html
    ("a new version is here") and nobody gets in until the app is updated. After the update it opens as always.
-   Nothing has to be written anywhere for a new version: the app asks the store itself.
+   The app asks the store itself:
      iPhone   → Apple's public list of apps (its version number, 1.3, 1.4 …)
-     Android  → Google Play itself, through the plugin "AppUpdate" (native-android/package.json)
+     Android  → Google Play itself, through the plugin "AppUpdate" (native-android/package.json). It knows only apps that
+                came from Google Play, and Google Play may tell it late. So that nobody waits: when a version is live in
+                Google Play, write its build number into app-version.json → "android_build": 24. Every older app asks at once.
    The app's own version is written into native-config.js at build time (codemagic.yaml).
    Switch it off for everybody at once: app-version.json on GitHub → "ios": false or "android": false.
    It asks at once, from the first minute of a new version (the owner's wish; until 1.5 (26) it waited 3 hours).
    It never locks anybody out by mistake: a store that doesn't answer, an app from TestFlight that is as new as the store,
    an iPhone too old for the new version → the app opens. The App Store needs some time to show a new version everywhere:
    in its first 6 hours, somebody who tapped "Update now" and came back without an update can go in for one hour ("later").
+   On Android the same, as long as only app-version.json knows the new version and Google Play itself doesn't offer it yet.
    On the website this file does nothing. */
 window.AppUpdate = (() => {
   const C = window.Capacitor;
@@ -28,11 +31,12 @@ window.AppUpdate = (() => {
     return false;
   };
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
-  const write = (w) => { try { if (w) localStorage.setItem(KEY, JSON.stringify({ v: w.v, r: w.r, at: Date.now() })); else localStorage.removeItem(KEY); } catch {} };
+  const write = (w) => { try { if (w) localStorage.setItem(KEY, JSON.stringify({ v: w.v, r: w.r, m: w.m, at: Date.now() })); else localStorage.removeItem(KEY); } catch {} };
   // is the app on this phone still older than what the store has? (after the update: no → straight in, no internet needed)
   const older = (w) => !!w && (P === "ios" ? newer(w.v, MINE.version) : Number(w.v) > Number(MINE.build));
-  // iPhone, the first 6 hours of a version (w.r = when it came out): "not in my App Store yet" → in for one hour, then asked again
-  const canLater = (w) => P === "ios" && !!w && !!w.r && Date.now() - w.r < 6 * HOUR;
+  // "not in my store yet" → in for one hour, then asked again. iPhone: the first 6 hours of a version (w.r = when it came out);
+  // Android: Google Play itself doesn't offer it on this phone yet, only app-version.json says so (w.m)
+  const canLater = (w) => !!w && (P === "ios" ? !!w.r && Date.now() - w.r < 6 * HOUR : !!w.m);
   const putLater = (w) => { try { localStorage.setItem(LATER, JSON.stringify({ v: w.v, until: Date.now() + HOUR })); } catch {} };
   const isLater = (w) => { try { const x = JSON.parse(localStorage.getItem(LATER)); return !!x && canLater(w) && x.v === w.v && Date.now() < x.until && x.until - Date.now() <= HOUR; } catch { return false; } };
   const must = (w) => older(w) && !isLater(w);
@@ -53,8 +57,13 @@ window.AppUpdate = (() => {
       if (os && s.minimumOsVersion && newer(s.minimumOsVersion, os[1] + "." + os[2])) return null;
       return { v: s.version, r: Date.parse(s.currentVersionReleaseDate) || 0 };
     }
-    const i = await limit(plug("AppUpdate").getAppUpdateInfo());
-    return [2, 3].includes(Number(i.updateAvailability)) ? { v: Number(i.availableVersionCode) || Number(MINE.build) + 1 } : null;
+    const mine = Number(MINE.build), told = Number(sw && sw.android_build) || 0;
+    let i = null, bad = null;
+    try { i = await limit(plug("AppUpdate").getAppUpdateInfo()); } catch (e) { bad = e; }
+    if (i && [2, 3].includes(Number(i.updateAvailability))) return { v: Number(i.availableVersionCode) || mine + 1 };
+    if (told > mine) return { v: told, m: 1 };
+    if (bad) throw bad;                               // Google Play didn't answer → what we knew the last time
+    return null;
   }
   // the answer: { v } = must update, null = up to date. No internet → what we knew the last time.
   async function check() {

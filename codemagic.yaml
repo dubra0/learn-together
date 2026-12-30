@@ -290,7 +290,7 @@ workflows:
       android_signing:
         - lt_upload_key
       vars:
-        APP_VERSION: "1.4"               # the version people see in Google Play (the build number goes up by itself)
+        APP_VERSION: "1.5"               # the version people see in Google Play (the build number goes up by itself)
       node: 20
       java: 21
     triggering:

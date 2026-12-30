@@ -59,8 +59,13 @@ button[hidden]{display:none}
     fr: ["Une nouvelle version est là", "Mets l’application à jour pour entrer.", "Mettre à jour", "Après la mise à jour, tu entres directement. Ton compte et tes pièces ne changent pas."],
     es: ["Hay una versión nueva", "Actualiza la app para entrar.", "Actualizar ahora", "Después de actualizar entras directamente. Tu cuenta y tus monedas siguen igual."],
   };
-  // iPhone, the first hours of a version: the person came back from the App Store and it had no "Update" there yet
-  const LATER = {
+  // the person came back from the store and it had no "Update" there yet (app-update.js canLater)
+  const LATER = window.AppUpdate && window.AppUpdate.platform === "android" ? {
+    en: "Not in Google Play yet? Go in for now", ckb: "هێشتا لە Google Play دیار نییە؟ ئێستا بچۆ ژوورەوە",
+    ar: "لم يظهر في Google Play بعد؟ ادخل الآن مؤقتًا", tr: "Google Play’de henüz görünmüyor mu? Şimdilik gir",
+    fa: "هنوز در Google Play نیست؟ فعلاً وارد شوید", de: "Noch nicht bei Google Play? Vorerst so öffnen",
+    fr: "Pas encore sur Google Play ? Entrer pour l’instant", es: "¿Aún no está en Google Play? Entrar por ahora",
+  } : {
     en: "Not in your App Store yet? Go in for now", ckb: "هێشتا لە App Store دیار نییە؟ ئێستا بچۆ ژوورەوە",
     ar: "لم يظهر في App Store بعد؟ ادخل الآن مؤقتًا", tr: "App Store’da henüz görünmüyor mu? Şimdilik gir",
     fa: "هنوز در App Store نیست؟ فعلاً وارد شوید", de: "Noch nicht im App Store? Vorerst so öffnen",
