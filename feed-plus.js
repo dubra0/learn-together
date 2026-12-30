@@ -212,7 +212,8 @@
       const row = { post_id: postId, body }; if (replyTo) row.parent_id = replyTo.id;
       const { data, error } = await sb.from("post_comments").insert(row).select().single();
       if (error) { inp.value = body; return toast(t("error") + error.message); }
-      if (data.parent_id) open.add(data.parent_id);
+      tellActivity(post.user_id, postId);
+      if (data.parent_id) { open.add(data.parent_id); tellActivity(rows.find((c) => c.id === data.parent_id)?.user_id, postId); }
       if (!rows.some((c) => c.id === data.id)) rows.push(data); cmSaved.set(postId, rows); replyTo = null; bar(); draw();
       setCommentCount(post, (post.comment_count || 0) + 1);
       document.querySelector(`#cm-list [data-cid="${data.id}"]`)?.scrollIntoView({ block: "nearest" });

@@ -121,15 +121,18 @@
       return localUrl.get(url);
     } catch { return ""; }
   }
-  async function saveCopy(url) {
-    if (typeof caches === "undefined" || saving.has(url) || weak() || navigator.connection?.type === "cellular") return;
+  async function saveCopy(url, here) {   // here = it was got ready a moment ago (see "the next videos"): no second download
+    if (typeof caches === "undefined" || saving.has(url) || (!here && (weak() || navigator.connection?.type === "cellular"))) return;
     saving.add(url);
     try {
       const box = await caches.open(BOX);
       if (await box.match(url)) return;
-      const res = await fetch(url);
-      if (!res.ok || res.status !== 200 || Number(res.headers.get("content-length")) > BOX_ONE) { res.body?.cancel().catch(() => {}); return; }
-      const blob = await res.blob();
+      let blob = here;
+      if (!blob) {
+        const res = await fetch(url);
+        if (!res.ok || res.status !== 200 || Number(res.headers.get("content-length")) > BOX_ONE) { res.body?.cancel().catch(() => {}); return; }
+        blob = await res.blob();
+      }
       await box.put(url, new Response(blob, { headers: { "Content-Type": blob.type || "video/mp4", "x-size": String(blob.size) } }));
       // only the newest ones stay, 250 MB at most
       let sum = 0;
@@ -138,10 +141,10 @@
   }
   function watched(v) {
     const url = v.dataset.orig;
-    if (counted.has(url) || v.dataset.saved || v.dataset.light || v.currentTime < 3) return;
+    if (counted.has(url) || v.dataset.saved === "1" || v.dataset.light || v.currentTime < 3) return;
     counted.add(url);                        // once per opening of the app
     let list = []; try { list = JSON.parse(localStorage.getItem(SEEN) || "[]"); } catch {}
-    if (list.includes(url)) saveCopy(url);
+    if (list.includes(url)) saveCopy(url, got.get(url)?.blob);
     else try { localStorage.setItem(SEEN, JSON.stringify([...list, url].slice(-150))); } catch {}
   }
 
@@ -213,11 +216,93 @@
     if (await sure(false)) return;
     if (v.dataset.light) { delete v.dataset.light; swap(v, v.dataset.orig); }
   }
-  // weak internet: when the video on screen has enough, the beginning of the next one comes too (only of a light copy)
-  function readyNext(v) {
-    if (!weak() || v.paused) return;
-    const n = v.closest(".reel")?.nextElementSibling?.querySelector("video.reel-video[preload='none']");
-    if (n && n.dataset.light && known.has(n.getAttribute("src"))) n.preload = "metadata";
+
+  /* ---------- ⏭️ the next videos are ready before they are on the screen ----------
+     When the video on the screen has enough, the next one is brought to the phone, then the one after it, then the third: one at a
+     time, so the video that plays always goes first. Weak internet → their light copies. app.js calls ahead() once a second. */
+  const AHEAD = 3, got = new Map(), held = new Set();   // got: address → { src, blob, size } · held: players that use one of them
+  let job = null, nowV = null, restTill = 0;
+  const cell = () => navigator.connection?.type === "cellular";
+  const room = () => (document.documentElement.classList.contains("lowend") ? 25e6 : weak() || cell() ? 30e6 : 70e6);
+  const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+  function calm(v) {   // it needs nothing more from the internet for now
+    if (!v || v.dataset.saved || v.error) return true;
+    if (v.readyState < 3) return false;
+    for (let i = 0; i < v.buffered.length; i++) {
+      const end = v.buffered.end(i);
+      if (v.buffered.start(i) <= v.currentTime + 0.3 && end >= v.currentTime) return end >= (v.duration || 0) - 0.5 || end - v.currentTime >= (weak() ? 7 : 4);
+    }
+    return false;
+  }
+  async function copyFor(v) {
+    const o = v.dataset.orig;
+    if (weak()) { if (veryWeak() && await ask(tinyOf(o))) return tinyOf(o); if (await ask(lightOf(o))) return lightOf(o); }
+    return o;
+  }
+  function letGo(v) {   // far away now: its place on the phone is free again
+    held.delete(v);
+    if (!v.isConnected || v.dataset.saved !== "2") return;
+    delete v.dataset.saved; v.preload = "none";
+    if (v.dataset.fsrc) v.dataset.fsrc = v._net; else v.src = v._net;
+  }
+  function put(v, net, g) {
+    if (!v.isConnected || v.dataset.saved || (!v.paused && v.readyState >= 3)) return;   // (it plays from the internet already)
+    const o = v.dataset.orig;
+    if (net === o) delete v.dataset.light; else v.dataset.light = net === tinyOf(o) ? "2" : "1";
+    v._net = net; v.dataset.saved = "2"; v._go = !v.paused; held.add(v);
+    swap(v, g.src); v.preload = "auto";
+  }
+  async function bring(v, free) {
+    const J = job = { v, n: 0, size: 0, at: 0, off: false, ab: new AbortController(), stop() { J.off = true; J.ab.abort(); if (job === J) job = null; } };
+    try {
+      const net = await copyFor(v); if (J.off) return;
+      let g = got.get(net);
+      if (!g) {
+        const res = await fetch(net, { signal: J.ab.signal, priority: "low" });
+        if (!res.ok || res.status !== 200) { v._skip = true; return; }
+        J.size = Number(res.headers.get("content-length")) || 0; J.at = performance.now();
+        const most = weak() && net === v.dataset.orig ? 8e6 : 30e6;
+        if (J.size > Math.min(most, room())) { v._skip = true; J.stop(); if (!weak()) v.preload = "auto"; return; }   // too big to bring whole: the phone loads its beginning
+        if (J.size > free) { J.stop(); restTill = Date.now() + 4000; return; }
+        const parts = [], rd = res.body?.getReader?.();
+        if (rd) for (;;) {
+          const { done, value } = await rd.read(); if (done) break;
+          parts.push(value); J.n += value.length;
+          if (J.n > most) { v._skip = true; J.stop(); return; }
+          while (!J.off && nowV && nowV !== v && !nowV.paused && nowV.readyState < 3) await nap(200);   // the video on the screen waits: it goes first
+          if (J.off) return;
+        } else parts.push(await res.blob());
+        const blob = new Blob(parts, { type: res.headers.get("content-type") || "video/mp4" });
+        if (J.off || !blob.size || (J.size && blob.size < J.size)) return;
+        got.set(net, (g = { src: URL.createObjectURL(blob), blob, size: blob.size }));
+      }
+      put(v, net, g);
+    } catch { if (!J.off) { restTill = Date.now() + 5000; if ((v._fail = (v._fail || 0) + 1) >= 3) v._skip = true; } }
+    finally { if (job === J) job = null; }
+  }
+  // the person is at a video that is still on its way: nearly here → wait for it, otherwise it plays from the internet at once
+  function meet(v) {
+    if (job?.v !== v) return;
+    const left = job.size - job.n, speed = job.n / Math.max(1, performance.now() - job.at);
+    if (!(job.size && job.n > 2e5 && left / speed < 1500)) job.stop();
+  }
+  function ahead(els, i) {
+    if (!els) { nowV = null; job?.stop(); return; }
+    const cur = els[i]?.querySelector("video.reel-video") || null, near = new Set(), next = [];
+    nowV = cur;
+    for (let k = Math.max(0, i - 1); k < els.length && k <= i + 6; k++) {
+      const v = els[k].querySelector("video.reel-video"); if (!v?.dataset.orig) continue;
+      near.add(v); if (k > i && next.length < AHEAD) next.push(v);
+    }
+    const list = els[0].parentElement;
+    for (const v of [...held]) if (!near.has(v) && (!v.isConnected || list.contains(v))) letGo(v);   // (the feed under an opened post keeps its own)
+    const used = new Set([...held].map((v) => v._net));
+    for (const [u, g] of [...got]) if (!used.has(u)) { URL.revokeObjectURL(g.src); got.delete(u); }
+    if (job && job.v !== cur && !next.includes(job.v)) job.stop();
+    if (job || Date.now() < restTill || navigator.onLine === false || navigator.connection?.saveData || !calm(cur)) return;
+    const v = next.find((x) => !x.dataset.saved && !x._skip); if (!v) return;
+    let sum = 0; for (const g of got.values()) sum += g.size;
+    if (sum < room()) bring(v, room() - sum);
   }
   async function stalled(v) {
     if (v.paused || v.readyState >= 3 || v.dataset.light === "2" || v.dataset.saved) return;
@@ -242,7 +327,9 @@
     ["playing", "pause", "emptied"].forEach((e) => v.addEventListener(e, calm));
     v.addEventListener("timeupdate", () => watched(v));
     v.addEventListener("error", () => {
-      if (v.dataset.saved) {                      // the copy on the phone is broken: forget it, play from the internet
+      if (v.dataset.saved === "2") {              // the one that was got ready can't be played: from the internet
+        held.delete(v); v._skip = true; delete v.dataset.saved; delete v.dataset.light;
+      } else if (v.dataset.saved) {               // the copy on the phone is broken: forget it, play from the internet
         delete v.dataset.saved; localUrl.delete(v.dataset.orig);
         caches.open(BOX).then((b) => b.delete(v.dataset.orig)).catch(() => {});
       } else if (v.dataset.light) {
@@ -267,9 +354,8 @@
       const r = v.getBoundingClientRect(), mid = innerHeight / 2;
       if (v._go && v.paused && r.height && r.top < mid && r.bottom > mid) start(v);
     };
-    v.addEventListener("play", () => { v._go = true; });
+    v.addEventListener("play", () => { v._go = true; meet(v); });
     v.addEventListener("playing", () => { v._tries = 0; });
-    v.addEventListener("canplaythrough", () => readyNext(v));
     // weak internet: the light copy from the first second, without asking first (a video that has none goes back to its
     // original by itself, see "error" above). Before: 45 questions at once when the feed opened, and the big original started meanwhile.
     const light = weak() && best(v);
@@ -281,5 +367,5 @@
   }
   const wire = (root) => root.querySelectorAll("video.reel-video, video.post-video").forEach(wireOne);
 
-  window.VideoLight = { make, fit, wire, lightOf, tinyOf, veryWeak, near, ask, none: (u) => missing.has(u), TINY, shrink, weak, setWeak: (ms) => { weakUntil = Date.now() + ms; } };
+  window.VideoLight = { make, fit, wire, lightOf, tinyOf, veryWeak, near, ahead, ask, none: (u) => missing.has(u), TINY, shrink, weak, setWeak: (ms) => { weakUntil = Date.now() + ms; } };
 })();

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ckb" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn Together — پۆستەکان (بەڕێوەبەر)</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#6d4aff">
+<link rel="icon" href="icons/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;800&display=swap" rel="stylesheet">
+<!-- 🚀 the order of the feed: posts picked by the owner, and the rules. Needs update-86 -->
+<style>
+:root{--bg:#f6f5fb;--card:#fff;--ink:#17142b;--muted:#6e6888;--line:#ebe8f5;--brand:#6d4aff;--soft:#efeaff;--danger:#e11d48;--ok:#15803d}
+@media (prefers-color-scheme: dark){:root{--bg:#0f0d1a;--card:#1a1729;--ink:#f3f1ff;--muted:#a49fbe;--line:#2a2541;--brand:#8b72ff;--soft:#262043;--ok:#4ade80;--danger:#fb7185}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans Arabic",system-ui,sans-serif;line-height:1.6}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 70px}
+a{color:var(--brand)} h1{margin:4px 0;font-size:1.6rem} h2{margin:0 0 4px;font-size:1.15rem} .muted{color:var(--muted);font-size:.9rem}
+.btn{border:0;border-radius:12px;min-height:42px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer;background:var(--soft);color:var(--brand)}
+.btn.main{background:#6d4aff;color:#fff}.btn.danger{background:transparent;color:var(--danger);border:1.5px solid currentColor}
+.btn:disabled{opacity:.45;cursor:default}.btn:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tabs .btn{flex:none}.tabs .on{background:#6d4aff;color:#fff}
+form.find{display:flex;gap:8px;margin:8px 0}
+input{width:100%;font:inherit;color:inherit;background:var(--card);border:1.5px solid var(--line);border-radius:12px;min-height:46px;padding:9px 12px}
+input[type=range]{padding:0;min-height:34px;border:0;background:none;accent-color:var(--brand)}
+.post{display:grid;grid-template-columns:92px 1fr;gap:12px}
+.pic{width:92px;height:122px;border-radius:12px;object-fit:cover;background:var(--bg);display:grid;place-items:center;overflow:hidden;font-size:.72rem;line-height:1.45;color:var(--muted);padding:6px;text-decoration:none;text-align:center;overflow-wrap:anywhere}
+img.pic{padding:0}.post>a{text-decoration:none}#q:placeholder-shown{direction:rtl}
+.who{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:700}
+.body{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.92rem;overflow-wrap:anywhere}
+.nums{display:flex;gap:4px 14px;flex-wrap:wrap;margin-top:6px;font-size:.92rem}
+.nums b{font-weight:800}.nums .good{color:var(--ok)}
+.tag{border-radius:999px;padding:1px 10px;font-size:.78rem;font-weight:700;white-space:nowrap;background:#dcfce7;color:#166534}
+.tag.fire{background:#ffedd5;color:#9a3412}.tag.off{background:var(--soft);color:var(--muted)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.bar{height:8px;border-radius:99px;background:var(--soft);overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:#6d4aff;border-radius:99px}
+.go{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.opts{display:flex;gap:7px;flex-wrap:wrap;margin:4px 0 10px}.opts label{cursor:pointer}
+.opts input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+.opts span{display:block;border:1.5px solid var(--line);border-radius:12px;padding:7px 13px;font-weight:700}
+.opts input:checked + span{border-color:var(--brand);background:var(--soft);color:var(--brand)}
+.opts input:focus-visible + span{outline:2px solid var(--brand);outline-offset:2px}
+summary{cursor:pointer;font-weight:800;font-size:1.05rem}
+.rule{margin-top:16px}.rule .t{display:flex;justify-content:space-between;gap:10px;font-weight:700}.rule .t output{color:var(--brand);white-space:nowrap}
+.empty{text-align:center;padding:26px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a href="admin.html">→ پانێڵی بەڕێوەبەر</a>
+  <h1>🚀 پۆستەکان</h1>
+  <div class="muted">پۆستێک هەڵبژێرە و خەڵکی زیاتر دەیبینن. تەنها تۆ لێرە دەزانیت کام پۆستە.</div>
+  <div id="app" hidden>
+    <details class="card" id="rules"><summary>⚙️ یاساکانی فید</summary><div id="rbox"></div></details>
+    <div class="tabs" id="tabs">
+      <button class="btn on" data-t="new">🕒 نوێترین</button>
+      <button class="btn" data-t="picked">🚀 هەڵبژێردراوەکانم</button>
+      <button class="btn" data-t="hot">🔥 خۆیان ئەکتیڤ بوون</button>
+      <button class="btn" data-t="top">❤️ زۆرترین لایک</button>
+    </div>
+    <form class="find" id="find"><input id="q" dir="ltr" autocomplete="off" placeholder="ID ـی کەسەکە، یان لینکی پۆستەکە" aria-label="گەڕان بە ID یان لینکی پۆست"><button class="btn main">بگەڕێ</button></form>
+    <div class="muted" id="about"></div>
+  </div>
+  <div id="box"><div class="empty">…</div></div>
+  <div class="acts" style="justify-content:center"><button class="btn" id="more" hidden>زیاتر</button></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
+<script>
+(() => {
+"use strict";
+const sb = supabase.createClient("https://vjuqtzhefxpiqsmasfkb.supabase.co", "sb_publishable_hs16UKvg16dApnabYQM9Cw_l2S-_XAU");
+const FILES = "https://vjuqtzhefxpiqsmasfkb.supabase.co/storage/v1/object/public/";
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nf = (n) => new Intl.NumberFormat("en").format(n || 0);
+const ABOUT = {
+  new: "هەموو پۆستەکان، نوێترین لە سەرەوە.",
+  picked: "ئەو پۆستانەی خۆت هەڵتبژاردوون.",
+  hot: "ئەم پۆستانە بە یاسای لایک و مانەوە خۆیان زیاتر بڵاو دەبنەوە.",
+  top: "ئەو پۆستانەی لە 30 ڕۆژی ڕابردوودا زۆرترین لایکیان هەیە.",
+};
+const WHY = { not_admin: "تۆ بەڕێوەبەر نیت.", no_post: "ئەم پۆستە نەدۆزرایەوە.", private_post: "خاوەنی ئەم پۆستە تەنها بۆ فۆڵۆوەرەکانی یان بۆ خۆی داناوە، بۆیە ناکرێت بڵاوی بکەیتەوە.", bad_days: "ژمارەی ڕۆژەکان هەڵەیە." };
+const why = (e) => WHY[Object.keys(WHY).find((k) => (e.message || "").includes(k))] || (/PGRST202|42883/.test(e.code || "") || /schema cache/i.test(e.message || "") ? "سەرەتا SQL ـی update-86-picked-posts Run بکە." : e.message || String(e));
+
+let tab = "new", id = null, list = [], open = 0, rules = null, seq = 0;
+
+/* ---------- one post ---------- */
+const pct = (n, v) => v ? Math.min(100, Math.round(n * 100 / v)) : 0;
+const okUrl = (u) => typeof u === "string" && u.startsWith(FILES) ? u : "";
+function picOf(p) {
+  const m = okUrl(p.video_url) && p.video_url.match(/\/videos\/([0-9a-f-]+)\/v-([^/.]+)\.\w+$/i);
+  const src = m ? `${FILES}avatars/${m[1]}/vp-${m[2]}.jpg` : okUrl(p.image_url);
+  const txt = `<span class="pic" dir="auto">${p.video_url ? "🎬" : esc((p.body || "—").slice(0, 70))}</span>`;
+  return `<a href="./?post=${p.id}" target="_blank" rel="noopener" aria-label="بینینی پۆستەکە">${src ? `<img class="pic" src="${esc(src)}" alt="" loading="lazy">` : txt}</a>`;
+}
+const ago = (iso) => { const h = (Date.now() - new Date(iso)) / 36e5; return h < 1 ? "ئێستا" : h < 24 ? `پێش ${Math.floor(h)} کاتژمێر` : `پێش ${Math.floor(h / 24)} ڕۆژ`; };
+const left = (iso) => { const h = (new Date(iso) - Date.now()) / 36e5; return h < 24 ? `${Math.max(1, Math.ceil(h))} کاتژمێر` : `${Math.ceil(h / 24)} ڕۆژ`; };
+const opt = (name, v, label, on) => `<label><input type="radio" name="${name}" value="${v}" ${on ? "checked" : ""}><span>${label}</span></label>`;
+function pickBox(p) {
+  const k = p.pick;
+  if (open === p.id) return `<form class="go" data-form><b>چەند کەسی نوێ بیبینن؟</b>
+      <div class="opts">${[100, 500, 1000, 5000].map((n) => opt("w" + p.id, n, nf(n), n === 500)).join("")}${opt("w" + p.id, "", "هەمووان")}</div>
+      <b>چەند ڕۆژ؟</b><div class="opts">${[1, 3, 7, 30].map((n) => opt("d" + p.id, n, n, n === 3)).join("")}</div>
+      <div class="acts" style="margin-top:0"><button class="btn main">🚀 دەست پێ بکە</button><button type="button" class="btn" data-do="close">داخستن</button></div></form>`;
+  if (k?.on) return `<div class="go"><div>🚀 ${k.want ? `<b>${nf(Math.min(k.got, k.want))}</b> لە ${nf(k.want)} کەس بینیویانە` : `<b>${nf(k.got)}</b> کەس بینیویانە، بۆ هەمووان`} · ${left(k.till)} ماوە</div>
+      ${k.want ? `<div class="bar"><i style="width:${pct(k.got, k.want)}%"></i></div>` : ""}<div class="acts"><button class="btn" data-do="pick">گۆڕین</button><button class="btn danger" data-do="stop">⏹️ ڕایبگرە</button></div></div>`;
+  return `<div class="acts"><button class="btn" data-do="pick" ${p.who ? "disabled" : ""}>🚀 ${k ? "دووبارە بڵاوی بکەوە" : "زیاتر بڵاوی بکەوە"}</button>
+      ${k ? `<span class="muted" style="align-self:center">تەواو بوو: ${nf(k.got)} کەس بینیویانە</span>` : p.who ? `<span class="muted" style="align-self:center">تەنها بۆ فۆڵۆوەرەکانییەتی</span>` : ""}</div>`;
+}
+function card(p) {
+  const l = pct(p.likes, p.views), s = pct(p.stays, p.views), g = rules?.good_pct ?? 25, r = p.views >= 8;
+  return `<section class="card" data-id="${p.id}"><div class="post">${picOf(p)}<div>
+      <div class="who"><bdi>${esc(p.name || "—")}</bdi>${p.is_new ? `<span class="tag">🌱 ئەکاونتی نوێ</span>` : ""}${p.hot ? `<span class="tag fire">🔥 خۆی ئەکتیڤ بوو</span>` : ""}</div>
+      <div class="muted">ID <bdi dir="ltr">${esc(p.public_id ?? "—")}</bdi> · ${ago(p.created_at)} · پۆستی <bdi dir="ltr">${p.id}</bdi></div>
+      ${p.body ? `<div class="body" dir="auto">${esc(p.body)}</div>` : ""}
+      <div class="nums"><span title="بینین">👁 <b>${nf(p.views)}</b></span><span class="${r && l >= g ? "good" : ""}">❤️ <b>${nf(p.likes)}</b> (${l}%)</span><span class="${r && s >= g ? "good" : ""}">⏱️ <b>${nf(p.stays)}</b> ماونەتەوە (${s}%)</span></div>
+    </div></div>${pickBox(p)}</section>`;
+}
+const EMPTY = { new: "هێشتا هیچ پۆستێک نییە.", picked: "هێشتا هیچ پۆستێکت هەڵنەبژاردووە. لە «نوێترین» یەکێک هەڵبژێرە.", hot: "هێشتا هیچ پۆستێک نەگەیشتووەتە یاساکە. ژماردنی مانەوە لەم وەشانە نوێیەوە دەست پێ دەکات.", top: "لەم 30 ڕۆژەدا هیچ پۆستێک نییە.", person: "ئەم کەسە هیچ پۆستێکی نییە، یان ID ـیەکە هەڵەیە.", post: "ئەم پۆستە نەدۆزرایەوە." };
+function paint() { $("#box").innerHTML = list.length ? list.map(card).join("") : `<div class="empty">${EMPTY[tab]}</div>`; }
+async function load(more) {
+  const my = ++seq; if (!more) { list = []; open = 0; $("#box").innerHTML = `<div class="empty">…</div>`; }
+  $("#more").hidden = true;
+  const { data, error } = await sb.rpc("admin_feed_posts", { p_tab: tab, p_id: id, p_off: list.length });
+  if (my !== seq) return;
+  if (error) { $("#box").innerHTML = `<div class="card">⚠️ ${esc(why(error))}</div>`; return; }
+  const have = new Set(list.map((p) => p.id)); list.push(...(data || []).filter((p) => !have.has(p.id)));
+  $("#more").hidden = (data || []).length < 20; paint();
+}
+function go(t, i = null) {
+  tab = t; id = i; document.querySelectorAll("#tabs .btn").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+  $("#about").textContent = ABOUT[t] || ""; load();
+}
+async function again(pid) {   // one post after a change, the list stays where it is
+  open = 0; const { data } = await sb.rpc("admin_feed_posts", { p_tab: "post", p_id: pid, p_off: 0 });
+  const i = list.findIndex((p) => p.id === pid); if (data?.[0] && i >= 0) list[i] = data[0]; paint();
+}
+$("#tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (b) { $("#q").value = ""; go(b.dataset.t); } });
+$("#more").addEventListener("click", () => load(true));
+$("#find").addEventListener("submit", (e) => {
+  e.preventDefault(); const v = $("#q").value.trim(), post = v.match(/[?&]post=(\d{1,15})/) || v.match(/^p(\d{1,15})$/i);
+  if (post) return go("post", Number(post[1]));
+  if (/^\d{1,15}$/.test(v)) return go("person", Number(v));
+  if (v) alert("ID ـی کەسەکە (تەنها ژمارە)، یان لینکی پۆستەکە بنووسە."); else go("new");
+});
+$("#box").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-do]"); if (!b) return;
+  const pid = Number(b.closest("[data-id]").dataset.id), act = b.dataset.do;
+  if (act === "pick" || act === "close") { open = act === "pick" ? pid : 0; paint(); return; }
+  b.disabled = true; const { error } = await sb.rpc("admin_unpick_post", { p_post: pid }); if (error) alert("⚠️ " + why(error)); again(pid);
+});
+$("#box").addEventListener("submit", async (e) => {
+  const f = e.target.closest("[data-form]"); if (!f) return; e.preventDefault();
+  const pid = Number(f.closest("[data-id]").dataset.id), w = f.elements["w" + pid].value, b = f.querySelector(".main"); b.disabled = true;
+  const { error } = await sb.rpc("admin_pick_post", { p_post: pid, p_want: w ? Number(w) : null, p_days: Number(f.elements["d" + pid].value) });
+  if (error) { b.disabled = false; return alert("⚠️ " + why(error)); }
+  again(pid);
+});
+$("#box").addEventListener("error", (e) => { const i = e.target; if (i.matches?.("img.pic")) { const s = document.createElement("span"); s.className = "pic"; s.textContent = "🎬"; i.replaceWith(s); } }, true);   // a video without a saved picture
+
+/* ---------- the rules ---------- */
+const RULE = [
+  ["new_share", 0, 60, "🌱 بەشی ئەکاونتە نوێیەکان", (v) => `${v} لە هەر 100 پۆست`, "ئەم بەشەی فید هەمیشە بۆ ئەکاونتی نوێیە، بۆ ئەوەی ئەوانیش بینەریان هەبێت."],
+  ["new_days", 1, 90, "📅 ئەکاونت تا چەند ڕۆژ نوێیە؟", (v) => `${v} ڕۆژ`, ""],
+  ["good_pct", 5, 90, "🔥 کەی پۆستێک خۆی ئەکتیڤ دەبێت؟", (v) => `${v}%`, "کاتێک ئەوەندە لە بینەران لایکی بکەن و ئەوەندەش لەسەری بمێننەوە. لانیکەم دەبێت 8 کەس بینیبێتیان."],
+  ["w_like", 0, 3, "❤️ هێزی لایک", null, ""],
+  ["w_stay", 0, 3, "⏱️ هێزی مانەوە لەسەر پۆست", null, ""],
+  ["w_next", 0, 3, "🎬 هێزی پۆستی دواتری هەمان کەس", null, "ئەگەر خەڵک پۆستەکانی پێشووی کەسێکیان بەدڵ بووبێت، پۆستی دواتری زیاتر دەبینرێت."],
+];
+const LEVEL = ["کوژاوە", "کەم", "ناوەند", "زۆر"];
+const START = { new_share: 25, new_days: 14, good_pct: 25, w_like: 2, w_stay: 2, w_next: 2 };
+function drawRules(r) {
+  $("#rbox").innerHTML = `<form id="rf">${RULE.map(([k, a, b, name, say, note]) => `<div class="rule"><label class="t" for="r-${k}"><span>${name}</span><output id="o-${k}">${(say || ((v) => LEVEL[v]))(r[k])}</output></label>
+      <input type="range" id="r-${k}" name="${k}" min="${a}" max="${b}" value="${r[k]}">${note ? `<div class="muted">${note}</div>` : ""}</div>`).join("")}
+    <div class="acts"><button class="btn main" id="r-ok">پاشەکەوتی بکە</button><button type="button" class="btn" id="r-0">وەک سەرەتا</button></div></form>`;
+}
+const readRules = () => Object.fromEntries(RULE.map(([k]) => [k, Number($("#r-" + k).value)]));
+$("#rbox").addEventListener("input", (e) => { const r = RULE.find(([k]) => k === e.target.name); if (r) $("#o-" + r[0]).textContent = (r[4] || ((v) => LEVEL[v]))(Number(e.target.value)); });
+$("#rbox").addEventListener("click", (e) => { if (e.target.id === "r-0") drawRules(START); });
+$("#rbox").addEventListener("submit", async (e) => {
+  e.preventDefault(); const b = $("#r-ok"), p = readRules(); b.disabled = true;
+  const { error } = await sb.rpc("admin_set_feed_rules", { p }); b.disabled = false;
+  if (error) return alert("⚠️ " + why(error));
+  rules = p; b.textContent = "✓ پاشەکەوت کرا"; setTimeout(() => (b.textContent = "پاشەکەوتی بکە"), 2000); load();
+});
+
+(async () => {
+  const say = (h) => ($("#box").innerHTML = `<div class="card">${h}</div>`);
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return say(`سەرەتا <a href="./">ئەپەکە</a> لەم وێبگەڕەدا بکەرەوە و بچۆ ژوورەوە.`);
+  const { data: ok } = await sb.rpc("is_admin");
+  if (!ok) return say("⛔ تۆ بەڕێوەبەر نیت.");
+  const { data, error } = await sb.rpc("admin_feed_rules");
+  if (error) return say("⚠️ " + esc(why(error)));
+  rules = { ...START, ...data }; drawRules(rules); $("#app").hidden = false; go("new");
+})();
+})();
+</script>
+</body>
+</html>

@@ -3349,10 +3349,18 @@ window.addEventListener("pagehide", (e) => {
 let dmWith = null, dmChannel = null, unread = 0, dmCanSend = false;
 
 function renderBadge() {
+  const n = unread + (window.PostActivity?.news() || 0);   // new messages + new likes and comments on my posts
   ["#top-chat-badge", "#chats-badge"].forEach((s) => {
     const b = $(s); if (!b) return;
-    b.hidden = !unread; b.textContent = unread > 9 ? "9+" : String(unread);
+    b.hidden = !n; b.textContent = n > 99 ? "99+" : String(n);
   });
+  if (window.PostActivity?.known()) window.Push?.number?.(n);   // 🔢 and on the app's picture on the phone
+}
+// I liked / commented: the other person's number goes up (nothing pops up on their phone)
+const toldAt = new Map();
+function tellActivity(userId, postId) {
+  if (!me || !userId || userId === me.id || Date.now() - (toldAt.get(userId) || 0) < 12e3) return;
+  toldAt.set(userId, Date.now()); window.Push?.notify("act", { target: userId, postId });
 }
 async function refreshUnread() {
   const { count } = await sb.from("messages").select("id", { count: "exact", head: true }).eq("receiver", me.id).is("read_at", null);
@@ -3839,6 +3847,7 @@ let feedFromCache = false;
 
 /* full-screen vertical feed: one post per screen, swipe up for the next one */
 let feedLast = null, feedLoading = false, feedDone = false;
+let feedEnd = false, feedSrv = true;   // feedEnd = every post has been shown once · feedSrv = the server gives the posts in order (feed_next)
 async function renderFeedTab() {
   const box = $("#tab-feed");
   box.innerHTML = `<div class="feed-top">
@@ -3852,8 +3861,8 @@ async function renderFeedTab() {
   }));
   $("#feed-new").addEventListener("click", openCompose);
   $("#feed-search")?.addEventListener("click", () => window.PeopleSearch.open()); // 🔍 find someone by name or ID
-  feedLast = null; feedDone = false; feedLoading = false; feedFromCache = false;
-  box.onscroll = () => { if (box.scrollTop + box.clientHeight * 2.5 > box.scrollHeight) loadMoreFeed(); };
+  feedLast = null; feedDone = false; feedEnd = false; feedLoading = false; feedFromCache = false;
+  box.onscroll = () => { if (box.scrollTop + box.clientHeight * 7 > box.scrollHeight) loadMoreFeed(); };   // (early: the last post on the page is never reached)
   // ⚡ posts saved last time that I have NOT seen yet show at once; the fresh posts come in behind them
   if (feedKind === "all") {
     try {
@@ -3885,7 +3894,7 @@ function saveFeedStock() {
   if (feedKind !== "all" || !me) return;
   try {
     const seen = { ...feedSeen(), ...seenAdd };
-    const all = [...document.querySelectorAll("#feed-list .reel[data-post]")].map((el) => feedCache.get(Number(el.dataset.post))).filter(Boolean);
+    const all = [...new Set(feedEls().map((el) => el.dataset.post))].map((id) => feedCache.get(Number(id))).filter(Boolean);
     if (!all.length) return;
     const top = [...all.filter((p) => !seen[p.id]), ...all.filter((p) => seen[p.id]).reverse()].slice(0, 10);
     const people = [...new Set(top.map((p) => p.user_id))].map((id) => profileCache.get(id)).filter(Boolean);
@@ -3951,12 +3960,12 @@ async function refreshFeedQuiet() {
   const fresh = document.createElement("div");
   fresh.id = "feed-list"; fresh.style.display = "none";
   old.after(fresh);
-  const keep = { feedLast, feedDone };
-  feedLast = null; feedDone = false; feedFromCache = false;
+  const keep = { feedLast, feedDone, feedEnd };
+  feedLast = null; feedDone = false; feedEnd = false; feedFromCache = false;
   try { await loadMoreFeed(true); } catch {}
   if (!fresh.isConnected) return;
   if (!fresh.querySelector(".reel[data-post]")) {   // nothing came (no internet…): keep what is there
-    fresh.remove(); old.id = "feed-list"; feedLast = keep.feedLast; feedDone = keep.feedDone; return;
+    fresh.remove(); old.id = "feed-list"; feedLast = keep.feedLast; feedDone = keep.feedDone; feedEnd = keep.feedEnd; return;
   }
   old.querySelectorAll("video").forEach((v) => { try { v.pause(); v.removeAttribute("src"); v.load(); } catch {} });
   old.remove();
@@ -4000,6 +4009,20 @@ document.addEventListener("error", (e) => {
   const bg = im.closest(".reel")?.querySelector(".reel-bg");
   if (bg?.dataset.bg) bg.dataset.bg = big; else if (bg) bg.style.backgroundImage = `url("${big}")`;
 }, true);
+const feedEls = () => [...document.querySelectorAll("#feed-list .reel[data-post]")];
+// each number once, where it was last (the one that passed longest ago is first)
+const lastOnce = (ids) => [...new Set(ids.reverse())].reverse();
+// what I have looked at in the last days + what is on the page: the server gives other posts first
+function feedHave() {
+  const seen = { ...feedSeen(), ...seenAdd };
+  return lastOnce([...Object.keys(seen).sort((a, b) => seen[a] - seen[b]), ...feedEls().map((el) => el.dataset.post)]).slice(-500).map(Number);
+}
+// 🔁 no other post is left: from the beginning again, never one that has just passed
+function feedAgain() {
+  const ids = lastOnce(feedEls().map((el) => el.dataset.post));
+  if (ids.length < 3) { feedDone = true; return []; }
+  return ids.slice(0, Math.min(24, Math.max(1, Math.floor(ids.length * 0.7)))).sort(() => Math.random() - 0.5).map((id) => feedCache.get(Number(id))).filter(Boolean);
+}
 async function loadMoreFeed(first) {
   if (feedLoading || feedDone) return;
   feedLoading = true;
@@ -4007,14 +4030,23 @@ async function loadMoreFeed(first) {
   try {
     // 🔥 posts are ordered by how active they are (likes, comments, views, freshness) — a new post does not jump to the top
     const BATCH = 45;
-    let q = sb.from("posts").select("*").order("created_at", { ascending: false }).limit(BATCH);
-    if (feedLast) q = q.lt("created_at", feedLast);
-    if (kind === "following") {
-      const ids = [...following];
-      if (!ids.length) { $("#feed-list").innerHTML = `<section class="reel reel-empty"><div><div style="font-size:3rem">👥</div>${esc(t("noFollowingPosts"))}</div></section>`; feedDone = true; return; }
-      q = q.in("user_id", ids.slice(0, 200));
+    let ans = null, ready = false;   // ready = they come in their order already
+    if (kind === "all" && feedSrv) {
+      ans = await sb.rpc("feed_next", { p_have: feedHave(), p_limit: 24 }); ready = true;
+      if (ans.error && /PGRST202|42883/.test(ans.error.code || "")) { feedSrv = false; ans = null; ready = false; }
     }
-    const { data, error } = await q;
+    if (!ans && feedEnd) { ans = { data: feedAgain() }; ready = true; if (!ans.data.length) return; }
+    if (!ans) {
+      let q = sb.from("posts").select("*").order("created_at", { ascending: false }).limit(BATCH);
+      if (feedLast) q = q.lt("created_at", feedLast);
+      if (kind === "following") {
+        const ids = [...following];
+        if (!ids.length) { $("#feed-list").innerHTML = `<section class="reel reel-empty"><div><div style="font-size:3rem">👥</div>${esc(t("noFollowingPosts"))}</div></section>`; feedDone = true; return; }
+        q = q.in("user_id", ids.slice(0, 200));
+      }
+      ans = await q;
+    }
+    const { data, error } = ans;
     if (kind !== feedKind || !$("#feed-list")) return;
     if (error) {
       if (first && !feedFromCache) $("#feed-list").innerHTML = `<section class="reel reel-empty">${esc(t("loadFail"))}</section>`;
@@ -4032,17 +4064,22 @@ async function loadMoreFeed(first) {
     // 🔀 every refresh is different: posts you already saw go far down, and a little luck mixes the rest
     const seen = feedSeen();
     const score = (p) => hot(p) * (seen[p.id] ? 0.12 : 1) * (0.55 + Math.random() * 0.9);
-    const posts = (data || []).filter((p) => !blocked.has(p.user_id)).map((p) => [score(p), p]).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
-    if ((data || []).length < BATCH) feedDone = true;
-    if (data && data.length) feedLast = data[data.length - 1].created_at;
+    let posts = (data || []).filter((p) => !blocked.has(p.user_id));
+    if (!ready) {
+      posts = posts.map((p) => [score(p), p]).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
+      if ((data || []).length < BATCH) feedEnd = true;
+      if (data && data.length) feedLast = data[data.length - 1].created_at;
+    } else if (!first && posts.length < 3) { feedDone = true; return; }   // (one or two posts in the whole app: not again and again)
     await hydratePosts(posts);
     if (kind !== feedKind || !$("#feed-list")) return;
     if (first && !feedFromCache) $("#feed-list").innerHTML = "";
     else {
       // posts are already on screen (saved ones, or earlier pages): add only those that are not shown yet
       if (first && data?.length) freshenSaved(data).catch(() => {});
-      const shown = new Set([...document.querySelectorAll("#feed-list .reel[data-post]")].map((el) => el.dataset.post));
-      for (let i = posts.length - 1; i >= 0; i--) if (shown.has(String(posts[i].id))) posts.splice(i, 1);
+      if (!ready) {
+        const shown = new Set(feedEls().map((el) => el.dataset.post));
+        for (let i = posts.length - 1; i >= 0; i--) if (shown.has(String(posts[i].id))) posts.splice(i, 1);
+      }
     }
     if (first && !posts.length && !feedFromCache) {
       $("#feed-list").innerHTML = `<section class="reel reel-empty"><div><div style="font-size:3rem">📝</div>${esc(t("noPosts"))}<br><br>
@@ -4050,11 +4087,13 @@ async function loadMoreFeed(first) {
       $("#feed-first")?.addEventListener("click", openCompose);
       return;
     }
-    const tmp = document.createElement("div");
-    tmp.innerHTML = posts.map(reelHtml).join("");
+    const tmp = document.createElement("div"), list = $("#feed-list"), top = first && !feedFromCache;
+    tmp.innerHTML = posts.map((p, i) => reelHtml(p, top ? i : 9)).join("");   // (further down: loaded when it comes near)
     wireReels(tmp);
     tmp.querySelectorAll(".reel[data-post]").forEach((el) => seenObserver().observe(el));
-    [...tmp.children].forEach((el) => $("#feed-list").appendChild(el));
+    // ⚡ saved posts from last time are on the page: the one I look at and the next one stay, then the fresh ones, then the other saved ones
+    const old = ready && first && !top ? feedEls() : [], at = Math.round($("#tab-feed").scrollTop / (old[0]?.offsetHeight || 1));
+    [...tmp.children, ...old.slice(at + 2)].forEach((el) => list.appendChild(el));
     stockSoon();   // 💾 keep the next posts (+ their people) for the next opening
   } finally { feedLoading = false; }
 }
@@ -4256,6 +4295,34 @@ async function registerView(id) {
     document.querySelectorAll(`[data-views="${id}"]`).forEach((s) => (s.textContent = fmtNum(p.view_count)));
   }
 }
+/* ⏱️ once a second: the post on the screen. The next videos and pictures are got ready (video-light.js), and a post somebody
+   really stays on (most of a video, or long enough to read it) is told to the server, a few together */
+const stayFor = new Map(); let stayAsk = [], staySrv = true, stayT = 0;
+function sendStays() {
+  clearTimeout(stayT); stayT = 0;
+  if (!stayAsk.length || !staySrv || !sb || !me) return;
+  sb.rpc("feed_stayed", { p_ids: stayAsk.splice(0, 40) }).then(({ error }) => { if (error && /PGRST202|42883/.test(error.code || "")) staySrv = false; }, () => {});
+}
+function feedTick() {
+  const box = document.hidden ? null : document.querySelector("#post-viewer .pv-list") || (feedOnTop() ? $("#tab-feed") : null);
+  const els = box?.clientHeight ? [...box.querySelectorAll(".reel[data-post]")] : [];
+  if (!els.length) return void window.VideoLight?.ahead?.(null, 0);
+  const i = Math.max(0, Math.min(els.length - 1, Math.round(box.scrollTop / (els[0].offsetHeight || 1)))), el = els[i];
+  window.VideoLight?.ahead?.(els, i);
+  for (const x of els.slice(i + 1, i + 5)) {
+    const im = x.querySelector("img.reel-img[loading='lazy']"), bg = x.querySelector(".reel-bg[data-bg]");
+    if (im) im.loading = "eager";
+    if (bg) { bg.style.backgroundImage = `url("${bg.dataset.bg}")`; bg.removeAttribute("data-bg"); }
+  }
+  const id = Number(el.dataset.post), v = el.querySelector("video.reel-video"), p = feedCache.get(id), n = stayFor.get(id) || 0;
+  if (n < 0 || !staySrv || p?.user_id === me?.id || (v && (v.paused || v.readyState < 3))) return;
+  const need = v ? Math.min(15, Math.max(5, (v.duration || 15) * 0.8)) : Math.min(15, 5 + (p?.body || "").length / 25);
+  if (n + 1 < need) return void stayFor.set(id, n + 1);
+  stayFor.set(id, -1); stayAsk.push(id);
+  if (stayAsk.length >= 6) sendStays(); else if (!stayT) stayT = setTimeout(sendStays, 20000);
+}
+setInterval(feedTick, 1000);
+document.addEventListener("visibilitychange", () => { if (document.hidden) sendStays(); });
 /* ---- share a post: to friends inside the app (as a chat message) or to other apps ---- */
 const SHARED_RE = /^\[post:(\d{1,12})\]$/;
 const POST_LINK_RE = /(?:https?|capacitor):\/\/(?:dubra0\.github\.io\/learn-together|localhost)\/(?:index\.html)?\?post=(\d{1,12})(?![\w&=%-])/;   // a link to a post is shown as the post too
@@ -4479,7 +4546,7 @@ async function toggleLike(id) {
   if (error && error.code !== "23505") {
     if (was) { likedSet.add(id); post.like_count++; } else { likedSet.delete(id); post.like_count--; }
     paint(); toast(t("error") + error.message);
-  }
+  } else if (!was && !error) tellActivity(post.user_id, id);
 }
 function postMenu(id) {
   if (window.FeedPlus?.openMenu) return FeedPlus.openMenu(id); // ⋯ a grid of everything (save, repost, translate…)

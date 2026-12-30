@@ -43,6 +43,24 @@
   async function saveToken() {
     if (!token || !signedIn()) return;
     try { await sb.rpc("claim_push_device", { p_token: token, p_platform: platform, p_lang: lang() }); } catch (e) { console.warn("push token", e); }
+    if (quietReady) try { await sb.rpc("push_device_quiet", { p_token: token }); } catch {}   // this app can show the number and take it away again
+  }
+
+  /* 🔢 the number on the app's picture on the phone (new messages, likes, comments). The server raises it when something new comes;
+     when I have read things here it must go down again: on the iPhone the server sends the new number, on Android the lines go away. */
+  let quietReady = isIOS, last = null, numT = 0;
+  function number(n) {
+    const before = last; last = n;
+    if (!signedIn() || (before !== null && n >= before)) return;
+    if (before === null) {   // the app was just opened: only when nothing is new, a few times a day at most (it was perhaps read on another phone)
+      if (n || Date.now() - Number(get("numAt") || 0) < 4 * 3600e3) return;
+      set("numAt", String(Date.now()));
+    }
+    clearTimeout(numT);
+    numT = setTimeout(() => {
+      if (!last) try { P.removeAllDeliveredNotifications()?.catch?.(() => {}); } catch {}   // everything is read: the lines and the number go away at once
+      else if (isIOS) sb.functions.invoke(PUSH_FN, { body: { action: "badge" } }).catch(() => {});
+    }, 2500);
   }
 
   // listeners first: a tap that opened the app is kept by Android until we listen
@@ -53,6 +71,8 @@
       await P.addListener("pushNotificationActionPerformed", (a) => { const u = a?.notification?.data?.url; if (u) openLink(u); });
       // Android: one loud channel, so notifications pop up at the top of the screen with sound (iPhone has no channels)
       if (!isIOS) await P.createChannel({ id: "lt_default", name: "Learn Together", description: "Live, messages, gifts, follows", importance: 5, visibility: 1, vibration: true });
+      // likes and comments: a quiet line without sound and without a pop-up (Android needs a line for the number on the app's picture)
+      if (!isIOS) { await P.createChannel({ id: "lt_quiet", name: "Likes and comments", importance: 2, visibility: 1, vibration: false }); quietReady = true; if (token) saveToken(); }
     } catch (e) { console.warn("push setup", e); }
   })();
 
@@ -110,5 +130,5 @@
   let lastMe = null;
   setInterval(() => { const id = signedIn() ? me.id : null; if (id && id !== lastMe) { lastMe = id; saveToken(); } }, 3000);
 
-  window.Push = { ...window.Push, enable, disable, isOn, ask };
+  window.Push = { ...window.Push, enable, disable, isOn, ask, number };
 })();
