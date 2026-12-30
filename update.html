@@ -27,6 +27,8 @@ p{margin:0;max-width:320px;font-size:1.04rem;line-height:1.65;color:#d9ccb0}
 button{font:inherit;border:0;cursor:pointer;margin-top:30px;width:min(320px,100%);min-height:56px;padding:12px 22px;border-radius:28px;font-size:1.1rem;font-weight:800;color:#2a1a04;
   background:linear-gradient(100deg,#d9a441,#fff0c4 48%,#e2b254);box-shadow:0 10px 26px rgba(214,164,65,.28),inset 0 1px 0 rgba(255,255,255,.7);transition:transform .15s,opacity .15s}
 button:active{transform:scale(.98)} button:focus-visible{outline:2px solid #fff3cf;outline-offset:4px} button[disabled]{opacity:.6}
+button.later{margin-top:12px;min-height:48px;background:none;box-shadow:none;color:#d9ccb0;font-size:.95rem;font-weight:600;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#a8976f}
+button[hidden]{display:none}
 .foot{margin-top:20px;font-size:.88rem;color:#a8976f}
 @media (max-height:560px){.logo{width:104px;height:104px;margin-bottom:18px}.logo img{width:74px;height:74px;border-radius:19px}button{margin-top:18px}}
 @media (prefers-reduced-motion:reduce){.logo .spin{animation:none}}
@@ -43,6 +45,7 @@ button:active{transform:scale(.98)} button:focus-visible{outline:2px solid #fff3
 <p id="p"></p>
 <div class="v" id="v" dir="ltr"></div>
 <button type="button" id="go"></button>
+<button type="button" id="later" class="later" hidden></button>
 <p class="foot" id="f"></p>
 <script>
 (() => {
@@ -56,6 +59,13 @@ button:active{transform:scale(.98)} button:focus-visible{outline:2px solid #fff3
     fr: ["Une nouvelle version est là", "Mets l’application à jour pour entrer.", "Mettre à jour", "Après la mise à jour, tu entres directement. Ton compte et tes pièces ne changent pas."],
     es: ["Hay una versión nueva", "Actualiza la app para entrar.", "Actualizar ahora", "Después de actualizar entras directamente. Tu cuenta y tus monedas siguen igual."],
   };
+  // iPhone, the first hours of a version: the person came back from the App Store and it had no "Update" there yet
+  const LATER = {
+    en: "Not in your App Store yet? Go in for now", ckb: "هێشتا لە App Store دیار نییە؟ ئێستا بچۆ ژوورەوە",
+    ar: "لم يظهر في App Store بعد؟ ادخل الآن مؤقتًا", tr: "App Store’da henüz görünmüyor mu? Şimdilik gir",
+    fa: "هنوز در App Store نیست؟ فعلاً وارد شوید", de: "Noch nicht im App Store? Vorerst so öffnen",
+    fr: "Pas encore dans l’App Store ? Entrer pour l’instant", es: "¿Aún no está en el App Store? Entrar por ahora",
+  };
   let l = "en"; try { l = localStorage.getItem("uiLang") || "en"; } catch {}
   if (!T[l]) l = "en";
   document.documentElement.lang = l; document.documentElement.dir = ["ckb", "ar", "fa"].includes(l) ? "rtl" : "ltr";
@@ -64,13 +74,17 @@ button:active{transform:scale(.98)} button:focus-visible{outline:2px solid #fff3
   if (!A) return;                                   // the website: app-update.js already sent us back to the app
   const w = A.read();
   if (A.platform === "ios" && w) $("v").textContent = A.mine.version + "  →  " + w.v;
+  let tapped = false;
+  $("later").textContent = LATER[l];
+  $("later").addEventListener("click", () => { const x = A.read(); if (A.canLater(x)) A.putLater(x); location.replace("./"); });
   $("go").addEventListener("click", async () => {
+    tapped = true;
     $("go").disabled = true; setTimeout(() => { $("go").disabled = false; }, 2500);
     await A.update();
   });
   // asked again when the app is opened on this page and when somebody comes back to it: no longer needed → straight in
-  const again = async () => { if (!(await A.check())) location.replace("./"); };
-  if (!A.older(w)) location.replace("./");
+  const again = async () => { const x = await A.check(); if (!x) location.replace("./"); else $("later").hidden = !(tapped && A.canLater(x)); };
+  if (!A.must(w)) location.replace("./");
   else if (Date.now() - w.at > 60e3) again();       // just sent here by the app: it has asked a moment ago
   document.addEventListener("visibilitychange", () => { if (!document.hidden) again(); });
 })();

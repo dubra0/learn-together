@@ -6,9 +6,11 @@
      Android  → Google Play itself, through the plugin "AppUpdate" (native-android/package.json)
    The app's own version is written into native-config.js at build time (codemagic.yaml).
    Switch it off for everybody at once: app-version.json on GitHub → "ios": false or "android": false.
-   It never locks anybody out by mistake: a store that doesn't answer, an app from TestFlight that is newer than the store,
-   an iPhone too old for the new version, or a version that came out less than 3 hours ago (the App Store needs some time
-   to show it everywhere) → the app opens. On the website this file does nothing. */
+   It asks at once, from the first minute of a new version (the owner's wish; until 1.5 (26) it waited 3 hours).
+   It never locks anybody out by mistake: a store that doesn't answer, an app from TestFlight that is as new as the store,
+   an iPhone too old for the new version → the app opens. The App Store needs some time to show a new version everywhere:
+   in its first 6 hours, somebody who tapped "Update now" and came back without an update can go in for one hour ("later").
+   On the website this file does nothing. */
 window.AppUpdate = (() => {
   const C = window.Capacitor;
   const P = (() => { try { return C && C.isNativePlatform() ? C.getPlatform() : "web"; } catch { return "web"; } })();
@@ -17,7 +19,7 @@ window.AppUpdate = (() => {
   if (P === "web" || !MINE.version || !MINE.build) { if (PAGE) location.replace("./"); return null; }
 
   const APPLE_ID = "6838831294", PACKAGE = "com.learntogether.live", SITE = "https://dubra0.github.io/learn-together/";
-  const KEY = "lt_must_update", MIN = 60e3, HOUR = 60 * MIN;
+  const KEY = "lt_must_update", LATER = "lt_update_later", MIN = 60e3, HOUR = 60 * MIN;
   const plug = (n) => (C.Plugins && C.Plugins[n]) || C.registerPlugin(n);
   const limit = (p, ms = 8000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("too slow")), ms))]);
   const newer = (a, b) => {                       // "1.10" is newer than "1.9"
@@ -26,9 +28,14 @@ window.AppUpdate = (() => {
     return false;
   };
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
-  const write = (w) => { try { if (w) localStorage.setItem(KEY, JSON.stringify({ v: w.v, at: Date.now() })); else localStorage.removeItem(KEY); } catch {} };
+  const write = (w) => { try { if (w) localStorage.setItem(KEY, JSON.stringify({ v: w.v, r: w.r, at: Date.now() })); else localStorage.removeItem(KEY); } catch {} };
   // is the app on this phone still older than what the store has? (after the update: no → straight in, no internet needed)
   const older = (w) => !!w && (P === "ios" ? newer(w.v, MINE.version) : Number(w.v) > Number(MINE.build));
+  // iPhone, the first 6 hours of a version (w.r = when it came out): "not in my App Store yet" → in for one hour, then asked again
+  const canLater = (w) => P === "ios" && !!w && !!w.r && Date.now() - w.r < 6 * HOUR;
+  const putLater = (w) => { try { localStorage.setItem(LATER, JSON.stringify({ v: w.v, until: Date.now() + HOUR })); } catch {} };
+  const isLater = (w) => { try { const x = JSON.parse(localStorage.getItem(LATER)); return !!x && canLater(w) && x.v === w.v && Date.now() < x.until && x.until - Date.now() <= HOUR; } catch { return false; } };
+  const must = (w) => older(w) && !isLater(w);
 
   async function json(url) {
     try { const r = await limit(fetch(url, { cache: "no-store" })); if (!r.ok) throw new Error(r.status); return await r.json(); }
@@ -39,12 +46,12 @@ window.AppUpdate = (() => {
     const sw = await json(SITE + "app-version.json?h=" + hour).catch(() => ({}));
     if (sw && sw[P] === false) return null;
     if (P === "ios") {
-      const s = (await json(`https://itunes.apple.com/lookup?id=${APPLE_ID}&country=us&t=${hour}`)).results[0];
+      // Apple's answer is kept for a day by the servers on the way: a new number every 5 minutes asks again
+      const s = (await json(`https://itunes.apple.com/lookup?id=${APPLE_ID}&country=us&t=${Math.floor(Date.now() / (5 * MIN))}`)).results[0];
       if (!newer(s.version, MINE.version)) return null;
-      if (Date.now() - Date.parse(s.currentVersionReleaseDate) < 3 * HOUR) return null;
       const os = /OS (\d+)_(\d+)/.exec(navigator.userAgent);
       if (os && s.minimumOsVersion && newer(s.minimumOsVersion, os[1] + "." + os[2])) return null;
-      return { v: s.version };
+      return { v: s.version, r: Date.parse(s.currentVersionReleaseDate) || 0 };
     }
     const i = await limit(plug("AppUpdate").getAppUpdateInfo());
     return [2, 3].includes(Number(i.updateAvailability)) ? { v: Number(i.availableVersionCode) || Number(MINE.build) + 1 } : null;
@@ -69,18 +76,18 @@ window.AppUpdate = (() => {
 
   if (!PAGE) {
     const lock = () => location.replace("update.html");
-    if (older(read())) { lock(); return null; }
+    if (must(read())) { lock(); return null; }
     // never in the middle of a live or a call: it waits until the person is out of it
     const busy = () => { try { if (lk) return true; } catch {} try { if (RC.room) return true; } catch {} return false; };
     const lockWhenFree = () => (busy() ? setTimeout(lockWhenFree, 3000) : lock());
     let away = 0, found = false;
-    const look = async () => { if (!found && await check()) { found = true; lockWhenFree(); } };
+    const look = async () => { if (!found && must(await check())) { found = true; lockWhenFree(); } };
     look();
     // the app was in the background for a while and is opened again (choosing a photo for a post doesn't count)
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden) away = Date.now(); else if (away && Date.now() - away > 10 * MIN) look();
+      if (document.hidden) away = Date.now(); else if (away && Date.now() - away > 3 * MIN) look();
     });
-    window.addEventListener("pageshow", (e) => { if (e.persisted && older(read())) lock(); });
+    window.addEventListener("pageshow", (e) => { if (e.persisted && must(read())) lock(); });
   }
-  return { check, update, read, older, mine: MINE, platform: P };
+  return { check, update, read, older, must, canLater, putLater, mine: MINE, platform: P };
 })();
