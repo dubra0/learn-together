@@ -116,6 +116,6 @@ async function enablePushQuiet() {
 }
 
 // 🔢 the number on the app's picture (an installed website; the phone apps: push-native.js)
-function pushNumber(n) { try { (n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.())?.catch?.(() => {}); } catch {} }
+function pushNumber(n) { try { (n ? navigator.setAppBadge?.(Math.min(n, 100)) : navigator.clearAppBadge?.())?.catch?.(() => {}); } catch {} }
 
 window.Push = { enable: enablePush, disable: disablePush, isOn: pushIsOn, notify: pushNotify, ask: maybeAskPush, number: pushNumber };

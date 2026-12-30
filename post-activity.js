@@ -74,8 +74,8 @@
     const list = document.querySelector("#tab-chats #inbox-list"); if (!list) return;
     let b = document.getElementById("pa-row");
     if (off) return void b?.remove();
-    const words = [fresh.likes && t("pa_newL", { n: fresh.likes }), fresh.comments && t("pa_newC", { n: fresh.comments })].filter(Boolean).join(" · ");
-    const html = `<span class="pa-c">${ico(BELL)}</span><span class="pa-m"><b>${esc(t("pa_title"))}</b><small>${esc(words || t("pa_sub"))}</small></span>${total() ? `<span class="pa-n">${total() > 99 ? "99+" : total()}</span>` : ""}`;
+    const words = [fresh.likes && t("pa_newL", { n: upTo100(fresh.likes) }), fresh.comments && t("pa_newC", { n: upTo100(fresh.comments) })].filter(Boolean).join(" · ");
+    const html = `<span class="pa-c">${ico(BELL)}</span><span class="pa-m"><b>${esc(t("pa_title"))}</b><small>${esc(words || t("pa_sub"))}</small></span>${total() ? `<span class="pa-n">${upTo100(total())}</span>` : ""}`;
     if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "pa-row"; b.addEventListener("click", () => open()); list.before(b); }
     b.className = "pa-row" + (total() ? " new" : "");
     if (b._h !== html) { b._h = html; b.innerHTML = html; }
@@ -110,7 +110,7 @@
   function open() {
     let kind = fresh.likes || !fresh.comments ? "like" : "comment";
     const start = { ...fresh };   // (the numbers stay on the two buttons while the page is open)
-    openSheet(`<h1>${esc(t("pa_title"))}</h1><div class="pa-seg">${[["like", "pa_likes"], ["comment", "pa_cms"]].map(([k, w]) => `<button type="button" data-k="${k}">${esc(t(w))}<i ${start[k + "s"] ? "" : "hidden"}>${start[k + "s"] > 99 ? "99+" : start[k + "s"]}</i></button>`).join("")}</div><div id="pa-list"></div>`);
+    openSheet(`<h1>${esc(t("pa_title"))}</h1><div class="pa-seg">${[["like", "pa_likes"], ["comment", "pa_cms"]].map(([k, w]) => `<button type="button" data-k="${k}">${esc(t(w))}<i ${start[k + "s"] ? "" : "hidden"}>${upTo100(start[k + "s"])}</i></button>`).join("")}</div><div id="pa-list"></div>`);
     const seg = document.querySelector("#sheet .pa-seg"), box = document.getElementById("pa-list");
     const draw = () => {
       const l = lists[kind];

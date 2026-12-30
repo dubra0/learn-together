@@ -3348,13 +3348,14 @@ window.addEventListener("pagehide", (e) => {
    ===================================================================== */
 let dmWith = null, dmChannel = null, unread = 0, dmCanSend = false;
 
+const upTo100 = (n) => (n > 100 ? "\u2066+100\u2069" : String(n));   // more than 100 new ones = "+100" (the two marks keep the + in front in Kurdish and Arabic too)
 function renderBadge() {
   const n = unread + (window.PostActivity?.news() || 0);   // new messages + new likes and comments on my posts
   ["#top-chat-badge", "#chats-badge"].forEach((s) => {
     const b = $(s); if (!b) return;
-    b.hidden = !n; b.textContent = n > 99 ? "99+" : String(n);
+    b.hidden = !n; b.textContent = upTo100(n);
   });
-  if (window.PostActivity?.known()) window.Push?.number?.(n);   // 🔢 and on the app's picture on the phone
+  if (window.PostActivity?.known()) window.Push?.number?.(n);   // 🔢 and on the app's picture on the phone (a phone takes only a number there, no "+": 100 at most)
 }
 // I liked / commented: the other person's number goes up (nothing pops up on their phone)
 const toldAt = new Map();
@@ -3501,7 +3502,7 @@ function paintInbox(box, list) {
     const today = new Date(c.last.created_at).toDateString() === new Date().toDateString();
     return `<div class="ch-row${c.unread ? " new" : ""}" data-dm="${esc(c.id)}">${avHtml(p.name, p.avatar_url, "sm")}
       <div class="ch-m"><div class="ch-a"><span class="ch-nm" dir="auto">${esc(p.name)}</span>${p.gift_coins == null ? "" : lvTag(coinLevel(p))}${vfId(c.id)}<span class="ch-fl">${flag(p.country)}</span>${window.ChatPlus?.isMuted(c.id) ? ico("bellOff") : ""}<time>${esc(today ? shortTime(c.last.created_at) : dayWords(c.last.created_at))}</time></div>
-        <div class="ch-b">${c.last.sender === me.id ? `<span class="tk${c.last.read ? " rd" : ""}">${c.last.read ? "✓✓" : "✓"}</span>` : ""}${ic ? ico(ic) : ""}<span class="ch-s" dir="auto">${esc(words)}</span>${c.unread ? `<b class="ch-n">${c.unread > 99 ? "99+" : c.unread}</b>` : ""}</div></div></div>`;
+        <div class="ch-b">${c.last.sender === me.id ? `<span class="tk${c.last.read ? " rd" : ""}">${c.last.read ? "✓✓" : "✓"}</span>` : ""}${ic ? ico(ic) : ""}<span class="ch-s" dir="auto">${esc(words)}</span>${c.unread ? `<b class="ch-n">${upTo100(c.unread)}</b>` : ""}</div></div></div>`;
   }).join("")}</div>` : `<div class="empty"><span class="big">💬</span>${esc(t("noChats"))}</div>`;
   box.querySelectorAll("[data-dm]").forEach((el) => el.addEventListener("click", () => openDm(el.dataset.dm)));
   window.Stories?.ringList(box);   // 📸 ring on the photo of people with a story

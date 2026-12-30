@@ -48,7 +48,7 @@
     Keep.set("vis", rows);
     return { rows };
   }
-  const paint =() => document.querySelectorAll(".pf2-eye .n").forEach((n) => { n.hidden = !newCount; n.textContent = newCount > 99 ? "99+" : String(newCount); });
+  const paint =() => document.querySelectorAll(".pf2-eye .n").forEach((n) => { n.hidden = !newCount; n.textContent = upTo100(newCount); });
 
   window.Visitors = {
     // someone opened a profile that isn't theirs
