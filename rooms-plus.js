@@ -46,6 +46,7 @@
       const el = document.getElementById("room-board"); if (!el) return;
       const r = typeof currentRoom !== "undefined" ? currentRoom : null;
       const host = !!r && typeof amHost === "function" && amHost();
+      if (r && window.LiveNotice) r.board = LiveNotice.board(r);
       if (!r || (!r.board && !host)) { el.hidden = true; return; }
       el.hidden = false;
       el.classList.toggle("add", !r.board);
@@ -64,7 +65,7 @@
     // a change to the room came in live (the note changed)
     update(row) {
       if (!row || typeof currentRoom === "undefined" || !currentRoom || row.id !== currentRoom.id) return;
-      if ("board" in row) { currentRoom.board = row.board; RoomsPlus.paint(); }
+      if ("board" in row) { currentRoom.board = window.LiveNotice ? LiveNotice.board(row) : row.board; RoomsPlus.paint(); }
     },
   };
 })();

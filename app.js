@@ -793,10 +793,28 @@ function watchRoom(id) {
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "rooms", filter: `id=eq.${id}` }, (payload) => {
       const row = payload.new;
       if (!row || !currentRoom || row.id !== currentRoom.id) return;
-      if (row.is_live === false && row.host_id !== me.id) { toast(t("roomEnded")); leaveRoom(); return; }
+      if (row.is_live === false) return liveWasClosed(row);
       window.RoomsPlus?.update(row); // 📝 the host changed the note
+      window.LiveNotice?.check(row); // ⚠️ a notice from the owner of the app (admin.html)
     })
     .subscribe();
+}
+/* 🛑 the live I am in is closed in the database: by its host, or by the owner of the app. Everybody goes out, the host too
+   (before, the host stayed inside with an open microphone after the owner of the app had closed the live) */
+let endingId = null;   // the live I am ending myself right now: its own steps take me out
+async function liveWasClosed(row) {
+  if (!currentRoom || row.id !== currentRoom.id || endingId === row.id) return;
+  const mine = amHost(), room = lk;
+  if (!window.LiveNotice?.closed(row, mine)) toast(t("roomEnded"));
+  if (mine) {
+    // my microphone is off at once; a moment later the people inside whose app didn't hear it by itself are told too
+    endingId = row.id;
+    try { await room?.localParticipant.setMicrophoneEnabled(false); } catch {}
+    await new Promise((r) => setTimeout(r, 1200));
+    try { await room?.localParticipant.publishData(enc({ type: "end" }), { reliable: true, topic: "control" }); } catch {}
+    if (currentRoom?.id !== row.id) return;
+  }
+  leaveRoom();
 }
 function unwatchRoom() { const c = roomChannel; roomChannel = null; if (c) { try { sb.removeChannel(c); } catch {} } }
 let reloadTimer = null;
@@ -2228,6 +2246,13 @@ async function joinRoom(row, code) {
           leaveRoom(true).then(() => setTimeout(() => joinRoom(again, againCode), 800 * rejoinTries));
           return;
         }
+        // 🛑 the voice room itself was taken away: the owner of the app closed this live (its row says why)
+        if (reason === R.ROOM_DELETED && again) {
+          const mine = amHost();
+          leaveRoom();
+          sb.from("rooms").select("*").eq("id", again.id).maybeSingle().then(({ data }) => { if (!window.LiveNotice?.closed(data, mine)) toast(t("roomEnded")); }, () => toast(t("roomEnded")));
+          return;
+        }
         toast(reason === LivekitClient.DisconnectReason?.PARTICIPANT_REMOVED ? t("removedFromRoom") : t("disconnected"));
         leaveRoom();
       });
@@ -2262,6 +2287,7 @@ async function joinRoom(row, code) {
     window.showEntranceFor?.(me.id); // 🎉 Lv 25+: my own name shows for 2 s too
     startHeartbeat();   // host: "I'm here"; viewer: now and then "is the live still open?"
     watchRoom(row.id);
+    window.LiveNotice?.check(row);   // ⚠️ a notice sent a few minutes before I came in
     applyBlockToRoom(); updateAudioUnlock(); renderPeople(); renderTopic();
     startPractice();
     showLiveHint();
@@ -2429,7 +2455,7 @@ function startHeartbeat() {
   const beat = () => {
     if (!currentRoom) return;
     // 👀 people watching: every 2 minutes a tiny check that the live is still open (its end also arrives by itself, at once)
-    if (!amHost()) { if (++viewerBeats % 6 === 0) liveStillOpen(lk); return; }
+    if (!amHost()) { if (++viewerBeats % (currentRoom.is_private ? 2 : 6) === 0) liveStillOpen(lk); return; }
     // written at least once a minute, or at once (≤ 20 s) when somebody's mic changed — a third of the writes of before
     const mics = window.__noSpeakersCol ? "" : JSON.stringify(micPeople());
     if (mics === sentMics && Date.now() - sentAt < 55000) return;
@@ -2437,8 +2463,9 @@ function startHeartbeat() {
     const row = { last_seen: new Date().toISOString() };
     if (!window.__noSpeakersCol) row.speakers = micPeople();
     const id = currentRoom.id;
-    sb.from("rooms").update(row).eq("id", id).then(({ error }) => {
-      if (!error) return;
+    sb.from("rooms").update(row).eq("id", id).select("*").maybeSingle().then(({ data: now, error }) => {
+      // the answer is my live as it is now: closed by the owner of the app, or a notice for us? (it also comes by itself, at once)
+      if (!error) { if (now && currentRoom?.id === id) { if (now.is_live === false) liveWasClosed(now); else window.LiveNotice?.check(now); } return; }
       // the server refused the names (column missing, or not allowed: "permission denied for table rooms"), or the line was weak:
       // the "I'm still here" itself must never be lost — without it the live left everybody's list after 10 minutes
       if (row.speakers && /speakers|permission denied/i.test(error.message || "")) window.__noSpeakersCol = true;
@@ -3223,6 +3250,7 @@ async function leaveRoom(stay) {
   if (room) { try { await room.disconnect(); } catch {} }
   $("#audio-sink").innerHTML = ""; $("#chat-list").innerHTML = ""; $("#audio-unlock").hidden = true; $("#reply-bar").hidden = true;
   closeSheet();
+  window.LiveNotice?.left();
   if (stay) return; // switching to the next live: don't go back to the lists
   keepAwake(false);  // 🔆 out of the live: the phone may sleep normally again
   const fromLive = liveMode;
@@ -3234,7 +3262,7 @@ async function leaveRoom(stay) {
 async function endRoom(ask) {
   if (!currentRoom) return;
   if (ask && !confirm(t("endConfirm"))) return;
-  const id = currentRoom.id;
+  const id = endingId = currentRoom.id;
   // 1) the live is closed in the database first → it leaves everyone's list, and nobody can join it again
   const { error } = await sb.from("rooms").update({ is_live: false }).eq("id", id);
   if (error) toast(t("error") + error.message);
@@ -3249,12 +3277,16 @@ async function endRoom(ask) {
 async function liveStillOpen(room, hostGone) {
   if (!room || lk !== room || !currentRoom || amHost()) return;
   const id = currentRoom.id;
-  const { data, error } = await sb.from("rooms").select("is_live,last_seen").eq("id", id).maybeSingle();
+  let { data, error } = await sb.from("rooms").select("*").eq("id", id).maybeSingle();
+  // 🔒 a private live can't be read from the table: it is asked for with its code
+  if (!data && !error && currentRoom?.id === id && currentRoom.is_private) { ({ data, error } = await sb.rpc("get_room", { p_id: id, p_code: currentCode })); data = Array.isArray(data) ? data[0] : null; }
   if (lk !== room || !currentRoom || currentRoom.id !== id) return;
   if (error && !hostGone) return;   // no answer (weak internet): try again later
+  if (data?.is_live === false) return liveWasClosed(data);
+  window.LiveNotice?.check(data);
   // 🔴 the live ends for me when its host ended it — or the host's app has been gone 10 minutes and they aren't back
   const back = !!findParticipant(currentRoom.host_id);
-  if ((data && data.is_live === false) || (data && !back && !liveAlive(data))) {
+  if (data && !back && !liveAlive(data)) {
     toast(t("roomEnded"));
     leaveRoom();
   }
@@ -4810,7 +4842,7 @@ async function onBattleChallenge(inv) {
     await sb.from("battle_invites").update({ status: "accepted" }).eq("id", inv.id);
     // take my viewers with me, close my live, and join the challenger's live
     await sendControl({ type: "move", roomId: row.id });
-    const mine = currentRoom.id;
+    const mine = endingId = currentRoom.id;
     await sb.from("rooms").update({ is_live: false }).eq("id", mine);
     await leaveRoom();
     joinRoom(row);

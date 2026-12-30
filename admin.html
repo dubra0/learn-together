@@ -61,19 +61,20 @@ details.tbl td,details.tbl th{border-bottom:1px solid var(--line);padding:4px 6p
 .pill.ok{background:#dcfce7;color:#166534}.pill.warn{background:#fef3c7;color:#92400e}.pill.bad{background:#ffe4e6;color:#9f1239}.pill.man{background:var(--soft);color:var(--muted)}
 .alert{border-radius:14px;padding:10px 14px;margin:0 0 10px;font-weight:700;font-size:.88rem;background:#ffe4e6;color:#9f1239;border:1px solid #fecdd3}
 .alert.warn{background:#fef3c7;color:#92400e;border-color:#fde68a}
+.alert.ok{background:#dcfce7;color:#166534;border-color:#bbf7d0}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;margin-inline-start:6px;vertical-align:middle}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>🛡️ پانێڵی بەڕێوەبەر</h1>
-  <div class="muted">Learn Together — ڕاپۆرت، بلۆکی هەمیشەیی، داخستنی ژوور</div>
+  <div class="muted">Learn Together — ڕاپۆرت، بلۆکی هەمیشەیی، ئاگاداری بۆ ناو لایڤ و داخستنی</div>
   <div class="tabs">
     <button class="on" data-t="stats">📊 ئامار</button>
     <button data-t="open">🚩 ڕاپۆرتە کراوەکان</button>
     <button data-t="resolved">✅ چارەسەرکراو</button>
     <button data-t="banned">⛔ بلۆککراوەکان</button>
-    <button data-t="rooms">🎙️ ژوورە کراوەکان</button>
+    <button data-t="rooms">🎙️ لایڤە کراوەکان</button>
     <button data-t="verified">✔️ پشتڕاستکراوەکان</button>
     <button data-t="plans" id="tabPlans">💡 پلانە بەخۆڕاییەکان</button>
     <button data-t="announce">📣 ئاگاداری بۆ هەمووان</button>
@@ -414,13 +415,107 @@ async function load() {
         ${p.verified ? `<button class="btn danger" data-vfoff="${esc(p.id)}">لابردنی ✔️</button>` : `<button class="btn ok" data-vfon="${esc(p.id)}">✔️ پشتڕاستکردنەوە</button>`}</div>`).join("") || `<div class="muted">کەس نەدۆزرایەوە</div>`;
     };
   }
-  if (tab === "rooms") {
-    const { data } = await sb.from("rooms").select("*").eq("is_live", true).order("created_at", { ascending: false }).limit(100);
-    box.innerHTML = (data || []).map((r) => `<div class="card"><b dir="auto">${esc(r.title)}</b> ${r.is_private ? "🔒" : ""}
-      <div class="muted">👑 ${esc(r.host_name)} · ${esc(r.language)} · ${new Date(r.created_at).toLocaleString()}</div>
-      <div class="row"><button class="btn" data-close="${esc(r.id)}">داخستنی ژوور</button><button class="btn danger" data-ban="${esc(r.host_id)}">⛔ بلۆکی خاوەن</button></div></div>`).join("")
-      || `<div class="empty">هیچ ژوورێکی کراوە نییە</div>`;
+  if (tab === "rooms") await loadLives(box);
+}
+
+/* 🎙️ the lives that are open now: how many reports each one has (the most reported first), a notice that everybody in the
+   live sees, and closing it for everybody. Needs update-84; for older versions of the app also the new smooth-worker. */
+const MANY = 25;            // from this many reports a live is red and stands first
+const READY = {             // ready sentences: every person reads them in the language of their own app
+  rules: ["📜 ڕێساکان", "تکایە ڕێساکان بپارێزن. ئەگەر بەردەوام بێت، لایڤەکە دادەخرێت.", "ڕێساکان نەپارێزران."],
+  words: ["🤬 قسەی ناشیرین", "تکایە جنێو و قسەی ناشیرین مەکەن. ئەگەر بەردەوام بێت، لایڤەکە دادەخرێت.", "بەهۆی جنێو و قسەی ناشیرینەوە."],
+  reports: ["🚩 ڕاپۆرتی زۆر", "کەسانێکی زۆر ڕاپۆرتیان لەسەر ئەم لایڤە داوە. تکایە ڕێساکان بپارێزن، ئەگەرنا دادەخرێت.", "کەسانێکی زۆر ڕاپۆرتیان لەسەری دا."],
+};
+let livesSaid = "";
+const agoText = (d) => { const m = Math.max(0, Math.round((Date.now() - new Date(d)) / 60000)); return m < 1 ? "ئێستا" : m < 60 ? `${m} خولەک` : `${Math.floor(m / 60)} کاتژمێر${m % 60 ? ` و ${m % 60} خولەک` : ""}`; };
+async function loadLives(box) {
+  const [rooms, reps] = await Promise.all([
+    sb.from("rooms").select("*").eq("is_live", true).order("created_at", { ascending: false }).limit(200),
+    sb.from("reports").select("room_id,reporter,reason,details,created_at").eq("status", "open").not("room_id", "is", null).order("created_at", { ascending: false }).limit(1000),
+  ]);
+  if (tab !== "rooms" || box.querySelector(".lv-form")) return;     // another page was opened, or something is being written
+  if (rooms.error) { box.innerHTML = `<div class="alert">${esc(rooms.error.message)}</div>`; return; }
+  const by = {};
+  (reps.data || []).forEach((r) => (by[r.room_id] ||= []).push(r));
+  const list = (rooms.data || []).map((r) => ({ ...r, reps: by[r.id] || [], gone: !!r.last_seen && Date.now() - new Date(r.last_seen) > 10 * 60e3, later: !!r.starts_at && new Date(r.starts_at) > Date.now() }))
+    .sort((a, b) => (a.gone || a.later) - (b.gone || b.later) || b.reps.length - a.reps.length);
+  const on = list.filter((r) => !r.gone && !r.later).length;
+  box.innerHTML = `${livesSaid}<div class="muted" style="margin:0 4px 6px">🔴 ${on} لایڤی کراوە هەیە · هەر ٢٠ چرکە خۆی نوێ دەبێتەوە</div>` + (list.map((r) => {
+    const n = r.reps.length, who = new Set(r.reps.map((x) => x.reporter)).size, why = {};
+    r.reps.forEach((x) => (why[x.reason] = (why[x.reason] || 0) + 1));
+    const mics = (Array.isArray(r.speakers) ? r.speakers : []).map((s) => s?.n).filter(Boolean);
+    const note = r.admin_note && r.admin_note.k === "warn" ? r.admin_note : null;
+    return `<div class="card" data-live="${esc(r.id)}" ${n >= MANY ? `style="border:2px solid var(--danger)"` : ""}>
+      <div style="display:flex;gap:8px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap"><b dir="auto">${esc(r.title)}</b>
+        <span class="pill ${n >= MANY ? "bad" : n ? "warn" : "ok"}" style="font-size:.8rem;padding:2px 12px">${n ? `🚩 ${n} ڕاپۆرت${who < n ? ` لە ${who} کەسەوە` : ""}` : "بێ ڕاپۆرت"}</span></div>
+      <div class="muted">👑 <bdi>${esc(r.host_name)}</bdi> · <bdi>${esc(r.language)}</bdi> ${r.is_private ? "· 🔒 تایبەت" : ""} · ${r.later ? `📅 دەست پێ دەکات: <bdi dir="ltr">${new Date(r.starts_at).toLocaleString()}</bdi>` : `<bdi dir="rtl">⏱️ ${agoText(r.starts_at || r.created_at)}</bdi>`}</div>
+      ${r.gone ? `<div class="muted">💤 خاوەنەکەی ${agoText(r.last_seen)} لەمەوبەر دەرچووە (لەناو ئەپەکە پیشان نادرێت)</div>` : ""}
+      ${mics.length && !r.gone ? `<div class="muted">🎙️ لەسەر مایک: <bdi>${esc(mics.join("، "))}</bdi></div>` : ""}
+      ${note ? `<div class="muted">📢 دوا ئاگاداری (${agoText(Number(note.at))}): «<bdi>${esc(note.t)}</bdi>»</div>` : ""}
+      ${n ? `<details class="tbl"><summary>${Object.entries(why).map(([k, c]) => `${esc(REASONS[k] || k)} ${c}`).join(" · ")}</summary>
+        ${r.reps.filter((x) => x.details).slice(0, 8).map((x) => `<div style="margin-top:4px">💬 <bdi>${esc(x.details)}</bdi></div>`).join("") || `<div class="muted" style="margin-top:4px">کەس هیچی نەنووسیوە</div>`}
+        <div class="row"><button class="btn ok" data-lvdone="${esc(r.id)}">✅ هەموو ڕاپۆرتەکانی چارەسەر کران</button></div></details>` : ""}
+      <div class="row"><button class="btn" data-lvwarn="${esc(r.id)}">📢 ئاگاداری بۆ ناو لایڤ</button>
+        <button class="btn danger" data-lvclose="${esc(r.id)}">⛔ داخستنی لایڤ</button>
+        <button class="btn" data-ban="${esc(r.host_id)}" data-room="${esc(r.id)}">🚫 بلۆکی خاوەن</button></div>
+      <div class="lv-slot"></div></div>`;
+  }).join("") || `<div class="empty">هیچ لایڤێکی کراوە نییە</div>`);
+}
+// the numbers stay new by themselves (not while something is being written, and not while the page is in the background)
+setInterval(() => { if (tab === "rooms" && !document.hidden && !$(".lv-form") && !$("#box details[open]")) loadLives($("#box")); }, 20000);
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-lvwarn],[data-lvclose],[data-lvdone],[data-lvpick],[data-lvno],[data-lvgo]"); if (!b) return;
+  if (b.dataset.lvno !== undefined) { b.closest(".lv-slot").innerHTML = ""; return; }
+  if (b.dataset.lvdone) {
+    b.disabled = true;
+    const { error } = await sb.from("reports").update({ status: "resolved" }).eq("room_id", b.dataset.lvdone).eq("status", "open");
+    if (error) alert(error.message);
+    return load();
   }
+  const card = b.closest("[data-live]");
+  if (b.dataset.lvwarn || b.dataset.lvclose) {
+    const close = !!b.dataset.lvclose;
+    document.querySelectorAll(".lv-slot").forEach((x) => (x.innerHTML = ""));
+    card.querySelector(".lv-slot").innerHTML = `<div class="lv-form" data-mode="${close ? "close" : "warn"}" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+      <b>${close ? "⛔ لایڤەکە بۆ هەمووان دادەخرێت، خاوەنەکەشی" : "📢 هەموو ئەوانەی ناو لایڤەکە دەیبینن، خاوەنەکەشی"}</b>
+      <div class="muted" style="font-size:.85rem">${close ? "دەتوانیت هۆکارەکەی بنووسیت (پێویست نییە)." : "یەکێک هەڵبژێرە یان خۆت بینووسە."} دەقە ئامادەکان بۆ هەر کەسێک بە زمانی ئەپەکەی خۆی دەردەکەون.</div>
+      <div class="row">${Object.entries(READY).map(([k, v]) => `<button class="btn" data-lvpick="${k}">${v[0]}</button>`).join("")}</div>
+      <textarea maxlength="160" rows="3" dir="auto" aria-label="دەقی ئاگاداری" placeholder="${close ? "هۆکار (ئارەزوومەندانە)" : "ئاگادارییەکە لێرە بنووسە"}" style="width:100%;margin-top:8px;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;resize:vertical"></textarea>
+      <div class="row"><button class="btn danger" data-lvgo>${close ? "⛔ دایبخە" : "📢 بینێرە"}</button><button class="btn" data-lvno>پاشگەزبوونەوە</button></div><div class="lv-res"></div></div>`;
+    card.querySelector("textarea").focus();
+    return;
+  }
+  const form = b.closest(".lv-form"), close = form.dataset.mode === "close", box = form.querySelector("textarea"), out = form.querySelector(".lv-res");
+  if (b.dataset.lvpick) { box.value = READY[b.dataset.lvpick][close ? 2 : 1]; box.focus(); return; }
+  // a ready sentence that wasn't changed goes as its name, so everybody reads it in their own language
+  const text = box.value.trim(), key = Object.keys(READY).find((k) => READY[k][close ? 2 : 1] === text) || "";
+  const say = (cls, m) => (out.innerHTML = `<div class="alert ${cls}" style="margin-top:10px">${m}</div>`);
+  if (!close && !text) return say("warn", "سەرەتا ئاگادارییەکە بنووسە یان یەکێک هەڵبژێرە.");
+  b.disabled = true; out.innerHTML = `<div class="muted" style="margin-top:8px">…</div>`;
+  const id = card.dataset.live;
+  if (close) {
+    const r = await closeLive(id, key, text);
+    if (r.error) { b.disabled = false; return say("", esc(r.error)); }
+    form.remove(); livesSaid = r.html; await load(); setTimeout(() => (livesSaid = ""), 15000);
+    return;
+  }
+  const { data, error } = await sb.rpc("admin_live_note", { p_room: id, p_close: false, p_key: key, p_text: text });
+  if (error) { b.disabled = false; return say("", noSql(error) ? "⚠️ سەرەتا SQL ـی <b>update-84-live-notice.sql</b> لە Supabase ڕابکە." : esc(error.message)); }
+  form.remove(); livesSaid = data === "ended" ? `<div class="alert warn">ئەم لایڤە پێشتر کۆتایی هاتووە.</div>` : `<div class="alert ok">✅ ئاگادارییەکە نێردرا بۆ ناو لایڤەکە.</div>`;
+  await load(); setTimeout(() => (livesSaid = ""), 15000);
+});
+const noSql = (e) => /admin_live_note|schema cache/i.test(e?.message || "");
+/* ⛔ 1) closed in the database, for good, with the reason  2) the voice room itself is taken away, so older versions of the app are out too */
+async function closeLive(id, key = "", text = "") {
+  let r = await sb.rpc("admin_live_note", { p_room: id, p_close: true, p_key: key, p_text: text });
+  const old = !!r.error && noSql(r.error);
+  if (old) r = await sb.rpc("admin_close_room", { p_room: id });
+  if (r.error) return { error: r.error.message };
+  let out = null;
+  try { out = await sb.functions.invoke("smooth-worker", { body: { roomId: id, action: "admin_close" } }); } catch {}
+  return { html: out?.data?.closed
+    ? `<div class="alert ok">✅ لایڤەکە داخرا و هەمووان دەرچوون.</div>`
+    : `<div class="alert warn">✅ لایڤەکە داخرا و لە لیستەکە نەما.<br>⚠️ بەڵام خاوەنی لایڤێک کە وەشانی کۆنی ئەپەکەی هەیە، هێشتا لەناویدا دەمێنێتەوە، چونکە فەنکشنی <b>smooth-worker</b> ـی نوێ Deploy نەکراوە.</div>${old ? `<div class="alert warn">⚠️ SQL ـی <b>update-84-live-notice.sql</b> هێشتا ڕانەکراوە.</div>` : ""}` };
 }
 
 /* 📣 one notification to everyone who turned notifications on (website + Android app).
@@ -464,7 +559,13 @@ document.addEventListener("click", async (e) => {
   if (b.dataset.delpost) { if (!confirm("ئەم پۆستە بسڕدرێتەوە؟")) return; res = await sb.from("posts").delete().eq("id", Number(b.dataset.delpost)); }
   if (b.dataset.ban) { if (!confirm("ئەم بەکارهێنەرە بە هەمیشەیی بلۆک بکرێت؟ ژوورەکانیشی دادەخرێن.")) return; res = await sb.rpc("admin_set_ban", { p_user: b.dataset.ban, p_banned: true }); }
   if (b.dataset.unban) res = await sb.rpc("admin_set_ban", { p_user: b.dataset.unban, p_banned: false });
-  if (b.dataset.close) res = await sb.rpc("admin_close_room", { p_room: b.dataset.close });
+  if (b.dataset.ban && b.dataset.room && !res?.error) await closeLive(b.dataset.room, "rules");   // their live too, for everybody
+  if (b.dataset.close) {
+    if (!confirm("ئەم لایڤە بۆ هەمووان دابخرێت؟")) return;
+    b.disabled = true;
+    const r = await closeLive(b.dataset.close);
+    alert(r.error || (/class="alert ok"/.test(r.html) ? "✅ لایڤەکە داخرا و هەمووان دەرچوون." : "✅ لایڤەکە داخرا."));
+  }
   if (b.dataset.resolve) res = await sb.from("reports").update({ status: "resolved" }).eq("id", Number(b.dataset.resolve));
   if (res?.error) alert(res.error.message);
   load();
