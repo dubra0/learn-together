@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ckb" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn Together — ڕیکلامی ژوورەکان (بەڕێوەبەر)</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#6d4aff">
+<link rel="icon" href="icons/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;800&display=swap" rel="stylesheet">
+<!-- 📢 the wide pictures at the top of the Rooms page (room-ads.js in the app). Needs update-83 -->
+<style>
+:root{--bg:#f6f5fb;--card:#fff;--ink:#17142b;--muted:#6e6888;--line:#ebe8f5;--brand:#6d4aff;--soft:#efeaff;--danger:#e11d48;--ok:#15803d}
+@media (prefers-color-scheme: dark){:root{--bg:#0f0d1a;--card:#1a1729;--ink:#f3f1ff;--muted:#a49fbe;--line:#2a2541;--brand:#8b72ff;--soft:#262043;--ok:#4ade80;--danger:#fb7185}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans Arabic",system-ui,sans-serif;line-height:1.6}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 70px}
+a{color:var(--brand)} h1{margin:4px 0;font-size:1.6rem} h2{margin:0 0 8px;font-size:1.15rem} .muted{color:var(--muted);font-size:.9rem}
+.btn{border:0;border-radius:12px;min-height:42px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer;background:var(--soft);color:var(--brand)}
+.btn.main{background:#6d4aff;color:#fff}.btn.danger{background:transparent;color:var(--danger);border:1.5px solid currentColor}
+.btn:disabled{opacity:.45;cursor:default}.btn:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}
+.head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pic{display:block;width:100%;aspect-ratio:2/1;border-radius:14px;background:var(--bg);object-fit:cover}
+.pick{display:grid;place-items:center;text-align:center;border:2px dashed var(--line);cursor:pointer;padding:12px}
+.pick:hover{border-color:var(--brand)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.tag{border-radius:999px;padding:2px 11px;font-size:.8rem;font-weight:700;white-space:nowrap;background:#dcfce7;color:#166534}
+.tag.off{background:#ffe4e6;color:#9f1239}.tag.later{background:#fef3c7;color:#92400e}
+label{display:block;font-weight:700;margin:12px 0 4px;font-size:.92rem}label small{font-weight:400;color:var(--muted)}
+input,select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;min-height:46px;padding:9px 12px}
+input[type=range]{padding:0;min-height:34px;border:0;background:none;accent-color:var(--brand)}
+input[type=checkbox]{width:22px;min-height:22px;margin:0;accent-color:var(--brand)}
+.check{display:flex;align-items:center;gap:9px;cursor:pointer}
+input.ltr{direction:ltr;text-align:left}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 14px}
+.empty{text-align:center;padding:26px;color:var(--muted)}
+.info{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a href="admin.html">→ پانێڵی بەڕێوەبەر</a>
+  <div class="head"><h1>📢 ڕیکلامی ژوورەکان</h1><button class="btn main" id="new" hidden>➕ ڕیکلامی نوێ</button></div>
+  <div class="muted">ئەم وێنە پانانە لە سەرەوەی بەشی ژوورەکان دەردەکەون و خۆیان دەگۆڕێن. تا هیچ ڕیکلامێکت نەبێت، سێ وێنەی خۆمان دەردەکەوێت.</div>
+  <div id="form"></div>
+  <div id="box"><div class="empty">…</div></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
+<script>
+(() => {
+"use strict";
+const sb = supabase.createClient("https://vjuqtzhefxpiqsmasfkb.supabase.co", "sb_publishable_hs16UKvg16dApnabYQM9Cw_l2S-_XAU");
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const W = 1200, H = 600;   // what is kept: wide 2:1, small enough for weak internet
+const SHOP = { frames: "چوارچێوەکان", id: "ID ـی VIP", badge: "نیشانە", room: "ژوور", call: "پەیوەندی", coins: "کۆین" };
+const KIND = {
+  none: ["هیچ (تەنها وێنەیە)"],
+  profile: ["پڕۆفایلی کەسێک", "ID ـی کەسەکە", "بۆ نموونە 100245"],
+  live: ["لایڤی کەسێک (ئەگەر لایڤی نەبوو: پڕۆفایلی)", "ID ـی کەسەکە", "بۆ نموونە 100245"],
+  post: ["پۆستێک", "لینک یان ژمارەی پۆستەکە", "…?post=32"],
+  shop: ["بەشێکی شۆپ", "کام بەش؟"],
+  create: ["کردنەوەی ژووری نوێ"],
+  call: ["پەیوەندی لەگەڵ کەسێکی نوێ"],
+  web: ["ماڵپەڕێک لە دەرەوە", "لینکەکە", "https://…"],
+};
+const day = (iso) => iso ? new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Baghdad" }) : "";
+const why = (e) => /row-level|permission/i.test(e.message || "") ? "تۆ بەڕێوەبەر نیت." : /room_ads_target/.test(e.message || "") ? "شوێنی کرتەکە هەڵەیە. ID یان لینکەکە بپشکنە." : e.message || String(e);
+
+let list = [], form = null;   // form = { id?, image_url?, img?, y, fit }
+
+/* ---------- the picture: cut to 2:1 and made small ---------- */
+function draw() {
+  const c = $("#f-cv"); if (!c || !form.img) return;
+  const g = c.getContext("2d"), im = form.img, iw = im.naturalWidth, ih = im.naturalHeight;
+  g.imageSmoothingQuality = "high"; g.fillStyle = "#17110a"; g.fillRect(0, 0, W, H);
+  const big = Math.max(W / iw, H / ih), x = (W - iw * big) * (1 - form.y / 100), y = (H - ih * big) * (form.y / 100);
+  if (form.fit) {   // the whole picture, over a soft copy of itself
+    g.save(); g.filter = "blur(28px) brightness(.6)"; g.drawImage(im, (W - iw * big) / 2 - 40, (H - ih * big) / 2 - 40, iw * big + 80, ih * big + 80); g.restore();
+    const s = Math.min(W / iw, H / ih); g.drawImage(im, (W - iw * s) / 2, (H - ih * s) / 2, iw * s, ih * s);
+  } else g.drawImage(im, x, y, iw * big, ih * big);
+}
+const toBlob = (type, q) => new Promise((r) => $("#f-cv").toBlob(r, type, q));
+async function upload() {
+  let b = await toBlob("image/webp", 0.86);
+  if (!b || b.type !== "image/webp") b = await toBlob("image/jpeg", 0.88);   // Safari can't write webp
+  const path = `ad-${Date.now()}.${b.type === "image/webp" ? "webp" : "jpg"}`;
+  const up = await sb.storage.from("gift-images").upload(path, b, { contentType: b.type, cacheControl: "31536000", upsert: false });
+  if (up.error) throw up.error;
+  return sb.storage.from("gift-images").getPublicUrl(path).data.publicUrl;
+}
+const dropFile = (url) => { const p = String(url || "").split("/gift-images/")[1]; return p ? sb.storage.from("gift-images").remove([p]).catch(() => {}) : null; };
+
+/* ---------- the form ---------- */
+function showForm(a) {
+  form = a ? { ...a, y: 50, fit: false } : { kind: "none", target: "", title: "", y: 50, fit: false };
+  $("#new").hidden = true;
+  $("#form").innerHTML = `<form class="card" id="f"><h2>${a ? "✏️ گۆڕینی ڕیکلام" : "➕ ڕیکلامی نوێ"}</h2>
+    <input type="file" id="f-file" accept="image/*" hidden>
+    <div id="f-pic"></div>
+    <label for="f-title">ناو <small>(تەنها بۆ خۆت)</small></label><input id="f-title" maxlength="80" value="${esc(form.title)}" autocomplete="off">
+    <label for="f-kind">کاتێک کرتەی لێ دەکەن، چی بکرێتەوە؟</label>
+    <select id="f-kind">${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${k === form.kind ? "selected" : ""}>${v[0]}</option>`).join("")}</select>
+    <div id="f-to"></div>
+    <div class="two"><div><label for="f-from">لە ڕۆژی <small>(بەتاڵ = ئێستا)</small></label><input type="date" class="ltr" id="f-from" value="${day(form.starts_at)}"></div>
+      <div><label for="f-till">تا کۆتایی ڕۆژی <small>(بەتاڵ = هەمیشە)</small></label><input type="date" class="ltr" id="f-till" value="${day(form.ends_at)}"></div></div>
+    <div class="acts"><button class="btn main" id="f-ok">پاشەکەوتی بکە</button><button type="button" class="btn" id="f-no">داخستن</button></div></form>`;
+  picBox(); toBox();
+  $("#f-file").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const im = new Image(); im.src = URL.createObjectURL(f);
+    try { await im.decode(); } catch { return alert("ئەم وێنەیە نەکرایەوە. وێنەی JPG یان PNG هەڵبژێرە."); }
+    form.img = im; form.y = 50; form.fit = false; picBox();
+  });
+  $("#f-kind").addEventListener("change", (e) => { form.kind = e.target.value; form.target = ""; toBox(); });
+  $("#f-no").addEventListener("click", close);
+  $("#f").addEventListener("submit", save);
+  $("#form").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function close() { form = null; $("#form").innerHTML = ""; $("#new").hidden = false; }
+function picBox() {
+  const cut = form.img && Math.abs(form.img.naturalWidth / form.img.naturalHeight - 2) > 0.04;
+  $("#f-pic").innerHTML = form.img ? `<canvas class="pic" id="f-cv" width="${W}" height="${H}"></canvas>
+      ${cut ? `<label class="check"><input type="checkbox" id="f-fit" ${form.fit ? "checked" : ""}> هەموو وێنەکە دەربکەوێت</label>
+        <div id="f-yb" ${form.fit ? "hidden" : ""}><label for="f-y">کام بەشی وێنەکە؟</label><input type="range" id="f-y" min="0" max="100" value="${form.y}"></div>` : ""}
+      <div class="acts"><button type="button" class="btn" data-pick>🖼️ وێنەیەکی تر</button></div>`
+    : form.image_url ? `<img class="pic" src="${esc(form.image_url)}" alt=""><div class="acts"><button type="button" class="btn" data-pick>🖼️ وێنەکە بگۆڕە</button></div>`
+    : `<button type="button" class="pic pick btn" data-pick><span>🖼️ وێنەکە هەڵبژێرە<br><span class="muted">باشترین قەبارە: 1200 × 600 (پانییەکەی دوو ئەوەندەی بەرزییەکەی)</span></span></button>`;
+  draw();
+  $("#f-pic [data-pick]").addEventListener("click", () => $("#f-file").click());
+  $("#f-y")?.addEventListener("input", (e) => { form.y = Number(e.target.value); draw(); });
+  $("#f-fit")?.addEventListener("change", (e) => { form.fit = e.target.checked; $("#f-yb").hidden = form.fit; draw(); });
+}
+function toBox() {
+  const [, name, ph] = KIND[form.kind];
+  $("#f-to").innerHTML = !name ? "" : `<label for="f-target">${name}</label>` + (form.kind === "shop"
+    ? `<select id="f-target">${Object.entries(SHOP).map(([k, v]) => `<option value="${k}" ${k === form.target ? "selected" : ""}>${v}</option>`).join("")}</select>`
+    : `<input id="f-target" class="ltr" maxlength="400" autocomplete="off" placeholder="${ph}" value="${esc(form.target)}">`) +
+    (form.kind === "web" ? `<div class="muted" style="margin-top:6px">⚠️ لینکی فرۆشتنی کۆین یان شەحن دامەنێ: Apple و Google ڕێگەی پێ نادەن و لەوانەیە ئەپەکە لاببەن.</div>` : "");
+}
+async function target() {
+  let v = ($("#f-target")?.value || "").trim();
+  if (form.kind === "post") v = v.match(/[?&]post=(\d+)/)?.[1] || v;
+  if (["profile", "live", "post"].includes(form.kind) && !/^\d{1,15}$/.test(v)) throw new Error(form.kind === "post" ? "لینکی پۆستەکە یان ژمارەکەی بنووسە." : "ID ـی کەسەکە بنووسە (تەنها ژمارە).");
+  if (form.kind === "profile" || form.kind === "live") {
+    const { data, error } = await sb.rpc("user_by_public_id", { p_id: Number(v) });
+    if (error) throw error; if (!data) throw new Error("کەسێک بەم ID ـە نییە.");
+  }
+  if (form.kind === "web") {
+    if (!/^https:\/\/[^\s<>"]+\.[^\s<>"]+$/i.test(v)) throw new Error("لینکەکە دەبێت بە https:// دەست پێ بکات.");
+    if (/\/(recharge|sell)\.html/i.test(v)) throw new Error("ئەم لینکە بۆ فرۆشتنی کۆینە. لە ناو ئەپەکەدا ڕێگەی پێ نادرێت.");
+  }
+  return $("#f-target") ? v : "";
+}
+async function save(e) {
+  e.preventDefault(); const b = $("#f-ok");
+  if (!form.img && !form.image_url) return alert("سەرەتا وێنەکە هەڵبژێرە.");
+  const from = $("#f-from").value, till = $("#f-till").value;
+  if (from && till && till < from) return alert("ڕۆژی کۆتایی پێش ڕۆژی دەستپێکە.");
+  b.disabled = true; b.textContent = "چاوەڕێ بکە…";
+  try {
+    const row = { title: $("#f-title").value.trim(), kind: form.kind, target: await target(), starts_at: from ? `${from}T00:00:00+03:00` : null, ends_at: till ? `${till}T23:59:59+03:00` : null };
+    const old = form.image_url;
+    if (form.img) row.image_url = await upload();
+    const q = form.id ? sb.from("room_ads").update(row).eq("id", form.id) : sb.from("room_ads").insert({ ...row, pos: Math.max(0, ...list.map((x) => x.pos)) + 1 });
+    const { error } = await q;
+    if (error) { if (row.image_url) dropFile(row.image_url); throw error; }
+    if (form.img && old) dropFile(old);
+    close(); await load();
+  } catch (er) { alert("⚠️ " + why(er)); b.disabled = false; b.textContent = "پاشەکەوتی بکە"; }
+}
+
+/* ---------- the list ---------- */
+function state(a) {
+  const now = Date.now();
+  if (!a.active) return ["off", "ڕاگیراوە"];
+  if (a.ends_at && new Date(a.ends_at) <= now) return ["off", "کاتی تەواو بووە"];
+  if (a.starts_at && new Date(a.starts_at) > now) return ["later", `لە <bdi dir="ltr">${day(a.starts_at)}</bdi> دەست پێ دەکات`];
+  return ["", a.ends_at ? `دەردەکەوێت تا <bdi dir="ltr">${day(a.ends_at)}</bdi>` : "دەردەکەوێت"];
+}
+function paint() {
+  $("#box").innerHTML = list.length ? list.map((a, i) => {
+    const [c, w] = state(a), to = a.kind === "shop" ? SHOP[a.target] : a.target;
+    return `<section class="card" data-id="${a.id}"><img class="pic" src="${esc(a.image_url)}" alt="" loading="lazy">
+      <div class="info"><b>${i + 1}. ${esc(a.title || "بێ ناو")}</b><span class="tag ${c}">${w}</span></div>
+      <div class="muted">کرتە: ${esc(KIND[a.kind]?.[0] || a.kind)}${to ? ` · <bdi>${esc(to)}</bdi>` : ""}</div>
+      <div class="acts"><button class="btn" data-do="edit">✏️ گۆڕین</button><button class="btn" data-do="toggle">${a.active ? "⏸️ ڕایبگرە" : "▶️ دەری بخە"}</button>
+        <button class="btn" data-do="up" aria-label="بۆ پێشەوە" ${i ? "" : "disabled"}>⬆️</button><button class="btn" data-do="down" aria-label="بۆ دواوە" ${i < list.length - 1 ? "" : "disabled"}>⬇️</button>
+        <button class="btn danger" data-do="del">🗑️ سڕینەوە</button></div></section>`;
+  }).join("") : `<div class="empty">هێشتا هیچ ڕیکلامێک نییە</div>`;
+}
+async function load() {
+  const { data, error } = await sb.from("room_ads").select("*").order("pos").order("id");
+  if (error) { $("#new").hidden = true; $("#box").innerHTML = `<div class="card">${/room_ads|schema cache/i.test(error.message) ? "سەرەتا SQL ـی update-83-room-ads Run بکە." : "⚠️ " + esc(why(error))}</div>`; return; }
+  list = data || []; $("#new").hidden = !!form; paint();
+}
+$("#new").addEventListener("click", () => showForm(null));
+$("#box").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-do]"); if (!b) return;
+  const i = list.findIndex((x) => String(x.id) === b.closest("[data-id]").dataset.id), a = list[i]; if (!a) return;
+  const act = b.dataset.do;
+  if (act === "edit") return showForm(a);
+  if (act === "del" && !confirm(`ڕیکلامی «${a.title || "بێ ناو"}» بسڕێتەوە؟ ناگەڕێتەوە.`)) return;
+  b.disabled = true;
+  try {
+    const run = async (q) => { const { error } = await q; if (error) throw error; };
+    if (act === "toggle") await run(sb.from("room_ads").update({ active: !a.active }).eq("id", a.id));
+    if (act === "del") { await run(sb.from("room_ads").delete().eq("id", a.id)); dropFile(a.image_url); if (form?.id === a.id) close(); }
+    if (act === "up" || act === "down") {
+      const l = [...list], j = i + (act === "up" ? -1 : 1); [l[i], l[j]] = [l[j], l[i]];
+      for (const [k, x] of l.entries()) if (x.pos !== k + 1) await run(sb.from("room_ads").update({ pos: k + 1 }).eq("id", x.id));
+    }
+  } catch (er) { alert("⚠️ " + why(er)); }
+  load();
+});
+
+(async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { $("#box").innerHTML = `<div class="card">سەرەتا <a href="./">ئەپەکە</a> لەم وێبگەڕەدا بکەرەوە و بچۆ ژوورەوە.</div>`; return; }
+  const { data: ok } = await sb.rpc("is_admin");
+  if (!ok) { $("#box").innerHTML = `<div class="card">⛔ تۆ بەڕێوەبەر نیت.</div>`; return; }
+  load();
+})();
+})();
+</script>
+</body>
+</html>

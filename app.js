@@ -77,7 +77,9 @@ const levelOptions = (sel) => Object.keys(LEVEL_CODES).map((k) => `<option value
 const uiLangOptions = () => Object.entries(UI_LANGS).map(([k, v]) => `<option value="${k}" ${k === uiLang ? "selected" : ""}>🌐 ${esc(v)}</option>`).join("");
 
 function setUiLang(l) {
-  uiLang = l; store.set("uiLang", l); applyI18n();
+  uiLang = l; store.set("uiLang", l);
+  for (const k in tabShownAt) delete tabShownAt[k];   // the sections that were opened before are drawn again in the new language
+  applyI18n();
 }
 function applyI18n() {
   document.documentElement.lang = uiLang;
@@ -604,6 +606,7 @@ async function renderRoomsTab() {
     const c = e.target.closest("[data-lv]"); if (!c) return;
     roomLevel = c.dataset.lv; renderRoomsTab();
   });
+  window.RoomAds?.mount(box);   // 📢 the wide pictures at the top (room-ads.js)
   if (hasGoal) startGoalWaves(box);
   // 📞 random call: the big card at the top of the rooms page
   box.querySelectorAll("#rc-open, #rc-open-go").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); openRandomCall(); }));
