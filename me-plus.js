@@ -153,18 +153,31 @@
       const wrap = document.createElement("span"); wrap.className = "pf2-tl";
       if (more) { more.before(wrap); wrap.append(b, more); } else { top.appendChild(wrap); wrap.appendChild(b); }
     }
+    if (vipKnown.get(p.id)) putVip(root, true);   // at once, together with the page: it must not come late like a blink
     const [vip, bd] = await Promise.all([
-      sb.rpc("vip_of", { p_ids: [p.id] }).then((r) => (r.data || []).length > 0, () => false),
+      sb.rpc("vip_of", { p_ids: [p.id] }).then((r) => (r.error ? null : (r.data || []).length > 0), () => null),   // null = no answer: what we know stays
       sb.rpc("birthday_today", { p_user: p.id }).then((r) => r.data === true, () => false),
     ]);
+    if (vip !== null) keepVip(p.id, vip);
     if (root._p !== p) return;
     const nm = root.querySelector(".pf2-name");
     if (bd && nm && !root.querySelector(".pf2-bday")) nm.insertAdjacentHTML("afterend", `<div class="pf2-bday">${esc(t("mp_bdayTag"))}</div>`);
-    const id = root.querySelector(".pf2-idline");
-    if (vip && id && !root.querySelector(".pf2-vip")) {   // VIP stands on the right of the ID, in every language
-      const row = document.createElement("span"); row.className = "pf2-idrow"; id.before(row); row.append(id);
-      row.insertAdjacentHTML("beforeend", `<span class="pf2-vip">${esc(t("mp_vip"))}</span>`); besideId(id);
-    }
+    if (vip !== null) putVip(root, vip);
+  }
+
+  // who is VIP, kept on the phone (only the people who are; the newest 300)
+  const VIP_KEY = "lt_vip_known", vipKnown = new Map();
+  try { for (const u of JSON.parse(localStorage.getItem(VIP_KEY) || "[]")) vipKnown.set(u, true); } catch {}
+  function keepVip(id, on) {
+    if (!!vipKnown.get(id) === on) return;
+    vipKnown.delete(id); if (on) vipKnown.set(id, true);
+    try { localStorage.setItem(VIP_KEY, JSON.stringify([...vipKnown.keys()].slice(-300))); } catch {}
+  }
+  function putVip(root, on) {
+    const id = root.querySelector(".pf2-idline"), have = root.querySelector(".pf2-vip"); if (!id || !!have === on) return;
+    if (!on) { const row = have.closest(".pf2-idrow"); row.before(id); row.remove(); return; }   // it has ended
+    const row = document.createElement("span"); row.className = "pf2-idrow"; id.before(row); row.append(id);   // VIP stands on the right of the ID, in every language
+    row.insertAdjacentHTML("beforeend", `<span class="pf2-vip">${esc(t("mp_vip"))}</span>`); besideId(id);
   }
 
   /* an ID with a moving background (id-tags.js) is drawn on a wide, mostly empty picture: find where the drawing

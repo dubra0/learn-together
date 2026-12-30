@@ -583,13 +583,15 @@
       if (vo) await put("videos", `${me.id}/va-${edit.vo}`, vo.blob, "video/" + vo.ext);
       if (vid) {
         const at = clamp((e.cv - e.a) / Math.max(.001, e.z1 - e.a), 0, 1); let pic = null; try { pic = await bake(m, { ...e, ls: e.ls.filter((l) => at >= (l.a0 || 0) && at <= (l.a1 ?? 1)) }, 540, await frameAt(m, Math.max(e.cv, e.a) * m.dur, Math.min(900, 540 * Math.max(1, m.r0 / e.r)))); } catch (x) { console.warn("cover", x); }
-        const ty = /webm/.test(m.file.type) ? "webm" : /quicktime/.test(m.file.type) ? "quicktime" : "mp4", path = `${me.id}/v-${id}.${ty === "quicktime" ? "mov" : ty}`, on = (k) => say(w("up", { n: Math.round(k * 100) }), .06 + k * .88); on(0); await put("videos", path, m.file, "video/" + ty, on); row.video_url = urlOf("videos", path); if (pic) await put("avatars", `${me.id}/vp-${id}.jpg`, pic, "image/jpeg").catch(() => {});
+        // ⚖️ a far too heavy video is made lighter first (once: a second try after an error uses the same film)
+        if (!m.film) m.film = (await window.VideoLight?.fit?.(m.file, (k) => say(w("wait"), .04 + k * .3))) || m.file; const film = m.film, from = film === m.file ? .06 : .34;
+        const ty = /webm/.test(film.type) ? "webm" : /quicktime/.test(film.type) ? "quicktime" : "mp4", path = `${me.id}/v-${id}.${ty === "quicktime" ? "mov" : ty}`, on = (k) => say(w("up", { n: Math.round(k * 100) }), from + k * (.94 - from)); on(0); await put("videos", path, film, "video/" + ty, on); row.video_url = urlOf("videos", path); if (pic) await put("avatars", `${me.id}/vp-${id}.jpg`, pic, "image/jpeg").catch(() => {});
       } else {
         const pic = await bake(m, e, 1080), path = `${me.id}/post-${id}.jpg`, on = (k) => say(w("up", { n: Math.round(k * 100) }), .3 + k * .6); on(0); await put("avatars", path, pic, "image/jpeg", on); row.image_url = urlOf("avatars", path);
         shrinkPhoto(pic, 640, false).then((b) => putFile("avatars", `${me.id}/ps-${id}.jpg`, b, "image/jpeg")).catch(() => {});   // the small copy for weak internet
       }
       say(w("wait"), .97); const r = await sb.from("posts").insert(row).select("*").single(); if (r.error) throw r.error;
-      if (vid) window.VideoLight?.make(m.file, me.id, id); return r.data;
+      if (vid) window.VideoLight?.make(m.film || m.file, me.id, id); return r.data;
     } catch (x) { for (const [b, p] of done) sb.storage.from(b).remove([p]).then(() => {}, () => {}); throw x; }
   }
   /* the person who posted sees their new post first */

@@ -219,7 +219,7 @@
 #rc header{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 0}
 #rc-top{flex:1;font-size:17px;font-weight:800;text-shadow:0 1px 8px #0008}
 #rc .rc-round{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(20,8,30,.5)}
-#rc-coins{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:18px;background:rgba(20,8,30,.5);font-weight:800}
+#rc #rc-coins{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:18px;background:rgba(20,8,30,.5);font-weight:800}
 .rc-coin{flex:none;display:inline-block;width:15px;height:15px;border-radius:50%;background:linear-gradient(160deg,#fff4c9,#f5c95a 42%,#c08a2c);box-shadow:inset 0 0 0 2px #a8741e55}
 .rc-coin.dark{box-shadow:inset 0 0 0 2px #6a4408}
 #rc-name{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px 20px}

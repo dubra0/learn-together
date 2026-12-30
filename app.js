@@ -4495,6 +4495,7 @@ $("#compose-form").addEventListener("submit", async (e) => {
     let image_url = null, video_url = null;
     if (composeVideo) {
       toast(t("uploading"));
+      composeVideo = (await window.VideoLight?.fit?.(composeVideo)) || composeVideo;   // ⚖️ far too heavy → lighter first
       const type = composeVideo.type || "video/mp4";
       const ext = type.includes("webm") ? "webm" : type.includes("quicktime") ? "mov" : "mp4";
       const id = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now());

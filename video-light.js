@@ -1,5 +1,5 @@
 /* 🎬 Three copies of every feed video (the third, "vt-", is 480p and about 0.4 Mbps, for very weak internet):
-   - the ORIGINAL (videos/<user>/v-<id>.mp4): never touched, full quality, played on good internet
+   - the ORIGINAL (videos/<user>/v-<id>.mp4): full quality, played on good internet (only one over 6 Mbps is made lighter first, see fit())
    - a LIGHT copy (videos/<user>/vs-<id>.mp4): 720p, about 1 Mbps, played on weak internet
    The light copy is made on the poster's phone after the post is already published. If a phone can't make it,
    or a video is older than this file, the original is simply played as before. */
@@ -21,7 +21,7 @@
   const TINY = { side: 480, bps: 380000, fps: 24, worth: 650000, voice: 48000 };
 
   /* ---------- making the light copies ---------- */
-  async function shrink(file, spec) {
+  async function shrink(file, spec, on) {
     const S = spec || { side: 720, bps: LIGHT_BPS, fps: 30, worth: WORTH_IT_BPS };
     if (typeof VideoEncoder === "undefined" || typeof VideoDecoder === "undefined") return null;
     const M = await import(LIB);
@@ -46,10 +46,16 @@
     if (!job.isValid) return null;
     // never make a silent copy of a video that has sound
     if (at && job.discardedTracks.some((d) => d.track === at)) return null;
+    if (on) job.onProgress = (k) => { try { on(k); } catch {} };
     const stop = setTimeout(() => { job.cancel().catch(() => {}); }, 5 * 60e3);
     try { await job.execute(); } finally { clearTimeout(stop); }
     const out = target.buffer;
     return out && out.byteLength < file.size * 0.75 ? new Blob([out], { type: "video/mp4" }) : null;
+  }
+  /* ⚖️ before a video is sent: one that is far too heavy (a phone's screen recording can be 17 Mbps, nobody's internet keeps up)
+     becomes Full HD at 4.5 Mbps, the same as in the albums. A normal video, or a phone that can't do it: the file as it is. */
+  async function fit(file, on) {
+    try { return (await shrink(file, { side: 1080, bps: 4500000, fps: 30, worth: 6000000 }, on)) || file; } catch (e) { console.warn("heavy video", e); return file; }
   }
   let queue = Promise.resolve();
   function make(file, uid, id, only) {   // only = "tiny": the light copy is there already
@@ -275,5 +281,5 @@
   }
   const wire = (root) => root.querySelectorAll("video.reel-video, video.post-video").forEach(wireOne);
 
-  window.VideoLight = { make, wire, lightOf, tinyOf, veryWeak, near, ask, none: (u) => missing.has(u), TINY, shrink, weak, setWeak: (ms) => { weakUntil = Date.now() + ms; } };
+  window.VideoLight = { make, fit, wire, lightOf, tinyOf, veryWeak, near, ask, none: (u) => missing.has(u), TINY, shrink, weak, setWeak: (ms) => { weakUntil = Date.now() + ms; } };
 })();
