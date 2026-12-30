@@ -2,14 +2,14 @@
   "appId": "com.learntogether.live",
   "appName": "Learn Together",
   "webDir": "www",
-  "android": {
+  "ios": {
     "backgroundColor": "#0a0806",
-    "adjustMarginsForEdgeToEdge": "force",
-    "allowMixedContent": false
+    "contentInset": "never",
+    "scheme": "App"
   },
   "plugins": {
     "SplashScreen": { "launchShowDuration": 0, "backgroundColor": "#0a0806", "showSpinner": false },
-    "StatusBar": { "style": "DARK", "backgroundColor": "#0a0f2c", "overlaysWebView": false },
-    "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] }
+    "StatusBar": { "style": "DARK", "overlaysWebView": true },
+    "PushNotifications": { "presentationOptions": ["badge"] }
   }
 }
