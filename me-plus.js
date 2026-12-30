@@ -127,11 +127,11 @@
   }
 
   /* ---------- 🔗 profile link (with the 10-digit ID) ---------- */
-  const base = () => location.href.split("?")[0].split("#")[0];
   async function shareLink(userId, name) {
     let pid = null;
     try { const { data } = await sb.rpc("public_id_of", { p_user: userId }); pid = data; } catch {}
-    const url = pid ? `${base()}?u=${pid}` : `${base()}?user=${userId}`;
+    const url = pid ? `${siteUrl()}?u=${pid}` : `${siteUrl()}?user=${userId}`;
+    if (window.ShareApps?.needed) return ShareApps.sheet(name || "Learn Together", url);
     if (navigator.share) { try { await navigator.share({ title: name || "Learn Together", url }); return; } catch (e) { if (e?.name === "AbortError") return; } }
     try { await navigator.clipboard.writeText(url); toast(t("mp_linkCopied")); } catch { prompt(t("mp_link"), url); }
   }

@@ -865,8 +865,13 @@ $("#create-form").addEventListener("submit", async (e) => {
 });
 
 /* ---------------- Share ---------------- */
+// our address for links we give to other people (inside the phone apps the page's own address is "localhost": it opens nothing for them)
+function siteUrl() {
+  try { if (window.Capacitor?.isNativePlatform?.()) return "https://dubra0.github.io/learn-together/"; } catch {}
+  return location.href.split("?")[0].split("#")[0];
+}
 function roomLink(r) {
-  const u = new URL(location.href.split("?")[0].split("#")[0]);
+  const u = new URL(siteUrl());
   u.searchParams.set("room", r.id);
   if (r.join_code && !r.locked) u.searchParams.set("code", r.join_code); // 🔒 a password is never put in a link
   return u.toString();
@@ -875,6 +880,7 @@ async function shareRoom(r) {
   if (!r) return;
   const url = roomLink(r);
   const text = t("shareText", { lang: (LANGS[r.language] || r.language).replace(/^\S+\s/, ""), title: r.title });
+  if (window.ShareApps?.needed) return ShareApps.sheet(text, url);
   if (navigator.share) { try { await navigator.share({ title: "Learn Together", text, url }); return; } catch (e) { if (e?.name === "AbortError") return; } }
   try { await navigator.clipboard.writeText(`${text}\n${url}`); toast(t("linkCopied")); }
   catch { prompt(t("share"), url); }
@@ -3437,7 +3443,7 @@ function msgSnip(m) {
   const b = m?.body ? String(m.body) : "";
   if (!b) return ["mic", t("voiceMsg")];
   if (dmPhotoPath(b)) return ["pic", t("cp_photo")];
-  if (sharedPostId(b)) return ["post", t("sharedPost")];
+  if (sharedPostId(b)) return ["post", sharedText(b) || t("sharedPost")];
   if (/^\[live:[0-9a-f-]{36}\]$/i.test(b)) return ["live", t("cp_live")];
   if (/^\[gift:[a-z0-9_]{1,40}:\d{1,4}\]$/i.test(b)) return ["gift", t("gifts").replace(/^🎁\s*/, "")];
   const st = window.Stories?.snippet(b);
@@ -3615,10 +3621,12 @@ function dmBubble(m) {
   } else if (window.Extras && Extras.chatCard(div, m, mine, tm)) {
     // 🎙️ a live invite or 🎁 a gift sent in the chat (extras.js)
   } else if (sharedPostId(m.body)) {
-    const pid = sharedPostId(m.body);
-    div.innerHTML = `<div class="b"><div class="dm-post"><div class="th">📌</div><div class="tx muted">…</div></div>${tm}</div>`;
-    div.querySelector(".dm-post").addEventListener("click", () => openPostById(pid));
-    fillSharedCard(div.querySelector(".dm-post"), pid);
+    // 📌 a post (sent with "share", or a pasted link to one): its picture, big; a tap goes straight to the post
+    const pid = sharedPostId(m.body), words = sharedText(m.body);
+    div.innerHTML = `<div class="b dm-pic${words ? " has-t" : ""}"><button type="button" class="dm-sh"></button>${words ? `<div class="sh-t" dir="auto">${esc(words)}</div>` : ""}${tm}</div>`;
+    const card = div.querySelector(".dm-sh");
+    card.addEventListener("click", () => openPostById(pid));
+    fillSharedCard(card, pid);
   } else {
     // the time sits at the end of the last line; one to three faces alone are shown big, without a bubble
     const faces = /^[\p{Extended_Pictographic}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}\u{1f1e6}-\u{1f1ff}\s]+$/u.test(m.body || "") && !!Intl.Segmenter && [...new Intl.Segmenter().segment(m.body.replace(/\s/g, ""))].length <= 3;
@@ -4214,8 +4222,10 @@ async function registerView(id) {
 }
 /* ---- share a post: to friends inside the app (as a chat message) or to other apps ---- */
 const SHARED_RE = /^\[post:(\d{1,12})\]$/;
-function sharedPostId(body) { const m = SHARED_RE.exec(body || ""); return m ? Number(m[1]) : 0; }
-function postLink(id) { return `${location.href.split("?")[0].split("#")[0]}?post=${id}`; }
+const POST_LINK_RE = /(?:https?|capacitor):\/\/(?:dubra0\.github\.io\/learn-together|localhost)\/(?:index\.html)?\?post=(\d{1,12})(?![\w&=%-])/;   // a link to a post is shown as the post too
+function sharedPostId(body) { const m = SHARED_RE.exec(body || "") || POST_LINK_RE.exec(body || ""); return m ? Number(m[1]) : 0; }
+function sharedText(body) { return SHARED_RE.test(body || "") ? "" : String(body || "").replace(POST_LINK_RE, "").trim(); }   // what is written beside the link
+function postLink(id) { return `${siteUrl()}?post=${id}`; }
 async function sharePost(id) {
   const post = feedCache.get(id); if (!post) return;
   // everyone I follow; first the ones who follow me too (they can always get my message)
@@ -4224,14 +4234,8 @@ async function sharePost(id) {
     <div class="muted small">${esc(t("shareToFriends"))}</div>
     ${friends.length > 12 ? `<input class="chat-search" id="share-find" type="search" placeholder="${esc(t("searchChats"))}" aria-label="${esc(t("searchChats"))}" autocomplete="off" style="margin:8px 0 0">` : ""}
     <div class="share-friends" id="share-friends" style="max-height:44vh;overflow-y:auto">${friends.length ? "<div class='empty'>…</div>" : `<div class="muted small" style="grid-column:1/-1;padding:8px 0">${esc(t("shareNobody"))}</div>`}</div>
-    <div class="menu" style="box-shadow:none">
-      <button type="button" id="sh-other">📤 ${esc(t("shareOtherApps"))}</button>
-      <button type="button" id="sh-copy">🔗 ${esc(t("copyLink"))}</button>
-    </div>`);
-  $("#sh-other").addEventListener("click", () => shareOutside(post));
-  $("#sh-copy").addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(postLink(post.id)); toast(t("linkCopied")); } catch { prompt(t("copyLink"), postLink(post.id)); }
-  });
+    <div id="sh-apps"></div>`);
+  window.ShareApps?.row($("#sh-apps"), `${t("sharePostText")}${post.body ? `: “${post.body.slice(0, 120)}”` : ""}`, postLink(post.id));   // 📤 the phone's own apps, one row (share-apps.js)
   if (!friends.length) return;
   await loadProfiles(friends);
   const box = $("#share-friends"); if (!box) return;
@@ -4252,32 +4256,31 @@ async function sharePost(id) {
     window.Push?.notify("dm", { target: b.dataset.to }); // 🔔
   }));
 }
-async function shareOutside(post) {
-  const url = postLink(post.id);
-  const text = `${t("sharePostText")}${post.body ? `: “${post.body.slice(0, 120)}”` : ""}`;
-  if (navigator.share) { try { await navigator.share({ title: "Learn Together", text, url }); return; } catch (e) { if (e?.name === "AbortError") return; } }
-  try { await navigator.clipboard.writeText(`${text}\n${url}`); toast(t("linkCopied")); } catch { prompt(t("share"), url); }
-}
-async function fetchPost(id) {
-  if (feedCache.has(id)) return feedCache.get(id);
-  const { data } = await sb.from("posts").select("*").eq("id", id).maybeSingle();
-  if (data) feedCache.set(id, data);
-  return data;
-}
+// straight to the post, full screen like in the feed (its people and my ❤️ are usually here already: the card in the chat got them)
 async function openPostById(id) {
-  const post = await fetchPost(id);
+  let post = feedCache.get(id);
+  if (!post || !profileCache.has(post.user_id)) {
+    if (!post) {
+      const { data, error } = await sb.from("posts").select("*").eq("id", id).maybeSingle();
+      if (error) return toast(t("error") + error.message);   // (no internet is not "deleted")
+      post = data;
+    }
+    if (post) await hydratePosts([post]);
+  }
   if (!post || blocked.has(post.user_id)) return toast(t("postGone"));
-  openPostSheet(post);
+  openPostViewer([post], 0);
 }
 // ⚡ a card that was seen before is there with the message; the post is only looked up again behind it
 async function fillSharedCard(el, id) {
   const all = () => Keep.get("cards", 60) || {}, was = all()[id];
   const draw = (c) => {
-    if (!c.name) { el.querySelector(".tx").textContent = t("postGone"); return; }
-    const vid = safeVideo(c.vid);
-    el.querySelector(".th").innerHTML = vid ? vidThumb(vid, 0.5) : c.img && safeAvatar(c.img) ? `<img src="${esc(c.img)}" alt="">` : "📝";
-    el.querySelector(".tx").classList.remove("muted");
-    el.querySelector(".tx").innerHTML = `<b dir="auto">@${esc(c.name)}</b><br><span dir="auto">${esc(c.body || (vid ? "🎥" : "📷"))}</span>`;
+    if (!c.name) { el.className = "dm-sh gone"; el.innerHTML = `<span class="cap">📌 ${esc(t("postGone"))}</span>`; return; }
+    const vid = safeVideo(c.vid), img = !vid && c.img && safeAvatar(c.img), poster = vid && posterOf(vid);
+    el.className = "dm-sh" + (vid || img ? "" : " words");
+    el.innerHTML = (vid ? (poster ? `<img src="${esc(poster)}" alt="" decoding="async" data-vfall="${esc(vid)}#t=0.5">` : `<video src="${esc(vid)}#t=0.5" muted playsinline preload="metadata"></video>`) : img ? `<img src="${esc(img)}" alt="" decoding="async">` : "") +
+      `<span class="who">${avHtml(c.name, c.av, "xs")}<b dir="auto">${esc(c.name)}</b></span>` +
+      (vid ? `<span class="pl"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M8 5.200v13.600a1 1 0 0 0 1.500.860l11-6.800a1 1 0 0 0 0-1.720l-11-6.800A1 1 0 0 0 8 5.200Z"/></svg></span>` : "") +
+      (c.body ? `<span class="cap" dir="auto">${esc(c.body)}</span>` : "");
   };
   if (was) draw(was);
   let post = feedCache.get(id);
@@ -4285,10 +4288,11 @@ async function fillSharedCard(el, id) {
     const { data, error } = await sb.from("posts").select("*").eq("id", id).maybeSingle(); if (error) return;   // (no internet is not "deleted")
     if (data) feedCache.set(id, post = data);
   }
-  if (post) await loadProfiles([post.user_id]);
-  const now = post ? { name: profileCache.get(post.user_id)?.name || t("guest"), vid: post.video_url || null, img: post.image_url || null, body: String(post.body || "").slice(0, 200) } : {};
+  if (post) { await hydratePosts([post]).catch(() => {}); window.FeedPlus?.hydrate?.([post]); }   // (all that the post needs is here before it is tapped)
+  const who = post && profileCache.get(post.user_id);
+  const now = post ? { name: who?.name || t("guest"), av: who?.avatar_url || null, vid: post.video_url || null, img: post.image_url || null, body: String(post.body || "").slice(0, 200) } : {};
   if (was && JSON.stringify(was) === JSON.stringify(now)) return;
-  draw(now);
+  draw(now); if (dmLow) scrollDm();
   const o = all(); delete o[id]; o["" + id] = now; const k = Object.keys(o); if (k.length > 80) delete o[k[0]]; Keep.set("cards", o);
 }
 
@@ -4363,42 +4367,6 @@ async function hydratePosts(posts) {
   posts.forEach((p) => feedCache.set(p.id, p));
 }
 function likeBtnInner(post) { const on = likedSet.has(post.id); return `<span>${on ? "❤️" : "🤍"}</span><span>${post.like_count || 0}</span>`; }
-function postHtml(post) {
-  const u = profileCache.get(post.user_id) || { name: t("guest") };
-  return `<article class="post" data-post="${post.id}">
-    <div class="post-h" data-person="${esc(post.user_id)}">${avHtml(u.name, u.avatar_url, "sm")}
-      <div class="info"><div class="nm" dir="auto">${esc(u.name)} ${flag(u.country)} ${lvHtml(u)}</div><div class="tm">${esc(shortTime(post.created_at))}</div></div></div>
-    ${post.body ? `<div class="post-body" dir="auto">${esc(post.body)}</div>` : ""}
-    ${safeVideo(post.video_url) ? `<video class="post-video" src="${esc(post.video_url)}"${posterOf(post.video_url) ? ` poster="${esc(posterOf(post.video_url))}"` : ""} controls playsinline preload="metadata" data-pv="${post.id}"></video>
-      <div class="muted small" style="padding:4px 14px 0">👁 <span data-views="${post.id}">${fmtNum(post.view_count)}</span></div>`
-      : post.image_url && safeAvatar(post.image_url) ? `<img class="post-img" src="${esc(post.image_url)}" alt="" loading="lazy">` : ""}
-    <div class="post-f">
-      <button type="button" class="${likedSet.has(post.id) ? "on" : ""}" data-like="${post.id}">${likeBtnInner(post)}</button>
-      <button type="button" data-cm="${post.id}"><span>💬</span><span>${post.comment_count || 0}</span></button>
-      <button type="button" data-psh="${post.id}" title="${esc(t("share"))}">↪️</button>
-      <span class="grow"></span>
-      <button type="button" data-pmore="${post.id}" aria-label="more">⋯</button>
-    </div></article>`;
-}
-function wirePosts(root) {
-  window.PostEditor?.decorate(root);
-  window.VideoLight?.wire(root);
-  root.querySelectorAll("[data-like]").forEach((b) => b.addEventListener("click", () => toggleLike(Number(b.dataset.like))));
-  root.querySelectorAll("[data-pmore]").forEach((b) => b.addEventListener("click", () => postMenu(Number(b.dataset.pmore))));
-  root.querySelectorAll("[data-psh]").forEach((b) => b.addEventListener("click", () => sharePost(Number(b.dataset.psh))));
-  root.querySelectorAll(".post-h[data-person]").forEach((h) => h.addEventListener("click", () => openProfile(h.dataset.person)));
-  root.querySelectorAll("[data-cm]").forEach((b) => b.addEventListener("click", () => openComments(Number(b.dataset.cm))));
-  // double-tap anywhere on a post to like it (with a big heart)
-  root.querySelectorAll(".post").forEach((el) => {
-    let last = 0;
-    el.addEventListener("click", (e) => {
-      if (e.target.closest("button, .post-h, a")) return;
-      const now = Date.now();
-      if (now - last < 330) { last = 0; likeWithHeart(Number(el.dataset.post), el); }
-      else last = now;
-    });
-  });
-}
 function likeWithHeart(id, el) {
   const h = document.createElement("span");
   h.className = "big-heart"; h.textContent = "❤️";
@@ -4509,13 +4477,6 @@ async function deletePost(id) {
   closeSheet();
   if (!$("#screen-main").hidden) renderTab(true);
   if (!$("#screen-profile").hidden) renderProfilePage();
-}
-async function openPostSheet(post) {
-  await hydratePosts([post]);
-  openSheet(postHtml(post));
-  wirePosts($("#sheet-body"));
-  const v = $("#sheet-body video[data-pv]");
-  if (v) v.addEventListener("play", () => setTimeout(() => { if (!v.paused) registerView(post.id); }, 1500), { once: true });
 }
 
 /* ---- new post ---- */

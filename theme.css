@@ -545,6 +545,22 @@ html[dir="rtl"] #screen-main:not([hidden]){animation-name:pgInR}
 .dmsg .b.dm-pic{padding:4px}
 .dm-pic-in{display:block;border:0;padding:0;background:rgba(0,0,0,.15);border-radius:14px;overflow:hidden;cursor:zoom-in;min-width:140px;min-height:120px}
 .dm-pic-in .sk{display:grid;place-items:center;width:180px;height:180px;font-size:28px;opacity:.5}
+/* 📌 a post in the chat: its picture, big, with the person on top and ▶ in the middle */
+.dm-sh{position:relative;display:block;width:min(62vw,240px);aspect-ratio:4/5;padding:0;border:0;border-radius:16px;overflow:hidden;cursor:pointer;
+  background:linear-gradient(160deg,#33240f,#120c06);color:#fff;font:inherit;text-align:start}
+.dm-sh>:is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.dm-sh:has(>:is(img,video))::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.5),transparent 30%,transparent 52%,rgba(0,0,0,.66))}
+.dm-sh .who{position:absolute;top:9px;inset-inline:9px;z-index:1;display:flex;align-items:center;gap:8px;font-size:.88rem}
+.dm-sh .who .av{flex:none;box-shadow:0 0 0 1.5px #e9c36a}
+.dm-sh .who b{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+.dm-sh .pl{position:absolute;inset:0;margin:auto;z-index:1;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:rgba(18,12,4,.5);border:1.5px solid rgba(243,206,120,.9);color:#fff}
+.dm-sh .cap{position:absolute;inset-inline:11px;bottom:40px;z-index:1;font-size:.88rem;line-height:1.4;font-weight:600;text-shadow:0 1px 4px rgba(0,0,0,.7);overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dm-sh.words{aspect-ratio:auto;min-height:130px;padding:50px 14px 42px}.dm-sh.words .cap{position:static;font-size:1.02rem;-webkit-line-clamp:7;text-shadow:none}
+.dm-sh.gone{aspect-ratio:auto;padding:12px 14px 38px;cursor:default}.dm-sh.gone .cap{position:static;font-weight:500;opacity:.85;text-shadow:none}
+.dmsg .b.has-t .cap{bottom:12px}
+.dmsg .b.has-t .sh-t{width:min(62vw,240px);padding:8px 9px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.95rem;line-height:1.45}
+.dmsg .b.has-t .tm{position:static!important;background:none!important;color:inherit!important;padding:2px 9px 4px!important;text-align:end}
 .dm-pic-in img{display:block;max-width:min(62vw,260px);max-height:320px;width:auto;height:auto}
 .dm-photo-view{position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.92);display:grid;place-items:center;animation:vfup .2s ease-out}
 .dm-photo-view img{max-width:100vw;max-height:100vh;object-fit:contain}

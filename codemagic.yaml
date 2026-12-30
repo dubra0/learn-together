@@ -176,6 +176,12 @@ workflows:
           /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string audio" "$PLIST" || true
+          # 📤 share: the app may ask the iPhone if these apps are here (share-apps.js shows only those)
+          /usr/libexec/PlistBuddy -c "Add :LSApplicationQueriesSchemes array" "$PLIST" || true
+          N=0; for S in whatsapp tg fb-messenger instagram snapchat fb viber twitter; do
+            /usr/libexec/PlistBuddy -c "Add :LSApplicationQueriesSchemes:$N string $S" "$PLIST" || true; N=$((N + 1))
+          done
+          /usr/libexec/PlistBuddy -c "Print :LSApplicationQueriesSchemes" "$PLIST"
       - name: Google sign-in comes back into the iPhone app (com.learntogether.live://login-callback)
         script: |
           PLIST=native/ios/App/App/Info.plist
@@ -377,6 +383,109 @@ workflows:
             grep -q "android.permission.$P\"" "$M" || perl -0pi -e "s|(<uses-permission android:name=\"android.permission.INTERNET\" />)|\$1\n    <uses-permission android:name=\"android.permission.$P\" />|" "$M"
           done
           grep -n "uses-permission" "$M"
+      - name: Share (the row of the phone's own apps, share-apps.js)
+        script: |
+          D=native-android/android/app/src/main/java/com/learntogether/live
+          [ -f "$D/MainActivity.java" ] || { echo "❌ MainActivity.java is not where it was expected"; find native-android/android/app/src/main/java -name '*.java'; exit 1; }
+          cat > "$D/ShareAppsPlugin.java" <<'EOF'
+          package com.learntogether.live;
+
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.content.pm.ResolveInfo;
+          import android.graphics.Bitmap;
+          import android.graphics.Canvas;
+          import android.graphics.drawable.Drawable;
+          import android.util.Base64;
+          import com.getcapacitor.JSArray;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import java.io.ByteArrayOutputStream;
+          import java.util.HashSet;
+          import java.util.Set;
+
+          /** The apps on this phone that take a text (name + picture), and sending a text to one of them. */
+          @CapacitorPlugin(name = "ShareApps")
+          public class ShareAppsPlugin extends Plugin {
+
+              @PluginMethod
+              public void list(PluginCall call) {
+                  Context c = getContext();
+                  PackageManager pm = c.getPackageManager();
+                  Set<String> seen = new HashSet<>();
+                  seen.add(c.getPackageName());
+                  JSArray apps = new JSArray();
+                  for (ResolveInfo r : pm.queryIntentActivities(new Intent(Intent.ACTION_SEND).setType("text/plain"), 0)) {
+                      if (r.activityInfo == null || !r.activityInfo.exported || !seen.add(r.activityInfo.packageName)) continue;
+                      try {
+                          JSObject a = new JSObject();
+                          a.put("pkg", r.activityInfo.packageName);
+                          a.put("name", String.valueOf(r.activityInfo.applicationInfo.loadLabel(pm)));
+                          a.put("icon", picture(r.activityInfo.applicationInfo.loadIcon(pm)));
+                          apps.put(a);
+                      } catch (Exception e) {
+                          // an app whose picture can't be read is left out
+                      }
+                  }
+                  JSObject out = new JSObject();
+                  out.put("apps", apps);
+                  call.resolve(out);
+              }
+
+              @PluginMethod
+              public void send(PluginCall call) {
+                  String pkg = call.getString("pkg", "");
+                  if (pkg == null || pkg.isEmpty()) {
+                      call.reject("no app");
+                      return;
+                  }
+                  Intent i = new Intent(Intent.ACTION_SEND);
+                  i.setType("text/plain");
+                  i.putExtra(Intent.EXTRA_TEXT, call.getString("text", ""));
+                  i.setPackage(pkg);
+                  try {
+                      getActivity().startActivity(i);
+                      call.resolve();
+                  } catch (Exception e) {
+                      call.reject("this app could not be opened");
+                  }
+              }
+
+              private static String picture(Drawable d) {
+                  int n = 144;
+                  Bitmap b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
+                  d.setBounds(0, 0, n, n);
+                  d.draw(new Canvas(b));
+                  ByteArrayOutputStream o = new ByteArrayOutputStream();
+                  b.compress(Bitmap.CompressFormat.PNG, 100, o);
+                  b.recycle();
+                  return "data:image/png;base64," + Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP);
+              }
+          }
+          EOF
+          cat > "$D/MainActivity.java" <<'EOF'
+          package com.learntogether.live;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(ShareAppsPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          EOF
+          # Android 11+: an app sees other apps only for what it says here (apps that take a text)
+          M=native-android/android/app/src/main/AndroidManifest.xml
+          grep -q "android.intent.action.SEND\"" "$M" || perl -0pi -e 's|</manifest>|    <queries>\n        <intent>\n            <action android:name="android.intent.action.SEND" />\n            <data android:mimeType="text/plain" />\n        </intent>\n    </queries>\n</manifest>|' "$M"
+          grep -n -A6 "<queries>" "$M"
       - name: Notification logo (Learn Together, gold)
         script: |
           R=native-android/android/app/src/main/res
