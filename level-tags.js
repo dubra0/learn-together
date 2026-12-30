@@ -1,8 +1,9 @@
 /* =====================================================================
-   🏷️ The level on a profile page: a small tag with only "LV" and the number. Engraved enamel in a metal edge, raised metal letters.
+   🏷️ The level of a person, the same everywhere: a small tag with only "LV" and the number. Engraved enamel in a metal edge, raised metal letters.
    Lv 25–100: every level has its own outline + engraving + colour. Lv 1–24: one simple tag, a new colour every 5 levels.
-   ⚡ The phone draws a level once (WebGL 2, only when a profile shows it); after that it is only a small picture.
-   Used by app.js (lvPlate), pro-pages.js and ui-plus.js. Lives, chats and comments keep their own marks (levels.js, level-marks.js).
+   ⚡ The phone draws a level once (WebGL 2, only when somebody with it is seen); after that it is only a small picture kept on the phone.
+   Used through app.js: lvTag / lvHtml (beside names: posts, live comments, chats, lists) and lvPlate (profile, level page).
+   The level-up shows and gift banners keep their own numbers (levels.js, level-marks.js).
    ===================================================================== */
 window.LevelTags = (() => {
   const W = 2.96, H = 1.16;   // the picture in "tag" units: the tag is about 2.5 × 0.92
@@ -108,42 +109,55 @@ void main(){
     to.width = w; to.height = h; const o = to.getContext("2d"); o.imageSmoothingQuality = "high"; o.drawImage(cv, 0, 0, w, h);
   }
 
-  /* ---------- level → picture (kept while the app is open) ---------- */
-  const pics = new Map(), making = new Map();
+  /* ---------- level → picture: a small one for every place beside a name, a big one ("60b") for the level page ----------
+     ⚡ a finished small picture is kept on the phone (Cache Storage): every level is drawn only once ever */
+  const BOX = "level-tags-1", SMALL = 204, BIG = 420, pics = new Map(), making = new Map();
+  let line = Promise.resolve();   // drawn one after the other with a short rest between them: a list with many levels never stops the page
   let letters = null;   // the app's own Cinzel (index.html); on weak internet it may come a little later
   const font = () => letters || (letters = (async () => { for (let i = 0; i < 40; i++) { try { if ((await document.fonts.load("900 40px Cinzel", "LV0123456789")).length) return true; } catch {} await rest(100); } letters = null; return false; })());
-  async function draw(L) {
-    const good = await font();
-    for (let again = 0; again < 2; again++) {
-      await boot(); if (dead) return null;
-      if (!gl || gl.isContextLost()) { starting = null; continue; }
-      const c = document.createElement("canvas"); paint(c, L, 420); sleepSoon();
-      if (gl.isContextLost()) { starting = null; continue; }
-      const src = c.toDataURL(); if (good) pics.set(L, src); return src;
-    }
-    return null;
+  async function draw(id) {
+    const L = parseInt(id), big = id !== String(L); let box = null;
+    if (!big) try { box = await caches.open(BOX); const r = await box.match("/lt/" + L); if (r) { const src = URL.createObjectURL(await r.blob()); pics.set(id, src); return src; } } catch {}
+    const good = await font(), before = line; let done; line = new Promise((r) => (done = r)); await before;
+    try {
+      for (let again = 0; again < 2; again++) {
+        await boot(); if (dead) return null;
+        if (!gl || gl.isContextLost()) { starting = null; continue; }
+        const c = document.createElement("canvas"); paint(c, L, big ? BIG : SMALL); sleepSoon();
+        if (gl.isContextLost()) { starting = null; continue; }
+        // (not toBlob: a busy page may let it wait a whole second for every picture)
+        const file = new Blob([Uint8Array.from(atob(c.toDataURL().split(",")[1]), (x) => x.charCodeAt(0))], { type: "image/png" });
+        const src = URL.createObjectURL(file);
+        if (good) { pics.set(id, src); box?.put("/lt/" + L, new Response(file, { headers: { "Content-Type": "image/png" } })).catch(() => {}); }
+        return src;
+      }
+      return null;
+    } finally { setTimeout(done, 16); }
   }
-  const picture = (L) => { if (pics.has(L)) return Promise.resolve(pics.get(L)); if (!making.has(L)) making.set(L, draw(L).catch((e) => (console.warn("level tag", e), null)).finally(() => making.delete(L))); return making.get(L); };
+  const picture = (id) => { if (pics.has(id)) return Promise.resolve(pics.get(id)); if (!making.has(id)) making.set(id, draw(id).catch((e) => (console.warn("level tag", e), null)).finally(() => making.delete(id))); return making.get(id); };
   // an <img> that is on the page asks for its picture
   async function fill(img) {
     if (img.classList.contains("on")) return; img.onload = null;
-    const L = +img.dataset.l, src = await picture(L);
+    const L = parseInt(img.dataset.l), src = await picture(img.dataset.l);
     if (src) { img.src = src; img.classList.add("on"); }
     else if (img.parentElement) img.parentElement.outerHTML = `<span class="lvb k${typeof lvKind === "function" ? lvKind(L) : 1}">Lv ${L}</span>`;   // a very old phone
   }
   const EMPTY = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='296' height='116'/%3E";
-  function html(level) {
-    const L = Math.min(100, Math.max(1, Math.floor(level) || 1)), src = pics.get(L);
-    return `<span class="lvtag" role="img" aria-label="Level ${L}"><img alt="" data-l="${L}" width="296" height="116" ${src ? `class="on" src="${src}"` : `src="${EMPTY}" onload="LevelTags.fill(this)"`}><i></i></span>`;
+  function tag(level, big, cls, star) {
+    const L = Math.min(100, Math.max(1, Math.floor(level) || 1)), id = L + (big ? "b" : ""), src = pics.get(id);
+    return `<span class="lvtag${cls}" role="img" aria-label="Level ${L}"><img alt="" data-l="${id}" width="296" height="116" ${src ? `class="on" src="${src}"` : `src="${EMPTY}" onload="LevelTags.fill(this)"`}>${star}</span>`;
   }
+  const html = (level, big) => tag(level, big, "", "<i></i>");   // the profile (and big: the level page), with a small sparkle
+  const small = (level) => tag(level, false, " sm", "");        // beside a name; it stands still (a list or a live has many of them)
 
   const st = document.createElement("style"); st.textContent = `
-.lvtag{position:relative;display:inline-block;direction:ltr;width:var(--lw,96px);line-height:0;vertical-align:middle}
-.lvtag img{display:block;width:100%;height:auto;aspect-ratio:2.96/1.16;margin:0;border:0;border-radius:0;background:none;opacity:0;transition:opacity .25s}.lvtag img.on{opacity:1}
+.lvtag{position:relative;display:inline-block;flex:none;direction:ltr;width:var(--lw,58px);line-height:0;vertical-align:middle}
+.lvtag.sm{--lw:54px}.smsg .lvtag.sm,.ll-lv .lvtag.sm{--lw:46px}
+.lvtag img{display:block;width:100%;max-width:none;height:auto;aspect-ratio:2.96/1.16;margin:0;border:0;border-radius:0;background:none;opacity:0;transition:opacity .25s}.lvtag img.on{opacity:1}
 .lvtag i{position:absolute;left:12%;top:-4%;width:15%;aspect-ratio:1;background:#fff;clip-path:polygon(50% 0,56% 44%,100% 50%,56% 56%,50% 100%,44% 56%,0 50%,44% 44%);opacity:0;pointer-events:none}
 .lvtag img.on+i{animation:lvtagTw 4.2s ease-in-out .6s infinite}
 @keyframes lvtagTw{0%,62%,100%{opacity:0;transform:scale(.2) rotate(0)}76%{opacity:1;transform:scale(1.25) rotate(45deg)}88%{opacity:0;transform:scale(.4) rotate(80deg)}}
 .lv-big .lvtag{--lw:min(210px,56vw)}
 @media (prefers-reduced-motion:reduce){.lvtag img.on+i{animation:none}}`; document.head.appendChild(st);
-  return { html, fill, picture, look };
+  return { html, small, fill, picture, look };
 })();

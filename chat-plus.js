@@ -104,6 +104,7 @@
   #screen-dm > .appbar .icon-btn{width:38px;height:38px;flex:0 0 38px;border:0;border-radius:50%;background:none;color:var(--ink)}
   #screen-dm > .appbar .dm-mute{display:none}   /* (they work from the ⋯ list) */
   #screen-dm .dm-who{gap:11px;padding:2px;color:var(--ink);font-size:1rem}
+  .dm-who .dm-nl{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}.dm-nl > *{flex:none}.dm-nl > bdi{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #screen-dm .dm-who .av{width:40px;height:40px;margin:3px;box-shadow:0 0 0 2px var(--bg),0 0 0 3px color-mix(in srgb,var(--gold,#f5c95a) 60%,transparent)}
   .dm-flags{display:flex;gap:7px;color:var(--muted)}
   .dm-flags .ico{width:16px;height:16px}

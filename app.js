@@ -1076,11 +1076,12 @@ const ICO = {
 const ico = (k) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ""}</svg>`;
 const lvHtml = (x, noVf) => {
   const L = coinLevel(x), vf = noVf ? "" : vfHtml(x);   // on a profile page the ✔️ sits next to the name instead
-  if (L >= 20 && window.LevelFX) return vf + LevelFX.badge(L);   // 👑 Lv 20–100: a new look every 2 levels (levels.js)
-  return vf + `<span class="lvb k${lvKind(L)}">${L >= 90 ? "👑" : L >= 80 ? "💎" : ""}Lv ${L}</span>`;
+  return vf + lvTag(L);
 };
-// 🏷️ on a profile page: the small "LV 60" tag, every level its own (level-tags.js)
-const lvPlate = (x) => (window.LevelTags ? LevelTags.html(coinLevel(x)) : lvHtml(x, true));
+// 🏷️ beside a name, everywhere (posts, lives, chats, lists): the small "LV 60" tag, every level its own (level-tags.js)
+const lvTag = (L) => (window.LevelTags ? LevelTags.small(L) : `<span class="lvb k${lvKind(L)}">Lv ${L}</span>`);
+// 🏷️ on a profile page (and big on the level page)
+const lvPlate = (x, big) => (window.LevelTags ? LevelTags.html(coinLevel(x), big) : lvHtml(x, true));
 const ringCls = (x) => "lr" + lvKind(coinLevel(x));
 async function followCounts(id) {
   const [a, b] = await Promise.all([
@@ -3491,14 +3492,14 @@ function paintInbox(box, list) {
     const p = profileCache.get(c.id) || c.p || { name: t("guest") }, [ic, words] = msgSnip(c.last);
     const today = new Date(c.last.created_at).toDateString() === new Date().toDateString();
     return `<div class="ch-row${c.unread ? " new" : ""}" data-dm="${esc(c.id)}">${avHtml(p.name, p.avatar_url, "sm")}
-      <div class="ch-m"><div class="ch-a"><span class="ch-nm" dir="auto">${esc(p.name)}</span>${vfId(c.id)}<span class="ch-fl">${flag(p.country)}</span>${window.ChatPlus?.isMuted(c.id) ? ico("bellOff") : ""}<time>${esc(today ? shortTime(c.last.created_at) : dayWords(c.last.created_at))}</time></div>
+      <div class="ch-m"><div class="ch-a"><span class="ch-nm" dir="auto">${esc(p.name)}</span>${p.gift_coins == null ? "" : lvTag(coinLevel(p))}${vfId(c.id)}<span class="ch-fl">${flag(p.country)}</span>${window.ChatPlus?.isMuted(c.id) ? ico("bellOff") : ""}<time>${esc(today ? shortTime(c.last.created_at) : dayWords(c.last.created_at))}</time></div>
         <div class="ch-b">${c.last.sender === me.id ? `<span class="tk${c.last.read ? " rd" : ""}">${c.last.read ? "✓✓" : "✓"}</span>` : ""}${ic ? ico(ic) : ""}<span class="ch-s" dir="auto">${esc(words)}</span>${c.unread ? `<b class="ch-n">${c.unread > 99 ? "99+" : c.unread}</b>` : ""}</div></div></div>`;
   }).join("")}</div>` : `<div class="empty"><span class="big">💬</span>${esc(t("noChats"))}</div>`;
   box.querySelectorAll("[data-dm]").forEach((el) => el.addEventListener("click", () => openDm(el.dataset.dm)));
   window.Stories?.ringList(box);   // 📸 ring on the photo of people with a story
 }
 async function fillInbox(box, quiet) {
-  const same = (l) => JSON.stringify(l.map((c) => { const p = profileCache.get(c.id) || c.p; return [c.id, c.unread, c.last, p?.name, p?.avatar_url, p?.country]; }));
+  const same = (l) => JSON.stringify(l.map((c) => { const p = profileCache.get(c.id) || c.p; return [c.id, c.unread, c.last, p?.name, p?.avatar_url, p?.country, p?.gift_coins == null ? 0 : coinLevel(p)]; }));
   if (!quiet) { const c = inboxCacheGet(); if (c && c.length) { paintInbox(box, c); box._k = same(c); } else box.innerHTML = `<div class="empty">…</div>`; } // a quiet refresh keeps the old list on screen until the new one is ready
   const { data, error } = await sb.from("messages").select("*")
     .or(`sender.eq.${me.id},receiver.eq.${me.id}`).order("created_at", { ascending: false }).limit(300);
@@ -3525,7 +3526,7 @@ async function fillInbox(box, quiet) {
   const list = ids.map((id) => {
     const c = convs.get(id), p = profileCache.get(id);
     return { id, unread: c.unread, last: { sender: c.last.sender, body: c.last.body ? String(c.last.body).slice(0, 300) : "", created_at: c.last.created_at, read: !!c.last.read_at },
-      p: p ? { name: p.name, avatar_url: p.avatar_url, country: p.country } : null };
+      p: p ? { name: p.name, avatar_url: p.avatar_url, country: p.country, gift_coins: p.gift_coins } : null };
   });
   try { localStorage.setItem(inboxKey(), JSON.stringify({ at: Date.now(), list: list.slice(0, 60) })); } catch {}
   if (!box.isConnected) return;
@@ -3544,7 +3545,7 @@ async function openDm(otherId) {
   const who = known ? { ...known, id: otherId } : (await getProfile(otherId)) || { id: otherId, name: t("guest") };
   if (n !== dmOpenN) return;
   dmWith = who;
-  $("#dm-who").innerHTML = `${avHtml(dmWith.name, dmWith.avatar_url, "sm")}<span dir="auto">${esc(dmWith.name)}${vfId(dmWith.id)} ${flag(dmWith.country)}</span>`;
+  $("#dm-who").innerHTML = `${avHtml(dmWith.name, dmWith.avatar_url, "sm")}<span class="dm-nl" dir="auto"><bdi>${esc(dmWith.name)}</bdi>${dmWith.gift_coins == null ? "" : lvTag(coinLevel(dmWith))}${vfId(dmWith.id)} ${flag(dmWith.country)}</span>`;
   $("#dm-list").innerHTML = `<div class="empty">…</div>`;
   $("#dm-input").value = "";
   show("screen-dm");

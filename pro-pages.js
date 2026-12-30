@@ -901,7 +901,7 @@
   && .pf2.pp .glass .n{position:absolute;top:-4px;inset-inline-end:-5px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:#ff4d68;color:#fff;font-size:11.5px;font-weight:700;line-height:18px;text-align:center}&& .pf2.pp .glass .n[hidden]{display:none}
   && .pf2.pp .glass.pp-coin{display:flex;align-items:center;gap:7px;width:auto;padding:0 14px;border-radius:20px;color:#ffe9b8;font-size:14px;font-weight:700}&& .pf2.pp .glass.pp-coin .pp-i{width:18px;height:18px;color:#ecd092}
   && .pf2.pp .pf2-head{padding:0 8px;text-align:center}
-  && .pf2.pp .pf2-av{display:block;width:104px;height:104px;margin:calc(var(--h) * (var(--ph) - 1) - 52px) auto 0;padding:0}&& .pf2.pp .pf2-av.vfp{width:78px;height:78px;margin-top:calc(var(--h) * (var(--ph) - 1) - 39px)}
+  && .pf2.pp .pf2-av{display:block;width:104px;height:104px;margin:calc(var(--h) * (var(--ph) - 1) - 52px) auto 0;padding:0}&& .pf2.pp .pf2-av.vfp{width:62px;height:62px;margin-top:calc(var(--h) * (var(--ph) - 1) - 31px)}&& .pf2.pp .pf2-av.vfp .av.lg{font-size:26px}&& .pf2.pp .pf2-av.vfp .pf2-cam{bottom:-14px;inset-inline-end:-16px}
   && .pf2.pp .pf2-av::before{display:none}
   && .pf2.pp .pf2-av .av.lg{border:0;box-shadow:0 0 0 4px var(--pbg),0 0 0 5.5px var(--gem)}&& .pf2.pp .pf2-av.vfp .av.lg{box-shadow:none}
   && .pf2.pp .pf2-av:is(.st-new,.st-seen)::before{display:block;inset:-7px;animation:none}&& .pf2.pp .pf2-av:is(.st-new,.st-seen) .av.lg{box-shadow:0 0 0 4px var(--pbg)}

@@ -230,12 +230,13 @@
   /* ---------- draw a frame around an avatar ---------- */
   function overlay(host, av, code, isLive) {
     let ov = host.querySelector(":scope > .vfx");
-    if (!code) { if (ov) { ov.remove(); host.classList.remove("vfj", "vfp"); host.style.marginBottom = ""; } return; }
+    if (!code) { if (ov) { ov.remove(); host.classList.remove("vfs", "vfj", "vfp"); host.style.marginBottom = ""; } return; }
     // ⚡ already there with the same frame: nothing to do (measuring the page on every change made phones slow)
     if (ov && ov.dataset.code === code) { if (ov.dataset.w !== String(av.offsetWidth)) place(ov, av); return; }
     ov?.remove();
     const prof = host.classList.contains("pf2-av"); if (prof) host.classList.add("vfp");   // on a profile the photo and its frame are a little smaller together
     const jewel = isJewel(code), big = prof || av.offsetWidth >= 80;
+    host.classList.toggle("vfs", !prof && !host.classList.contains("vf-host"));   // everywhere but the shop's big preview: 20% smaller, the photo together with its frame (the owner's wish, v185)
     host.classList.toggle("vfj", jewel && !big);   // jewel frames are large: a small photo gets a little smaller, so the name beside it stays free
     ov = document.createElement("span"); ov.className = "vfx"; ov.dataset.code = code; ov.setAttribute("aria-hidden", "true");
     if (getComputedStyle(host).position === "static") host.style.position = "relative";
@@ -466,9 +467,10 @@
 .vf-panel h2{margin:0;font-size:16px;font-weight:900;display:flex;justify-content:space-between;align-items:center;color:#f5d98a}
 .vf-panel h2 span{font-size:13px;color:#ffb23f}
 .vf-panel h3{margin:4px 0 0;font-size:14px;font-weight:800;color:#f5d98a}
-.vfj > .av{transform:scale(.84)}
-.pf2-av.vfp{width:78px;height:78px}
-.post-h.vfj > .av,.cm2-av.vfj > .av{transform:scale(.68)}
+.vfs > .av{transform:scale(.8)}
+.vfj > .av{transform:scale(.672)}
+.pf2-av.vfp{width:62px;height:62px}
+.post-h.vfj > .av,.cm2-av.vfj > .av{transform:scale(.544)}
 .vf-page{display:flex;flex-direction:column;gap:12px}
 .vf-page[hidden],.vf-colbox[hidden]{display:none}
 .vf-colbox{display:grid;gap:12px}

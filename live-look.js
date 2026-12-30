@@ -38,7 +38,7 @@
   .ll-card .ll-av .av{width:44px;height:44px;border-radius:12px;font-size:1rem}
   .ll-card .s-title .t{font-size:.98rem}
   .ll-card .s-sub .tg{background:rgba(255,255,255,.14)}
-  .ll-card .s-sub .tg.ll-lv{background:#22c55e;color:#04210f}
+  .ll-card .s-sub .tg.ll-lv{background:none;padding:0;line-height:0}
   .ll-card .s-sub .tg.ll-id{background:none;padding:0;font-weight:800;opacity:.9}
   .ll-card .s-sub .tg.live{display:none}
   #screen-room .s-follow{border-radius:12px;padding:0;width:44px;height:38px;display:grid;place-items:center;font-size:0;background:#3b82f6;color:#fff;flex:0 0 auto}
@@ -236,7 +236,7 @@
     tags.querySelectorAll(".ll-lv,.ll-id").forEach((x) => x.remove());
     const { lv, pid } = headInfo;
     const nice = pid && window.PeopleSearch?.niceTier(pid);
-    tags.insertAdjacentHTML("afterbegin", `${!lv ? "" : lv >= 25 && window.LevelMark ? `<span class="tg ll-lv num">${LevelMark.html(lv)}</span>` : `<span class="tg ll-lv">Lv.${lv}</span>`}${pid ? `<span class="tg ll-id">${nice ? PeopleSearch.idBadge(pid) : `ID:${esc(String(pid))}`}</span>` : ""}`);
+    tags.insertAdjacentHTML("afterbegin", `${lv ? `<span class="tg ll-lv">${lvTag(lv)}</span>` : ""}${pid ? `<span class="tg ll-id">${nice ? PeopleSearch.idBadge(pid) : `ID:${esc(String(pid))}`}</span>` : ""}`);
   }
   async function header() {
     build();
@@ -326,8 +326,8 @@
     if (!p?.identity) return;
     let i; try { i = await infoOf(p.identity); } catch { return; }
     const nm = div.querySelector(".who"); if (!nm) return;
-    // the level in the colour it has everywhere in the app (bronze, silver, gold…)
-    if (i.lv && !nm.querySelector(".ll-lvp,.lvn")) nm.insertAdjacentHTML("afterbegin", i.lv >= 25 && window.LevelMark ? LevelMark.html(i.lv) + " " : `<span class="lvb k${lvKind(i.lv)} ll-lvp">Lv.${i.lv}</span>`);
+    // the same small level tag as everywhere in the app (level-tags.js)
+    if (i.lv && !nm.querySelector(".lvtag,.lvb")) nm.insertAdjacentHTML("afterbegin", lvTag(i.lv));
     const nice = i.pid && window.PeopleSearch?.niceTier(i.pid);
     if (nice) nm.insertAdjacentHTML("beforeend", ` ${PeopleSearch.idBadge(i.pid)}`);
     if (i.vip || nice) div.classList.add("vip");
