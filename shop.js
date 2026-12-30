@@ -100,6 +100,7 @@
   }
   const watch = new MutationObserver(() => { if (!page) return; grabSheet(); if (tab === "frames") grabFrames(); });
 
+  const coinsNow = () => { const w = Keep.get("wallet", 60); return w ? Number(w.coins || 0).toLocaleString("en-US") : "…"; };
   async function balance() {
     try { const w = typeof loadWallet === "function" ? await loadWallet() : null; const el = page?.querySelector(".sh-bal b"); if (el && w) el.textContent = Number(w.coins || 0).toLocaleString("en-US"); } catch {}
   }
@@ -122,7 +123,7 @@
     if (!page) {
       page = document.createElement("div"); page.id = "lt-shop"; page.setAttribute("role", "dialog");
       page.innerHTML = `<div class="sh-top"><button type="button" class="sh-back" aria-label="back">${ic("back")}</button><h1>🛒 ${esc(t("sh_title"))}</h1>
-          <span class="sh-bal"><i></i><b>…</b></span></div>
+          <span class="sh-bal"><i></i><b>${coinsNow()}</b></span></div>
         <nav class="sh-tabs">${tabs.map(([id, w]) => `<button type="button" data-t="${id}">${ic(id)}${esc(t(w))}</button>`).join("")}</nav>
         <div class="sh-body"></div>`;
       document.body.appendChild(page);

@@ -200,8 +200,8 @@
 
   // 😍 S.reacts: message id → { person: [emoji, emoji…] } — a person can now put several (update-53)
   const asList = (v) => (Array.isArray(v) ? v : v ? [v] : []).filter((e) => EMO.includes(e));
-  function paintReacts(mid) {
-    const div = document.querySelector(`#dm-list .dmsg[data-mid="${mid}"]`); if (!div) return;
+  function paintReacts(mid, row) {   // (row: a message that is not on the page yet)
+    const div = row || document.querySelector(`#dm-list .dmsg[data-mid="${mid}"]`); if (!div) return;
     let rx = div.querySelector(".rx");
     const r = S.reacts.get(Number(mid)) || {};
     const count = new Map(), mineSet = new Set(asList(r[me.id]));
@@ -231,8 +231,24 @@
   }
   async function loadSeen() {
     if (!S.other) return;
-    try { const { data } = await sb.rpc("last_seen_of", { p_user: S.other }); S.seenAt = data || null; } catch {}
+    const other = S.other;
+    try { const { data, error } = await sb.rpc("last_seen_of", { p_user: other }); if (S.other !== other) return; if (!error) { S.seenAt = data || null; seenKept(other, S.seenAt); } } catch {}
     paintStatus();
+  }
+  // ⚡ "last seen" and the reactions as they were last time: they are there the moment a chat opens
+  const rxKept = new Map();   // person → the reactions in our chat (only while the app is open)
+  function seenKept(id, v) {
+    const o = Keep.get("seen", 60) || {};
+    if (v === undefined) return o[id] || null;
+    if (o[id] === v) return;
+    delete o[id]; o[id] = v; const k = Object.keys(o); if (k.length > 100) delete o[k[0]];
+    Keep.set("seen", o);
+  }
+  // the answer of the server for these messages takes the place of what we knew about them
+  function takeReacts(map, ids, rows) {
+    const now = new Map();
+    (rows || []).forEach((r) => { const o = now.get(r.message_id) || {}; o[r.user_id] = [...asList(o[r.user_id]), r.emoji]; now.set(r.message_id, o); });
+    ids.forEach((id) => { if (now.has(id)) map.set(id, now.get(id)); else map.delete(id); });
   }
   function replyBar() {
     let bar = document.getElementById("cp-rbar");
@@ -339,7 +355,7 @@
       div.addEventListener("touchstart", start, { passive: true });
       ["touchend", "touchmove", "touchcancel"].forEach((ev) => div.addEventListener(ev, stop, { passive: true }));
       div.addEventListener("contextmenu", (e) => { e.preventDefault(); ChatPlus.menu(m); });
-      if (S.reacts.has(m.id)) paintReacts(m.id);
+      if (S.reacts.has(m.id)) paintReacts(m.id, div);
     },
     menu(m) {
       const myR = asList((S.reacts.get(m.id) || {})[me.id]);
@@ -363,7 +379,8 @@
     // a chat opened (before its messages are drawn)
     open(otherId) {
       ChatPlus.close();
-      S.other = otherId; S.byId = new Map(); S.reacts = new Map(); S.replyTo = null; S.typingT = 0; S.seenAt = null;
+      if (!rxKept.has(otherId)) { rxKept.set(otherId, new Map()); if (rxKept.size > 30) rxKept.delete(rxKept.keys().next().value); }
+      S.other = otherId; S.byId = new Map(); S.reacts = rxKept.get(otherId); S.replyTo = null; S.typingT = 0; S.seenAt = seenKept(otherId);
       // name + a small line under it (online / last seen / typing…)
       const who = document.getElementById("dm-who");
       const nm = who?.querySelector(":scope > span:last-child");
@@ -386,7 +403,7 @@
         })
         .on("broadcast", { event: "del" }, (p) => { const mid = Number(p.payload?.mid); if (mid && S.byId.get(mid)?.sender === S.other) removeMsg(mid); })
         .subscribe();
-      loadSeen();
+      paintStatus(); loadSeen();
       S.stTimer = setInterval(loadSeen, 30e3);
       const inp = document.getElementById("dm-input");
       if (inp && !inp._cpTyping) {
@@ -406,13 +423,21 @@
     },
     // its messages are on the screen now: get the reactions
     async loaded(msgs) {
-      const ids = (msgs || []).map((m) => m.id);
+      const ids = (msgs || []).map((m) => m.id).slice(-300);
       if (!ids.length) return;
       const other = S.other;
-      const { data } = await sb.from("message_reactions").select("message_id,user_id,emoji").in("message_id", ids.slice(-300));
-      if (other !== S.other) return;
-      (data || []).forEach((r) => { const o = S.reacts.get(r.message_id) || {}; o[r.user_id] = [...asList(o[r.user_id]), r.emoji]; S.reacts.set(r.message_id, o); });
-      [...S.reacts.keys()].forEach(paintReacts);
+      const { data, error } = await sb.from("message_reactions").select("message_id,user_id,emoji").in("message_id", ids);
+      if (error || other !== S.other) return;
+      const was = new Set(S.reacts.keys());
+      takeReacts(S.reacts, ids, data);
+      new Set([...was, ...S.reacts.keys()]).forEach((id) => paintReacts(id));
+    },
+    // the chat list was read: the reactions of its messages are got ready too, before any chat opens
+    async seed(msgs) {
+      const by = new Map(); (msgs || []).forEach((m) => { const o = m.sender === me.id ? m.receiver : m.sender; if (!by.has(o)) by.set(o, []); by.get(o).push(m.id); });
+      const ids = [...by.values()].flat(); if (!ids.length) return;
+      const { data, error } = await sb.from("message_reactions").select("message_id,user_id,emoji").in("message_id", ids); if (error) return;
+      for (const [o, list] of [...by].slice(0, 30)) { if (o === S.other) continue; const map = rxKept.get(o) || new Map(); takeReacts(map, list, data); rxKept.set(o, map); }
     },
     close() {
       if (S.chan) { try { sb.removeChannel(S.chan); } catch {} S.chan = null; }

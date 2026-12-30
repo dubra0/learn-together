@@ -213,7 +213,7 @@
       const { data, error } = await sb.from("post_comments").insert(row).select().single();
       if (error) { inp.value = body; return toast(t("error") + error.message); }
       if (data.parent_id) open.add(data.parent_id);
-      rows.push(data); replyTo = null; bar(); draw();
+      if (!rows.some((c) => c.id === data.id)) rows.push(data); cmSaved.set(postId, rows); replyTo = null; bar(); draw();
       setCommentCount(post, (post.comment_count || 0) + 1);
       document.querySelector(`#cm-list [data-cid="${data.id}"]`)?.scrollIntoView({ block: "nearest" });
     });
@@ -228,7 +228,7 @@
         const { error } = await sb.from("post_comments").delete().eq("id", id);
         if (error) return toast(t("error") + error.message);
         const gone = rows.filter((c) => c.id === id || c.parent_id === id).length;
-        rows = rows.filter((c) => c.id !== id && c.parent_id !== id); draw();
+        rows = rows.filter((c) => c.id !== id && c.parent_id !== id); cmSaved.set(postId, rows); draw();
         setCommentCount(post, Math.max(0, (post.comment_count || 0) - gone));
         return;
       }
@@ -252,9 +252,26 @@
     // ⚡ comments opened before show at once; the newest ones come in quietly behind them
     const hit = cmSaved.get(postId);
     if (hit) { rows = hit.filter((c) => !blocked.has(c.user_id)); draw(); }
-    const { data, error } = await sb.from("post_comments").select("*").eq("post_id", postId).order("created_at", { ascending: false }).limit(300);   // the newest 300
+    else if (!post.comment_count) draw();   // nobody wrote yet: said at once
+    const list = document.getElementById("cm-list"), was = hit || !post.comment_count ? JSON.stringify(rows) : "";
+    const { got, error } = await askComments(postId);
     if (error && hit) return;
-    if (error) { const l = document.getElementById("cm-list"); if (l) showNetFail(l, error, () => openComments(postId)); return; }   // not "no comments yet"
+    if (error) { if (list?.isConnected) showNetFail(list, error, () => openComments(postId)); return; }   // not "no comments yet"
+    if (!list?.isConnected || document.getElementById("cm-list") !== list) return;   // closed, or other comments are open now
+    if (JSON.stringify(got) === was && JSON.stringify(rows) === was) return;   // the same as on the screen
+    rows = [...got, ...rows.filter((c) => c.user_id === me.id && !hit?.some((x) => x.id === c.id) && !got.some((x) => x.id === c.id))];   // (what I wrote while waiting stays)
+    cmSaved.set(postId, rows); draw();
+  }
+  // ⚡ the comments of a post, with their people and my ❤️, kept in memory. Asked for quietly when a post has been looked at for a
+  // moment (app.js registerView), so they are there the moment 💬 is tapped
+  const cmAsk = new Map();
+  function askComments(postId) {
+    if (!cmAsk.has(postId)) cmAsk.set(postId, readComments(postId).finally(() => cmAsk.delete(postId)));
+    return cmAsk.get(postId);
+  }
+  async function readComments(postId) {
+    const { data, error } = await sb.from("post_comments").select("*").eq("post_id", postId).order("created_at", { ascending: false }).limit(300);   // the newest 300
+    if (error) return { error };
     const got = (data || []).reverse().filter((c) => !blocked.has(c.user_id));
     const missing = [...new Set(got.map((c) => c.user_id))].filter((id) => !profileCache.has(id));
     // the people and my ❤️ are asked for at the same time (before: one after the other)
@@ -264,10 +281,9 @@
     ]);
     (who.data || []).forEach((p) => profileCache.set(p.id, p));
     (liked.data || []).forEach((x) => cLiked.add(x.comment_id));
-    rows = got;
-    cmSaved.delete(postId); cmSaved.set(postId, rows);
+    cmSaved.delete(postId); cmSaved.set(postId, got);
     if (cmSaved.size > 30) cmSaved.delete(cmSaved.keys().next().value);
-    draw();
+    return { got };
   }
   const cmSaved = new Map();   // post → its comments (only in memory)
 
@@ -281,6 +297,7 @@
   }
 
   window.FeedPlus = {
+    warmComments(id) { if (feedCache.get(id)?.comment_count && !cmSaved.has(id) && !slowNet) askComments(id).catch(() => {}); },
     hydrate: (posts) => hydrate(posts.map((p) => p.id)),
     // extra buttons on the right side of a full-screen post
     railHtml: (post) => `<button type="button" class="rail-btn${reposted.has(post.id) ? " fp-on" : ""}" data-frepost="${post.id}"><span>🔁</span><span>${post.repost_count || 0}</span></button>

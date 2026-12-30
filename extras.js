@@ -232,15 +232,19 @@
     }));
   }
   // the two special chat cards: 🎙️ live invite and 🎁 gift
+  const livesOver = new Set();
   function chatCard(div, m, mine, tm) {
     const body = String(m.body || "");
     let x = /^\[live:([0-9a-f-]{36})\]$/i.exec(body);
     if (x) {
       const roomId = x[1];
       div.innerHTML = `<div class="b"><div class="x-card"><span class="ic">${ico("live")}</span><span><b>${esc(mine ? L("بانگهێشتت کرد بۆ لایڤ", "You invited them to a live", "دعوتهم إلى بث") : L("بانگهێشتت کرا بۆ لایڤ", "You're invited to a live", "تمت دعوتك إلى بث"))}</b><small class="x-rt">…</small></span></div>${tm}</div>`;
+      const ended = L("ئەم لایڤە تەواو بووە", "This live has ended", "انتهى هذا البث"), over = () => { const s = div.querySelector(".x-rt"); if (s) s.textContent = ended; div.querySelector(".x-card")?.addEventListener("click", () => toast(ended)); };
+      if (livesOver.has(roomId)) { over(); return true; }   // (a live that is over stays over: nothing to ask)
       sb.from("rooms").select("*").eq("id", roomId).maybeSingle().then(({ data: r }) => {
         const s = div.querySelector(".x-rt"); if (!s) return;
-        s.textContent = r ? (r.is_live ? `${r.title || ""} · ${L("ئێستا بچۆ ژوورەوە ›", "join now ›", "انضم الآن ›")}` : L("ئەم لایڤە تەواو بووە", "This live has ended", "انتهى هذا البث")) : "—";
+        if (r && !r.is_live) { livesOver.add(roomId); return over(); }
+        s.textContent = r ? `${r.title || ""} · ${L("ئێستا بچۆ ژوورەوە ›", "join now ›", "انضم الآن ›")}` : "—";
         div.querySelector(".x-card")?.addEventListener("click", async () => {
           if (!r || !r.is_live) return toast(L("ئەم لایڤە تەواو بووە", "This live has ended", "انتهى هذا البث"));
           if (r.locked && r.host_id !== me.id && window.RoomsPlus) { const code = await RoomsPlus.askCode(r); if (code) joinRoom(r, code); return; }
@@ -299,6 +303,13 @@
   async function dmOpen() {
     applyBg();
     try { vanishOn = localStorage.getItem(vanKey()) === "1"; } catch { vanishOn = false; }
+    const form = $id("dm-form");
+    if (form && !$id("x-gift-btn")) {
+      const b = document.createElement("button"); b.type = "button"; b.id = "x-gift-btn"; b.className = "dm-ic"; b.innerHTML = ico("gift"); b.title = t("gifts"); b.setAttribute("aria-label", b.title);
+      b.addEventListener("click", openChatGift);
+      $id("dm-photo").before(b);
+    }
+    paintVanish();
     const hd = document.querySelector("#screen-dm > .appbar");
     const ok = await hasV53();
     if (hd && ok && !$id("x-van-btn")) {
@@ -313,30 +324,37 @@
     }
     if (!ok) vanishOn = false;
     paintVanish();
-    const form = $id("dm-form");
-    if (form && !$id("x-gift-btn")) {
-      const b = document.createElement("button"); b.type = "button"; b.id = "x-gift-btn"; b.className = "dm-ic"; b.innerHTML = ico("gift"); b.title = t("gifts"); b.setAttribute("aria-label", b.title);
-      b.addEventListener("click", openChatGift);
-      $id("dm-photo").before(b);
-    }
   }
 
   /* =================================================================
      👤 PROFILE: 💞 CP
      ================================================================= */
+  // ⚡ what was here last time shows together with the page (the couple box used to push the page down a moment later)
   async function profileExtras(root, p, isMe) {
-    if (!root || !p?.id || !(await hasV53())) return;
+    if (!root || !p?.id) return;
+    const kept = v53 === false ? null : isMe ? Keep.get("cp") : pfMemo.get(p.id)?.cp, known = kept ? JSON.stringify(kept) : "";
+    if (kept) drawCp(root, p, isMe, kept);
+    if (!(await hasV53())) return;
+    let failed = false; const bad = (v) => () => { failed = true; return v; };
     const [cp, inbox] = await Promise.all([
-      sb.rpc("cp_of", { p_user: p.id }).then((r) => (Array.isArray(r.data) ? r.data[0] : r.data) || null, () => null),
-      isMe ? sb.rpc("cp_inbox").then((r) => r.data || [], () => []) : Promise.resolve([]),
+      sb.rpc("cp_of", { p_user: p.id }).then((r) => { if (r.error) failed = true; return (Array.isArray(r.data) ? r.data[0] : r.data) || null; }, bad(null)),
+      isMe ? sb.rpc("cp_inbox").then((r) => { if (r.error) failed = true; return r.data || []; }, bad([])) : Promise.resolve([]),
     ]);
-    if (root._p !== p) return;
+    if (failed && kept) return;   // 📶 no answer: what is on the page stays
+    const one = (id, q) => ({ id, name: q?.name || t("guest"), avatar_url: q?.avatar_url || null });
+    const other = cp?.partner ? one(cp.partner, await getProfile(cp.partner)) : null;
+    if (inbox.length) await loadProfiles(inbox.map((r) => r.from_id));
+    const now = { cp: cp?.partner ? { partner: cp.partner, since: cp.since } : null, other, asks: inbox.map((r) => one(r.from_id, profileCache.get(r.from_id))) };
+    if (!failed) { if (isMe) Keep.set("cp", now); else pfMemo.put(p.id, { cp: now }); }
+    if (root._p !== p || (known && known === JSON.stringify(now) && root.querySelector(".pf2-head"))) return;
+    drawCp(root, p, isMe, now);
+  }
+  function drawCp(root, p, isMe, { cp, other, asks }) {
     root.querySelectorAll(".x-cp").forEach((x) => x.remove());
     const head = root.querySelector(".pf2-head"); if (!head) return;
     let html = "";
     // 💞 their couple
     if (cp?.partner) {
-      const other = (await getProfile(cp.partner)) || { id: cp.partner, name: t("guest") };
       const days = Math.max(1, Math.floor((Date.now() - new Date(cp.since).getTime()) / 864e5) + 1);
       html += `<div class="x-cp"><div class="pair">${avHtml(p.name, p.avatar_url, "md")}<span class="hrt">💞</span><span data-xcpo>${avHtml(other.name, other.avatar_url, "md")}</span></div>
         <b dir="auto">${esc(p.name || "")} & ${esc(other.name || "")}</b><small>${esc(L(`جووتی CP · ${days} ڕۆژ پێکەوە`, `CP couple · ${days} days together`, `ثنائي CP · ${days} يوم معاً`))}</small>
@@ -346,15 +364,15 @@
         <div class="acts"><button class="btn" type="button" data-xcp="ask">💍 ${esc(L("داواکاریی CP", "Ask for CP", "طلب CP"))} · ${esc(coinTag(cpPrice()))}</button></div></div>`;
     }
     // 💌 requests waiting for me
-    if (isMe && inbox.length) {
-      const ids = inbox.map((r) => r.from_id);
-      await loadProfiles(ids);
-      html += inbox.map((r) => { const o = profileCache.get(r.from_id) || { name: t("guest") };
-        return `<div class="x-cp"><div class="pair">${avHtml(o.name, o.avatar_url, "md")}<span class="hrt">💍</span></div><b dir="auto">${esc(L(`${o.name} داوای CP ی لێکردوویت`, `${o.name} asked you to be a CP couple`, `${o.name} طلب منك CP`))}</b>
-          <div class="acts"><button class="btn" type="button" data-xcpy="${esc(r.from_id)}">💞 ${esc(L("قبووڵ", "Accept", "قبول"))}</button><button class="btn ghost" type="button" data-xcpn="${esc(r.from_id)}">${esc(L("نا", "No", "لا"))}</button></div></div>`; }).join("");
+    if (isMe && asks.length) {
+      html += asks.map((o) => `<div class="x-cp"><div class="pair">${avHtml(o.name, o.avatar_url, "md")}<span class="hrt">💍</span></div><b dir="auto">${esc(L(`${o.name} داوای CP ی لێکردوویت`, `${o.name} asked you to be a CP couple`, `${o.name} طلب منك CP`))}</b>
+          <div class="acts"><button class="btn" type="button" data-xcpy="${esc(o.id)}">💞 ${esc(L("قبووڵ", "Accept", "قبول"))}</button><button class="btn ghost" type="button" data-xcpn="${esc(o.id)}">${esc(L("نا", "No", "لا"))}</button></div></div>`).join("");
     }
     if (!html) return;
     head.insertAdjacentHTML("afterend", html);
+    wireCp(root, p, isMe, cp);
+  }
+  function wireCp(root, p, isMe, cp) {
     root.querySelector("[data-xcpo]")?.addEventListener("click", () => openProfilePage(cp.partner));
     root.querySelector('[data-xcp="ask"]')?.addEventListener("click", async (e) => {
       const btn = e.currentTarget;

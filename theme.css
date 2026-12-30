@@ -356,8 +356,16 @@ html[dir="rtl"] .entry{border-radius:999px 0 0 999px;padding:5px 8px 5px 16px;an
 #top-streak{display:none}  /* the streak is shown in the hello row of the rooms tab */
 
 /* ---------- toast + small things ---------- */
-#toast{border-radius:18px;z-index:300}   /* above the story / editor screens, so their messages can be seen */
-#toast button{background:var(--brand);color:var(--brand-ink)}
+/* as wide as the phone when it has a button or a long text (before: half the phone, so the words stood under each other) */
+#toast{left:12px;right:12px;width:fit-content;max-width:460px;margin-inline:auto;transform:translateY(calc(-100% - 80px));padding:12px 18px;gap:12px;
+  border-radius:20px;border:1px solid rgba(243,206,120,.6);background:linear-gradient(135deg,#2d200f,#171008);color:#fff4d8;font-size:.95rem;font-weight:600;line-height:1.45;
+  box-shadow:0 14px 36px rgba(20,10,0,.36);transition:transform .3s cubic-bezier(.2,.9,.3,1.1);
+  z-index:300}   /* above the story / editor screens, so their messages can be seen */
+#toast.show{transform:none}
+#toast.act{width:auto;padding:10px 12px;gap:10px;font-size:.88rem;line-height:1.4}
+#toast .tx{flex:1;min-width:0;overflow-wrap:anywhere}
+#toast .av{flex:none;box-shadow:0 0 0 2px #e9c36a}
+#toast button{flex:none;white-space:nowrap;min-height:42px;padding:0 14px;border-radius:14px;background:linear-gradient(135deg,#f8dd93,#d9a441);color:#2a1800;font:inherit;font-size:.92rem;font-weight:800}
 code{background:var(--soft)}
 #net-bar{background:linear-gradient(90deg,transparent,#2fd1b3,#ffb23f,transparent)!important;background-size:50% 100%!important;background-repeat:no-repeat!important}
 

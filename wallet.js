@@ -196,6 +196,7 @@ async function loadWallet() {
   W.err = error || null;
   if (error) { console.warn("wallet", error); return null; }
   W.wallet = Array.isArray(data) ? data[0] : null;
+  if (W.wallet) Keep.set("wallet", W.wallet);   // ⚡ next time the balance is there at once
   return W.wallet;
 }
 async function loadCatalog() {
@@ -474,26 +475,56 @@ const wWait = setInterval(() => { if (typeof sb !== "undefined" && sb && typeof 
 /* =====================================================================
    💰 Wallet screen
    ===================================================================== */
+let walletTurn = 0;
+const walletRows = () => Promise.all([
+  sb.from("wallet_tx").select("kind,coins,diamonds,ref,created_at").order("created_at", { ascending: false }).limit(30),
+  sb.from("withdrawals").select("*").order("created_at", { ascending: false }).limit(10),
+  sb.from("wallet_settings").select("min_withdraw_usd").eq("id", 1).maybeSingle(),
+]);
+// (called quietly a few seconds after the app opens: even the first opening of the wallet does not have to wait)
+async function walletWarm() {
+  if (!W.wallet && !Keep.get("wallet", 60)) loadWallet().catch(() => {});
+  if (!Keep.get("mypid", 60)) sb.rpc("public_id_of", { p_user: me.id }).then(({ data }) => { if (data) Keep.set("mypid", String(data)); }, () => {});
+  if (Keep.get("walletpage", 60)) return;
+  const [tx, wd, st] = await walletRows();
+  if (!tx.error && !wd.error) Keep.set("walletpage", [{ data: tx.data }, { data: wd.data }, { data: st?.data }]);
+}
 async function openWallet() {
-  if (!W.wallet) openSheet(`<h1>💰 ${esc(t("w_wallet"))}</h1><div class="empty">…</div>`); // show something right away
-  const [, tx, wd, st] = await Promise.all([ // everything at once, not one after another
-    loadWallet(),
-    sb.from("wallet_tx").select("kind,coins,diamonds,ref,created_at").order("created_at", { ascending: false }).limit(30),
-    sb.from("withdrawals").select("*").order("created_at", { ascending: false }).limit(10),
-    sb.from("wallet_settings").select("min_withdraw_usd").eq("id", 1).maybeSingle(),
-  ]);
+  // ⚡ the page as it was last time is there at once; the server's answer takes its place only when something is different
+  const turn = ++walletTurn, last = Keep.get("walletpage", 60), bal = W.wallet || Keep.get("wallet", 60), sig = (w, a) => JSON.stringify([w, a]);
+  let shown = "";
+  if (last && bal) { W.wallet = bal; shown = sig(bal, last); drawWallet(...last); }
+  else if (!W.wallet && !walletHost()) openSheet(`<h1>💰 ${esc(t("w_wallet"))}</h1><div class="empty">…</div>`); // show something right away
+  const [w0, [tx, wd, st]] = await Promise.all([loadWallet(), walletRows()]); // everything at once, not one after another
+  if (turn !== walletTurn) return;   // opened again meanwhile
   // 💰 the balance could not be loaded: never show "0 coins" (people would think their money is gone)
   if (!W.wallet && W.err) {
-    openSheet(`<h1>💰 ${esc(t("w_wallet"))}</h1><div class="w-fail"></div>`);
+    const html = `<h1>💰 ${esc(t("w_wallet"))}</h1><div class="w-fail"></div>`, h = walletHost(); if (h) h.innerHTML = html; else openSheet(html);
     return showNetFail(document.querySelector(".w-fail"), W.err, openWallet);
   }
+  if (shown && (!w0 || tx.error || wd.error)) return;   // 📶 no answer: the page from before stays
+  const now = [{ data: tx.data }, { data: wd.data }, { data: st?.data }];
+  if (w0 && !tx.error && !wd.error) Keep.set("walletpage", now);
+  if (shown === sig(W.wallet, now)) return;
+  if (shown) {
+    const page = document.querySelector(".w-bal")?.parentElement; if (!page?.isConnected || page.closest("[hidden]")) return;   // closed meanwhile
+    const f = document.activeElement;
+    if ((f && /^(INPUT|SELECT)$/.test(f.tagName) && page.contains(f)) || page.querySelector(".w-idup .done") || [...page.querySelectorAll("#w-conv,#w-amt,#w-acc")].some((i) => i.value)) return;   // somebody is typing: nothing moves under the fingers
+  }
+  drawWallet(...now);
+}
+// the shop, when it is open at its coins or withdraw part: the wallet is drawn right in it
+const walletHost = () => document.querySelector('#lt-shop[data-tab="coins"] > .sh-body, #lt-shop[data-tab="cash"] > .sh-body');
+function drawWallet(tx, wd, st) {
+  // (already on the screen: only its content changes, the page stays where it is)
+  const at = walletHost() || document.querySelector(".w-bal")?.parentElement, put = (html) => { if (at?.isConnected && !at.closest("[hidden]")) at.innerHTML = html; else openSheet(html); };
   const w = W.wallet || { coins: 0, diamonds: 0, held: 0, withdrawable: 0, usd_per_1000: 0.99, withdraw_fee: 0.03, min_withdraw: 5000, hold_days: 0, payout_methods: ["fib", "zaincash", "fastpay"] };
   const fee = Number(w.withdraw_fee) * 100;
   const minUsd = Number(st?.data?.min_withdraw_usd ?? 100);
   const readyUsd = toUsd(w.withdrawable), allUsd = toUsd(w.diamonds);
   const idReq = (wd.data || []).find((r) => r.status === "id_needed");   // 🪪 the admin asked me for an ID
   const day = (s) => new Date(s).toLocaleDateString(uiLang, { day: "numeric", month: "short" });
-  openSheet(`<h1>💰 ${esc(t("w_wallet"))}</h1>
+  put(`<h1>💰 ${esc(t("w_wallet"))}</h1>
     <div class="w-bal">
       <div class="c" data-ws="coins"><span>🪙 ${esc(t("w_coins"))}</span><b>${fmtN(w.coins)}</b></div>
       <div class="d" data-ws="cash"><span>💵 ${esc(t("w_earn"))}</span><b>${fmtUsd(allUsd)}</b>
@@ -511,7 +542,7 @@ async function openWallet() {
       </div>
       <button type="button" class="btn block" id="w-idsend">${esc(t("w_idSend"))}</button></div>` : ""}
     ${window.AppleIAP?.available() ? `<div id="iap-box" data-ws="coins"></div>` : ""}
-    <div class="w-id" data-ws="coins"><span>🪪</span><code id="w-pid">…</code><button type="button" class="btn sm" id="w-copy">📋 ${esc(t("w_copyId"))}</button></div>
+    <div class="w-id" data-ws="coins"><span>🪪</span><code id="w-pid">${esc(Keep.get("mypid", 60) || "…")}</code><button type="button" class="btn sm" id="w-copy">📋 ${esc(t("w_copyId"))}</button></div>
     ${window.PeopleSearch ? `<button type="button" class="btn ghost block" id="w-nice" style="margin:-4px 0 12px">💎 ${esc(t("ps_niceTitle"))}</button>` : ""}
 
     <div class="card" data-ws="cash">
@@ -548,8 +579,8 @@ async function openWallet() {
     }).join("") || `<div class="muted small">${esc(t("w_empty"))}</div>`}</div>`);
 
   // 🪪 only the short ID (the one you give to an agent for coins)
-  let pid = null;
-  sb.rpc("public_id_of", { p_user: me.id }).then(({ data }) => { pid = data ? String(data) : null; const c = $("#w-pid"); if (c) c.textContent = pid || "—"; }, () => {});
+  let pid = Keep.get("mypid", 60);
+  sb.rpc("public_id_of", { p_user: me.id }).then(({ data, error }) => { if (error && pid) return; pid = data ? String(data) : null; if (pid) Keep.set("mypid", pid); const c = $("#w-pid"); if (c) c.textContent = pid || "—"; }, () => {});
   $("#w-copy").addEventListener("click", async () => { if (!pid) return; try { await navigator.clipboard.writeText(pid); toast(t("copied")); } catch { prompt(t("w_yourId"), pid); } });
   $("#w-nice")?.addEventListener("click", () => window.PeopleSearch.openNiceIds());
   window.AppleIAP?.available() && window.AppleIAP.fill(); // 🍎 coin packs (iPhone app only)
@@ -568,7 +599,7 @@ async function openWallet() {
 
   // 🪪 the 3 ID photos: made smaller on the phone (max 1600 px, JPEG), then into the private box
   const idFiles = {};
-  document.querySelectorAll("#sheet [data-idk]").forEach((inp) => inp.addEventListener("change", () => {
+  document.querySelectorAll(".w-idup [data-idk]").forEach((inp) => inp.addEventListener("change", () => {
     const f = inp.files?.[0]; if (!f) return;
     idFiles[inp.dataset.idk] = f;
     const lab = inp.closest("label"); lab.classList.add("done");

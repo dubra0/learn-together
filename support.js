@@ -113,18 +113,26 @@
     pageEl.querySelector(".sup-quick").addEventListener("click", (e) => { const b = e.target.closest("[data-q]"); if (!b) return; const i = document.getElementById("sp-in"); i.value = b.dataset.q + ": "; i.focus(); });
     listen();
     const list = document.getElementById("sp-list");
+    // ⚡ the messages from last time are there at once
+    const old = Keep.get("support", 60) || []; let shown = old.map(bubble).join("");
+    if (shown) { list.querySelector(".sup-hello").insertAdjacentHTML("afterend", shown); list.scrollTop = list.scrollHeight; }
     const load = async () => {
       const { data, error } = await sb.from("support_messages").select("id,from_admin,body,created_at").eq("user_id", me.id).order("created_at", { ascending: true }).limit(300);
       if (!list.isConnected) return;
       list.querySelector(".sup-fail")?.remove();
       if (error) {   // the old messages could not come: say it, with "Try again" (writing still works)
+        if (shown) return;
         const f = document.createElement("div"); f.className = "sup-fail"; list.appendChild(f);
         return showNetFail(f, error, load);
       }
-      const frag = document.createElement("div");
-      frag.innerHTML = (data || []).filter((m) => !list.querySelector(`[data-id="${m.id}"]`)).map(bubble).join("");
-      list.querySelector(".sup-hello").after(...frag.childNodes);
-      list.scrollTop = list.scrollHeight;
+      const all = data || [], html = all.map(bubble).join("");
+      Keep.set("support", all.slice(-60));
+      if (html !== shown) {
+        const ids = new Set([...all, ...old].map((m) => String(m.id)));   // (one written meanwhile stays under them)
+        list.querySelectorAll(".sp-msg").forEach((d) => { if (ids.has(d.dataset.id)) d.remove(); });
+        list.querySelector(".sup-hello").insertAdjacentHTML("afterend", html); shown = html;
+        list.scrollTop = list.scrollHeight;
+      }
       sb.rpc("support_seen").then(refreshDot, () => {});
     };
     load();

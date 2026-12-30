@@ -102,8 +102,25 @@
     document.body.appendChild(inp); inp.click();
   }
 
+  /* ⚡ a live opens with its background already there. The host's phone writes the choice into the live's row (beside the names of
+     the people on the mic, app.js), so everybody who has the row knows it before the line to the live is ready (that took 1–2 s). */
+  const seen = new Map();   // live → the background its host really shows (known once I was inside)
+  const bgOf = (row) => { if (!row || row.video) return ""; const own = Array.isArray(row.speakers) ? row.speakers.find((s) => s && s.id === row.host_id)?.bg : ""; return byId(row._bg || own || seen.get(row.id))?.id || ""; };
+  const picOf = (look) => (look.scene ? `room-pics/${look.id}.webp` : look.photo);
+  const ready = new Map();   // photos that are already on the phone and unpacked
+  function warm(rows) {
+    for (const row of [].concat(rows || [])) {
+      const look = byId(bgOf(row)); if (!look?.css || ready.has(look.id)) continue;
+      const im = new Image(); im.decoding = "async"; im.onerror = () => ready.delete(look.id); im.src = picOf(look); im.decode?.().catch(() => {});
+      ready.set(look.id, im); if (ready.size > 8) ready.delete(ready.keys().next().value);
+      if (look.scene) scenes();
+    }
+  }
+  // what my phone tells about my own live
+  const chosen = () => { const id = lk?.localParticipant?.attributes?.bg || wanted(); return byId(id)?.css ? id : ""; };
+
   // the still photo; the moving one (room-scenes.js) is drawn over it
-  const photoHtml = (look) => (look.css ? `<img class="rl-photo${look.scene ? " sc" : ""}" data-id="${esc(look.id)}" alt="" src="${look.scene ? `room-pics/${look.id}.webp` : esc(look.photo)}"${look.id === "n_sunset" ? ' style="object-position:100% 60%"' : ""} onerror="this.remove()">` : "");
+  const photoHtml = (look) => (look.css ? `<img class="rl-photo${look.scene ? " sc" : ""}" data-id="${esc(look.id)}" alt="" decoding="sync" src="${esc(picOf(look))}"${look.id === "n_sunset" ? ' style="object-position:100% 60%"' : ""} onerror="this.remove()">` : "");
   // photo + motion in any box (the "New room" page, the chats). Nothing starts when the box shows something else by then.
   function put(box, id, still) {
     const look = byId(id); if (!look) return;
@@ -139,17 +156,21 @@
     try { localStorage.setItem("lt-room-looks", JSON.stringify(Object.fromEntries(all))); } catch {}
   }
   const wanted = () => { if (!currentRoom || currentRoom.video || !amHost()) return ""; return byId(roomLooks()[currentRoom.id])?.id || ""; };
-  let told = null;   // the connection that already heard about the host's scene
+  let bareAt = 0, told = null;   // the connection that already heard about the host's scene
   // read the host's choice (called whenever the people in the room change)
   function sync() {
     if (typeof lk === "undefined" || !lk || !currentRoom) return;
     const h = typeof hostParticipant === "function" ? hostParticipant() : null, now = h?.attributes?.bg || "", want = now ? "" : wanted();
     if (want && told !== lk && lk.state === "connected") { const room = lk; told = room; room.localParticipant.setAttributes({ bg: want }).catch(() => { if (told === room) told = null; }); }
-    const id = now || want || "jade";
+    if (now && byId(now)) { currentRoom._bg = now; seen.set(currentRoom.id, now); if (seen.size > 60) seen.delete(seen.keys().next().value); }
+    // the host is here but says nothing about a background: after a dropped line it is said again within a second; a host with
+    // an older app who took the background off says nothing any more → after 5 seconds the live is plain
+    if (h && !now && !want) { if (!bareAt) { bareAt = Date.now(); setTimeout(sync, 5200); } else if (Date.now() - bareAt > 5000) { currentRoom._bg = "jade"; seen.delete(currentRoom.id); } } else bareAt = 0;
+    const id = now || want || bgOf(currentRoom) || "jade";   // (the host's phone is away for a moment: the background stays)
     if (byId(id)) apply(id);
   }
-  // the host goes in: their scene is there at once, before the line is ready
-  function open() { const w = wanted(); if (w) apply(w); }
+  // somebody goes in: the scene is there at once, before the line is ready
+  function open() { bareAt = 0; apply(wanted() || bgOf(currentRoom) || "jade"); }
   function refresh() { shown = null; sync(); }
   // buy with coins; { ok, coins } (coins = what is left, null if unknown)
   async function buy(id) {
@@ -211,7 +232,7 @@
           if (!r.ok) return draw();
         }
         if (currentRoom) remember(currentRoom.id, picked);
-        try { await lk.localParticipant.setAttributes({ bg: picked === "jade" ? "" : picked }); }
+        try { await lk.localParticipant.setAttributes({ bg: picked }); }   // ("jade" is said too, so everybody knows it was taken off)
         catch (err) { btn.disabled = false; return toast(t("error") + (err?.message || err)); }
         apply(picked); draw();
         setTimeout(() => { close(true); toast(t("rl_changed")); }, 300);
@@ -273,5 +294,5 @@
 @media (prefers-reduced-motion:reduce){#rl-sheet .rl-panel{animation:none!important}}`;
   document.head.appendChild(css);
 
-  window.RoomLooks = { openPicker, apply, sync, reset, open, refresh, remember, buy, loadOwned, byId, owned, put, thumb, list: LOOKS, jade: JADE_CSS, mine, fromGallery, galIcon: GAL_ICON };   // the second half is for room-create.js and the chats (extras.js)
+  window.RoomLooks = { openPicker, apply, sync, reset, open, warm, chosen, refresh, remember, buy, loadOwned, byId, owned, put, thumb, list: LOOKS, jade: JADE_CSS, mine, fromGallery, galIcon: GAL_ICON };   // the second half is for room-create.js and the chats (extras.js)
 })();

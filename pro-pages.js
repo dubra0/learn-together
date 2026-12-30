@@ -134,7 +134,7 @@
   function lookOf(p) {
     if (!p) return clean();
     if (me && p.id === me.id) { if (mine) return mine; if (p.look) return clean(p.look); try { return clean(JSON.parse(localStorage.getItem(LOOK_KEY()) || "null")); } catch { return clean(); } }
-    return clean(p.look || lookCache.get(p.id));
+    return clean(p.look || (lookCache.has(p.id) ? lookCache.get(p.id) : pfMemo.get(p.id)?.look));   // (the look from last time shows with the page)
   }
   function setMine(l) { mine = clean(l); try { localStorage.setItem(LOOK_KEY(), JSON.stringify(mine)); } catch {} }
   const missing = (e) => !!e && (/^(PGRST20[24]|42883|42703|42P01|42501)$/.test(e.code || "") || /could not find|does not exist|schema cache/i.test(e.message || ""));
@@ -277,12 +277,10 @@
     };
     inp.addEventListener("input", filter);
     $("#pp-chs").addEventListener("click", () => { q.hidden = !q.hidden; if (q.hidden) { inp.value = ""; filter(); } else inp.focus(); });
-    const inboxP = fillInbox($("#inbox-list"));
-    await loadProfiles(friends);
-    if (seq !== chatsSeq) return;
-    const strip = $("#friends-strip");
+    const inboxP = fillInbox($("#inbox-list")), strip = $("#friends-strip");
     if (window.Stories) { await Stories.fillRow(strip); if (seq !== chatsSeq) return; }
     else {
+      await loadProfiles(friends); if (seq !== chatsSeq) return;
       strip.innerHTML = friends.map((id) => { const p = profileCache.get(id) || { name: t("guest") }; return `<button type="button" data-dm="${esc(id)}">${avHtml(p.name, p.avatar_url, "md")}<span class="fn" dir="auto">${esc(p.name)}</span></button>`; }).join("");
       strip.querySelectorAll("[data-dm]").forEach((el) => el.addEventListener("click", () => openDm(el.dataset.dm)));
     }
@@ -385,8 +383,10 @@
     if (!p?.id || noLook || lookCache.has(p.id)) return;
     const { data, error } = await sb.from("profiles").select("look").eq("id", p.id).maybeSingle();
     if (error) { if (missing(error)) noLook = true; return; }
+    const was = JSON.stringify(lookOf(p));
     lookCache.set(p.id, data?.look || null); if (lookCache.size > 200) lookCache.delete(lookCache.keys().next().value);
-    if (data?.look && root._p === p) applyLook(root, p);
+    pfMemo.put(p.id, { look: data?.look || null });
+    if (root._p === p && JSON.stringify(lookOf(p)) !== was) applyLook(root, p);
   }
   const oldCard = window.wireProfileCard;
   window.wireProfileCard = function (root, p, isMe, rerender) {

@@ -29,7 +29,15 @@ const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
-const flag = (cc) => (/^[A-Z]{2}$/.test(cc || "") ? String.fromCodePoint(...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : "");
+// ⚡ what a page showed last time, kept on this phone for this account: it shows at once when the page opens again,
+// and the fresh answer of the server takes its place quietly (only when something changed)
+const Keep = {
+  key: (k) => `keep1_${k}_${me?.id || ""}`,
+  get(k, days = 14) { try { const o = JSON.parse(localStorage.getItem(Keep.key(k)) || "null"); return o && Date.now() - o.at < days * 864e5 ? o.v : null; } catch { return null; } },
+  set(k, v) { if (me) try { localStorage.setItem(Keep.key(k), JSON.stringify({ at: Date.now(), v })); } catch {} },
+  clear() { try { Object.keys(localStorage).filter((k) => k.startsWith("keep1_")).forEach((k) => localStorage.removeItem(k)); } catch {} },
+};
+const flag =(cc) => (/^[A-Z]{2}$/.test(cc || "") ? String.fromCodePoint(...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : "");
 function countryName(cc) {
   try { return new Intl.DisplayNames([uiLang, "en"], { type: "region" }).of(cc) || cc; } catch { return cc; }
 }
@@ -92,11 +100,12 @@ for (const ev of ["contextmenu", "selectstart", "dragstart", "copy", "cut"]) doc
 
 /* ---------- toast ---------- */
 let toastTimer;
-function toast(msg, actionLabel, action) {
+function toast(msg, actionLabel, action, who) {   // who: the person it is about → their photo stands beside the words
   const el = $("#toast");
   // 🔒 the server's spam brake (update-20): say it in people's words
   if (/slow_down/.test(String(msg))) msg = ({ ckb: "⏳ زۆر خێرایت، کەمێک چاوەڕێ بکە و دووبارە هەوڵ بدەرەوە.", ar: "⏳ أنت سريع جداً، انتظر قليلاً ثم حاول مجدداً." }[uiLang]) || "⏳ Too fast — wait a moment and try again.";
-  el.innerHTML = `<span>${esc(msg)}</span>` + (actionLabel ? `<button type="button">${esc(actionLabel)}</button>` : "");
+  el.classList.toggle("act", !!actionLabel || !!who);
+  el.innerHTML = (who ? avHtml(who.name, who.avatar_url, "sm") : "") + `<span class="tx">${esc(msg)}</span>` + (actionLabel ? `<button type="button">${esc(actionLabel)}</button>` : "");
   if (actionLabel) el.querySelector("button").onclick = () => { el.classList.remove("show"); action(); };
   el.classList.add("show");
   clearTimeout(toastTimer);
@@ -196,7 +205,7 @@ function signInEnded() {
   location.reload();
 }
 // out on THIS phone only — before, logging out on one phone also threw the person out on all their other phones
-const signOutHere = () => { leavingApp = true; return sb.auth.signOut({ scope: "local" }).catch(() => {}); };
+const signOutHere = () => { leavingApp = true; Keep.clear(); return sb.auth.signOut({ scope: "local" }).catch(() => {}); };
 
 async function init() {
   sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY);
@@ -511,6 +520,8 @@ function prewarmTabs() {
     try {
       if (!tabShownAt.rooms && !roomFilter && !roomLevel) fetchRoomRows().catch(() => {});
       if (!tabShownAt.chats) fillInbox(document.createElement("div"), true).catch(() => {});
+      if (typeof walletWarm === "function") walletWarm().catch(() => {});
+      window.Stories?.warm?.().catch(() => {});
     } catch {}
   }, 2500);
 }
@@ -598,7 +609,7 @@ async function renderRoomsTab() {
   box.querySelectorAll("#rc-open, #rc-open-go").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); openRandomCall(); }));
   if (typeof rcFillCard === "function") rcFillCard(box);
   // ⚡ show the lives from last time at once (no "…"), the fresh list replaces them a moment later
-  if (!roomFilter && !roomLevel) { const c = roomsCacheGet(); if (c && c.length) paintRooms(c, true); }
+  if (!roomFilter && !roomLevel) { const c = roomsCacheGet(); if (c) paintRooms(c, true); }   // (also "no lives now": no grey shapes first)
   await loadRooms();
 }
 const ROOMS_CACHE = "rooms_cache_v1";
@@ -656,7 +667,7 @@ async function loadRooms() {
   const seq = ++roomsSeq;
   const { data, error } = await fetchRoomRows();
   if (seq !== roomsSeq || !$("#live-list")) return;
-  if (error) { if (!$("#live-list [data-join]")) showNetFail($("#live-list"), error, () => { $("#live-list").innerHTML = `<div class="empty">…</div>`; loadRooms(); }); return; }
+  if (error) { if (!$("#live-list [data-join]")) { $("#live-list")._h = ""; showNetFail($("#live-list"), error, () => { $("#live-list").innerHTML = `<div class="empty">…</div>`; loadRooms(); }); } return; }
   paintRooms(data, false);
   // hosts whose profile isn't on this phone yet: get them, then show their real photo and name
   const need = [...new Set((data || []).map((r) => r.host_id))].filter((id) => id && !profileCache.has(id));
@@ -676,25 +687,31 @@ function paintRooms(data, cached) {
   const live = rows.filter((r) => (!r.starts_at || startOf(r) <= now) && liveAlive(r));
   const upcoming = rows.filter((r) => r.starts_at && startOf(r) > now && startOf(r) - now < D7).sort((a, b) => startOf(a) - startOf(b));
   liveShown = live.length;
-  $("#live-list").innerHTML = live.length ? live.map(roomCard).join("")
-    : `<div class="empty"><span class="big">🎧</span>${t("noRooms")}</div>`;
+  const all = [...live, ...upcoming], box = $("#live-list");
+  roomsNow = all;
+  if (!slowNet) window.RoomLooks?.warm?.(live.slice(0, 4));   // 🎨 their backgrounds are on the phone before anybody goes in
+  const a = live.length ? live.map(roomCard).join("") : `<div class="empty"><span class="big">🎧</span>${t("noRooms")}</div>`, z = upcoming.map(roomCard).join("");
+  if (box._h === a + z) return;   // ⚡ nothing changed: the list on the screen stays as it is (a tap takes the newest row from roomsNow)
+  box._h = a + z; box.innerHTML = a;
   $("#upcoming-wrap").hidden = !upcoming.length;
-  $("#upcoming-list").innerHTML = upcoming.map(roomCard).join("");
-  const all = [...live, ...upcoming];
+  $("#upcoming-list").innerHTML = z;
+  const now1 = (id) => roomsNow.find((x) => x.id === id);
   // ⚡ the entry ticket is asked for the moment a finger touches a live (see pointerdown below) — not for every
   // live on the list: with thousands of phones that was hundreds of needless server calls every second
+  document.querySelectorAll("#tab-rooms [data-join]").forEach((b) => b.addEventListener("pointerdown", () => window.RoomLooks?.warm?.(now1(b.dataset.join)), { passive: true }));
   document.querySelectorAll("#tab-rooms [data-join]").forEach((b) =>
     b.addEventListener("click", async () => {
       liveMode = false;
-      const r = all.find((x) => x.id === b.dataset.join); if (!r) return;
+      const r = now1(b.dataset.join); if (!r) return;
       if (r.locked && r.host_id !== me.id && window.RoomsPlus) { const code = await RoomsPlus.askCode(r); if (code) joinRoom(r, code); return; } // 🔒
       joinRoom(r);
     }));
   document.querySelectorAll("#tab-rooms [data-start]").forEach((b) =>
-    b.addEventListener("click", () => startScheduled(all.find((r) => r.id === b.dataset.start))));
+    b.addEventListener("click", () => startScheduled(now1(b.dataset.start))));
   document.querySelectorAll("#tab-rooms [data-share]").forEach((b) =>
-    b.addEventListener("click", () => shareRoom(all.find((r) => r.id === b.dataset.share))));
+    b.addEventListener("click", () => shareRoom(now1(b.dataset.share))));
 }
+let roomsNow = [];   // the rows of the lives on the screen, always the newest answer
 const fmtTime = (iso) => {
   try { return new Intl.DateTimeFormat(uiLang, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)); }
   catch { return new Date(iso).toLocaleString(); }
@@ -834,7 +851,11 @@ $("#create-form").addEventListener("submit", async (e) => {
     starts_at: startsAt, max_people: Number($("#room-max").value) || 20,
     // (camera lives are closed for now — a room is always voice only)
   };
-  const { data, error } = await sb.from("rooms").insert(row).select().single();
+  const bg = window.RoomCreate?.scene?.();   // 🎨 the chosen background is in the live's row from its first second
+  if (bg) row.speakers = [{ id: me.id, n: row.host_name.slice(0, 30), a: row.host_avatar, on: false, bg }];
+  const put = () => sb.from("rooms").insert(row).select().single();
+  let { data, error } = await put();
+  if (error && row.speakers && !/slow_down/.test(error.message || "")) { delete row.speakers; ({ data, error } = await put()); }
   btn.disabled = false;
   if (error) { console.error(error); return toast(t("createFail") + error.message); }
   window.RoomCreate?.made(data);   // 🏙️ the scene chosen on the page goes with this room
@@ -1212,8 +1233,9 @@ try { const s = JSON.parse(localStorage.getItem("pf_me_cache") || "null"); if (s
 const pfKey = (c, posts) => JSON.stringify([c?.following, c?.followers, (posts || []).map((x) => [x.id, x.like_count, x.comment_count, x.pinned])]);
 async function loadPfExtras(root) {
   const p = root._p;
-  const hit = pfExtraCache.get(p.id);
+  const kept = !root._isMe && pfMemo.get(p.id), hit = pfExtraCache.get(p.id) || (kept && kept.c && kept.posts ? { c: kept.c, posts: kept.posts } : null);
   if (hit) paintPfExtras(root, p, hit.c, hit.posts, null);
+  if (!root._isMe) { const on = roomsCacheGet()?.filter((r) => r.host_id === p.id); if (on?.length) paintPfLive(root, on); }   // 🔴 in a live now, known from the list of lives
   const [c, posts, live] = await Promise.all([
     followCounts(p.id),
     sb.from("posts").select("*").eq("user_id", p.id).order("created_at", { ascending: false }).limit(60),
@@ -1232,6 +1254,7 @@ async function loadPfExtras(root) {
   pfExtraCache.set(p.id, entry);
   if (pfExtraCache.size > 40) pfExtraCache.delete(pfExtraCache.keys().next().value);
   if (root._isMe) { try { localStorage.setItem("pf_me_cache", JSON.stringify({ ...entry, posts: fresh.slice(0, 30) })); } catch {} }
+  else pfMemo.put(p.id, { c, posts: fresh.slice(0, 24) });
   paintPfExtras(root, p, c, fresh, live.data || [], same);
 }
 function paintPfExtras(root, p, c, postsData, liveData, onlyLive) {
@@ -1297,7 +1320,7 @@ function wireProfileCard(root, p, isMe, rerender) {
   const coinEl = root.querySelector(".pf2-coins");
   if (coinEl) {
     const put = (w) => { if (w && coinEl.isConnected) coinEl.textContent = Number(w.coins || 0).toLocaleString("en-US"); };
-    try { put(typeof W !== "undefined" ? W.wallet : null); } catch {}
+    try { put(typeof W !== "undefined" ? W.wallet || Keep.get("wallet") : null); } catch {}
     if (typeof loadWallet === "function") loadWallet().then(put).catch(() => {});
   }
   root.querySelectorAll('[data-act="settings"]').forEach((b) => b.addEventListener("click", openSettings));
@@ -1307,12 +1330,16 @@ function wireProfileCard(root, p, isMe, rerender) {
   const eye = root.querySelector('[data-act="visitors"]');
   if (eye) { eye.addEventListener("click", (e) => { e.stopPropagation(); window.Visitors.open(); }); window.Visitors.badge(); }
   root.querySelectorAll('[data-act="newpost"]').forEach((b) => b.addEventListener("click", openCompose));
+  wirePfActs(root, p, rerender);
+  loadPfExtras(root);
+}
+// follow · message · gift
+function wirePfActs(root, p, rerender) {
   root.querySelector('[data-act="follow"]')?.addEventListener("click", async () => { await toggleFollow(p.id); rerender(); });
   root.querySelector('[data-act="msg"]')?.addEventListener("click", () => openDm(p.id));
   root.querySelector('[data-act="msg-locked"]')?.addEventListener("click", () => toast(t("mutualOnly")));
   // all gifts cost coins now (no free gifts)
   root.querySelector('[data-act="gift"]')?.addEventListener("click", () => openPaidGifts([{ id: p.id, name: p.name || t("guest") }]));
-  loadPfExtras(root);
 }
 
 /* ---------------- gift points: 100 free points a day to give to others ----------------
@@ -1487,15 +1514,20 @@ const fwSaved = new Map();
 let fwSeen = 0;
 function openFollowList(id, kind) { return openFollowsPage(id, kind); }
 async function renderFollowsPage() {
-  const id = fwUser, hit = fwSaved.get(id);
+  const id = fwUser, hit = fwSaved.get(id) || (id === me.id ? Keep.get("fw") : null);   // (my own lists: also after the app was closed)
   if (hit) { paintFollows(id, hit); if (Date.now() - hit.at < 15e3) return; }
+  const key = (h) => JSON.stringify([h.fers, h.fing].map((l) => l.map((x) => [x.p.id, x.p.name, x.p.avatar_url, x.p.gift_coins, following.has(x.p.id)])));
   let fers, fing;
   try { [fers, fing] = await Promise.all([followPeople(id, "followers"), followPeople(id, "following")]); }
   catch (e) { if (!hit && fwUser === id) showNetFail($("#fw-list"), e, renderFollowsPage); return; }
   const now = { at: Date.now(), fers, fing };
   fwSaved.delete(id); fwSaved.set(id, now);
   if (fwSaved.size > 10) fwSaved.delete(fwSaved.keys().next().value);
-  if (fwUser === id) paintFollows(id, now);
+  if (id === me.id) {
+    const slim = (l) => l.map(({ p, at }) => ({ at, p: { id: p.id, name: p.name, avatar_url: p.avatar_url, country: p.country, native_lang: p.native_lang, learning: p.learning, xp: p.xp, gift_coins: p.gift_coins } }));
+    Keep.set("fw", fers.length + fing.length <= 400 ? { at: now.at, fers: slim(fers), fing: slim(fing) } : null);
+  }
+  if (fwUser === id && (!hit || key(hit) !== key(now))) paintFollows(id, now);
 }
 function paintFollows(id, { fers, fing }) {
   const kind = fwKind;
@@ -1547,17 +1579,26 @@ async function openProfilePage(id) {
 async function renderProfilePage() {
   const id = pfId, root = $("#pf-body");
   // ⚡ someone the phone already knows (from the feed, a list, a chat…) shows at once; it is drawn again only if something changed
-  let shown = "";
+  let shown = null;   // what is on the screen: { p, can }
   const paint = (p, can) => {
-    const html = profileCardHtml(p, { isMe: false, canMsg: can });
-    if (html === shown) return;
-    shown = html;
+    const card = (q, c) => profileCardHtml(q, { isMe: false, canMsg: c }), html = card(p, can);
+    if (shown) {
+      // ⚡ the same person with the same words: nothing is drawn again (before: the whole page was, a moment after it opened)
+      if (card(shown.p, shown.can) === html) return;
+      if (card(shown.p, can) === html) {   // only "may I write to them" is different: only the row of buttons changes
+        const box = document.createElement("template"); box.innerHTML = html;
+        const neu = box.content.querySelector(".pf2-acts"), old = root.querySelector(".pf2-acts");
+        if (neu && old) { old.replaceWith(neu); shown.can = can; return wirePfActs(root, p, renderProfilePage); }
+      }
+    }
+    shown = { p, can };
     $("#pf-title").textContent = p.name;
     root.innerHTML = html;
     wireProfileCard(root, p, false, renderProfilePage);
+    window.VipFrames?.paintNow?.();   // 👑 the frame comes with the photo, not a moment later
   };
-  const known = profileCache.get(id);
-  if (known && known.created_at) paint(known, pfCanMsg.has(id) ? pfCanMsg.get(id) : following.has(id) && myFollowers.has(id));
+  const memo = pfMemo.get(id), known = profileCache.get(id)?.created_at ? profileCache.get(id) : memo?.p;
+  if (known?.created_at) paint(known, pfCanMsg.has(id) ? pfCanMsg.get(id) : memo && "can" in memo ? memo.can : following.has(id) && myFollowers.has(id));
   const [prof, canMsg] =navigator.onLine === false ? [{ error: { message: "offline" } }, false] : await Promise.all([
     sb.from("profiles").select(PROFILE_COLS + ",photos").eq("id", id).maybeSingle(),
     sb.rpc("can_message", { p_other: id }).then((r) => r.data === true, () => false),
@@ -1573,10 +1614,26 @@ async function renderProfilePage() {
   if (!p && prof.error) { if (!shown) showNetFail($("#pf-body"), prof.error, () => openProfilePage(id)); return; }   // the server had a problem: say it, with "Try again"
   if (!p) { $("#pf-body").innerHTML = `<div class="empty">—</div>`; return; }
   profileCache.set(id, p); pfCanMsg.set(id, canMsg);
+  const { photos, ...slim } = p; pfMemo.put(id, { p: slim, can: canMsg });
   paint(p, canMsg);
   window.Visitors?.log(id); // 👁️ they will see I visited
 }
 const pfCanMsg = new Map();   // may I write to this person? (the last answer)
+// ⚡ the last 25 profiles I opened (the person, the numbers, the newest posts, the look, the couple), kept on the phone:
+// they open complete at once, also after the app was closed
+const pfMemo = (() => {
+  let m = null, wait = 0;
+  const all = () => { if (!m) { m = new Map(); try { m = new Map(Keep.get("pf") || []); } catch {} } return m; };
+  return {
+    get: (id) => (me && all().get(id)) || null,
+    put(id, part) {
+      if (!me || !id) return;
+      const a = all(), v = { ...(a.get(id) || {}), ...part };
+      a.delete(id); a.set(id, v); if (a.size > 25) a.delete(a.keys().next().value);
+      clearTimeout(wait); wait = setTimeout(() => { if (!leavingApp) Keep.set("pf", [...a]); }, 900);
+    },
+  };
+})();
 $("#pf-back").addEventListener("click", () => {
   if (pfPrev === "screen-inbox") openInbox();
   else if (pfPrev === "screen-dm" && dmWith) show("screen-dm");
@@ -1696,10 +1753,10 @@ function subscribeFollows() {
       if (lk) return; // don't interrupt a voice room
       const p = await getProfile(f.follower);
       const name = p?.name || t("guest");
-      if (following.has(f.follower)) toast(t("nowFriends", { name }), t("messageBtn"), () => openDm(f.follower));
+      if (following.has(f.follower)) toast(t("nowFriends", { name }), t("messageBtn"), () => openDm(f.follower), p || { name });
       else toast(t("followedYou", { name }), t("followBack"), async () => {
         await toggleFollow(f.follower);
-      });
+      }, p || { name });
     })
     .subscribe();
 }
@@ -1878,18 +1935,19 @@ async function toggleFollow(id) {
       following.add(id);
       window.Push?.notify("follow", { target: id }); // 🔔
       // they already follow me → we are friends now and can chat
-      const back = await sb.from("follows").select("follower").eq("follower", id).eq("followee", me.id).maybeSingle();
-      if (back.data) {
-        const p = await getProfile(id);
-        toast(t("nowFriends", { name: p?.name || t("guest") }), lk ? null : t("messageBtn"), () => openDm(id));
-      }
+      // (asked behind the button: it says "Following" as soon as the follow is saved)
+      sb.from("follows").select("follower").eq("follower", id).eq("followee", me.id).maybeSingle().then(async (back) => {
+        if (!back.data) return;
+        const p = await getProfile(id), name = p?.name || t("guest");
+        toast(t("nowFriends", { name }), lk ? null : t("messageBtn"), () => openDm(id), p || { name });
+      }, () => {});
     }
   }
   fwSaved.forEach((v) => (v.at = 0)); pfCanMsg.delete(id);   // these lists changed: ask again next time
   if (currentTab === "partners" && !$("#screen-main").hidden) renderPartnersTab();
 }
 async function toggleBlock(id) {
-  fwSaved.clear(); pfCanMsg.delete(id);
+  fwSaved.clear(); Keep.set("fw", null); pfCanMsg.delete(id);
   if (blocked.has(id)) { await sb.from("blocks").delete().eq("blocker", me.id).eq("blocked", id); blocked.delete(id); }
   else {
     const { error } = await sb.from("blocks").insert({ blocked: id });
@@ -2005,7 +2063,7 @@ async function joinRoom(row, code) {
   if ($("#bg-btn")) $("#bg-btn").hidden = true;
   prePaintRoom(row);   // ⚡ the host's photo + name are there at once (not an empty screen while connecting)
   show("screen-room");
-  window.RoomLooks?.open?.();   // 🏙️ my own room: its scene is there at once
+  window.RoomLooks?.open?.();   // 🏙️ the live's background is there at once
   keepAwake(true);   // 🔆 the screen never goes dark while in a live
 
   // ⚡ the entry ticket, the host's microphone and the line to the voice server all start at the same moment
@@ -2326,7 +2384,12 @@ function prePaintRoom(row) {
     } else {
       $("#video-grid").innerHTML = "";
       let s = `<button type="button" class="seat pre-live"><span class="ring2">${avHtml(name, photo, "md")}<span class="host-b">👑</span></span><span class="nm" dir="auto">${esc(name)}</span></button>`;
-      for (let i = 1; i < MAX_STAGE; i++) s += `<button type="button" class="seat empty"><span class="ring2">${SEAT_SVG}</span><span class="nm">${i + 1}</span></button>`;
+      // 🎙️ and the others at the mic, as the host's phone told a moment ago
+      const seen = row.last_seen ? srvNow() - new Date(row.last_seen).getTime() < 150e3 : false;
+      const more = seen && Array.isArray(row.speakers) ? row.speakers.filter((x) => x?.id && x.id !== row.host_id && x.id !== me?.id && !blocked.has(x.id)).slice(0, MAX_STAGE - 1) : [];
+      s += more.map((x) => { const p = profileCache.get(x.id), nm = p?.name || String(x.n || "") || t("guest");
+        return `<button type="button" class="seat"><span class="ring2">${avHtml(nm, p?.avatar_url || x.a, "md")}${x.on ? "" : '<span class="muted-ic">🔇</span>'}</span><span class="nm" dir="auto">${esc(nm)}${vfId(x.id)}</span></button>`; }).join("");
+      for (let i = 1 + more.length; i < MAX_STAGE; i++) s += `<button type="button" class="seat empty"><span class="ring2">${SEAT_SVG}</span><span class="nm">${i + 1}</span></button>`;
       $("#seats").innerHTML = s;
     }
   } catch {}
@@ -2348,7 +2411,8 @@ function startHeartbeat() {
     try {
       return allParticipants().filter(isSpeaker).slice(0, 6).map((p) => {
         const pr = profileCache.get(p.identity) || (p.identity === me?.id ? profile : null) || {};
-        return { id: p.identity, n: String(pr.name || p.name || "").slice(0, 30), a: pr.avatar_url || null, on: !!p.isMicrophoneEnabled };
+        const bg = p.identity === me?.id ? window.RoomLooks?.chosen?.() : "";   // 🎨 my live's background: known to everybody before they are in
+        return { id: p.identity, n: String(pr.name || p.name || "").slice(0, 30), a: pr.avatar_url || null, on: !!p.isMicrophoneEnabled, ...(bg ? { bg } : {}) };
       });
     } catch { return []; }
   };
@@ -3145,7 +3209,7 @@ async function leaveRoom(stay) {
   for (const [id] of videoEls) dropVideoEl(id);
   camFacing = "user";
   const room = lk; lk = null; currentRoom = null; currentCode = null; replyTo = null; pendingInvites.clear();
-  window.RoomLooks?.reset();
+  if (!stay) window.RoomLooks?.reset();   // (going straight back in, or to the next live: joinRoom sets the right one)
   $("#chat-list")._stick = true; chatNewBtn(false);
   if (room) { try { await room.disconnect(); } catch {} }
   $("#audio-sink").innerHTML = ""; $("#chat-list").innerHTML = ""; $("#audio-unlock").hidden = true; $("#reply-bar").hidden = true;
@@ -3264,7 +3328,7 @@ function subscribeMessages() {
       if (lk) return; // don't interrupt a voice room
       if (window.ChatPlus?.isMuted(m.sender)) return; // 🔇 a muted chat: no pop-up
       const p = await getProfile(m.sender);
-      toast(t("newMessageFrom", { name: p?.name || t("guest") }), t("open"), () => openDm(m.sender));
+      toast(t("newMessageFrom", { name: p?.name || t("guest") }), t("open"), () => openDm(m.sender), p || { name: t("guest") });
     })
     .subscribe();
 }
@@ -3393,8 +3457,9 @@ function paintInbox(box, list) {
   window.Stories?.ringList(box);   // 📸 ring on the photo of people with a story
 }
 async function fillInbox(box, quiet) {
-  if (!quiet) { const c = inboxCacheGet(); if (c && c.length) paintInbox(box, c); else box.innerHTML = `<div class="empty">…</div>`; } // a quiet refresh keeps the old list on screen until the new one is ready
-  const { data, error } = await sb.from("messages").select("id,sender,receiver,body,audio_path,created_at,read_at")
+  const same = (l) => JSON.stringify(l.map((c) => { const p = profileCache.get(c.id) || c.p; return [c.id, c.unread, c.last, p?.name, p?.avatar_url, p?.country]; }));
+  if (!quiet) { const c = inboxCacheGet(); if (c && c.length) { paintInbox(box, c); box._k = same(c); } else box.innerHTML = `<div class="empty">…</div>`; } // a quiet refresh keeps the old list on screen until the new one is ready
+  const { data, error } = await sb.from("messages").select("*")
     .or(`sender.eq.${me.id},receiver.eq.${me.id}`).order("created_at", { ascending: false }).limit(300);
   if (error) { if (!quiet && !box.querySelector("[data-dm]")) box.innerHTML = `<div class="empty">${esc(t("loadFail"))}<br><small>${esc(error.message)}</small></div>`; return; }
   const convs = new Map();
@@ -3405,6 +3470,13 @@ async function fillInbox(box, quiet) {
     if (m.receiver === me.id && !m.read_at) convs.get(other).unread++;
   }
   const ids = [...convs.keys()];
+  // ⚡ these are the messages of the chats themselves: each chat opens with them at once (openDm), its own answer comes behind
+  ids.slice(0, 20).forEach((id) => {
+    const got = data.filter((m) => (m.sender === id || m.receiver === id) && !m.vanish).reverse(), have = new Set(got.map((m) => m.id)), old = dmSaved.get(id);
+    dmSaved.set(id, { can: old ? old.can : canMemo.get(id) ?? true, list: old ? [...old.list.filter((m) => !have.has(m.id)), ...got] : got });
+  });
+  while (dmSaved.size > 30) dmSaved.delete(dmSaved.keys().next().value);
+  if (!quiet || !box.isConnected) window.ChatPlus?.seed?.(data);   // 😍 and their reactions
   if (ids.length) {
     const r = await sb.from("profiles").select(PROFILE_COLS).in("id", ids);
     (r.data || []).forEach((p) => profileCache.set(p.id, p));
@@ -3417,7 +3489,8 @@ async function fillInbox(box, quiet) {
   try { localStorage.setItem(inboxKey(), JSON.stringify({ at: Date.now(), list: list.slice(0, 60) })); } catch {}
   if (!box.isConnected) return;
   const q = ($("#chat-search")?.value || "").trim().toLowerCase();
-  paintInbox(box, list);
+  const k = same(list); if (box._k === k && box.querySelector("[data-dm]")) return;   // nothing new: the list stays as it is
+  paintInbox(box, list); box._k = k;
   if (q) box.querySelectorAll("[data-dm]").forEach((el) => { const p = profileCache.get(el.dataset.dm); el.hidden = !(p?.name || "").toLowerCase().includes(q); });
 }
 
@@ -3448,7 +3521,7 @@ async function openDm(otherId) {
     if (!list.length) $("#dm-list").innerHTML = `<div class="empty dm-hi">${avHtml(who.name, who.avatar_url, "lg")}<b dir="auto">${esc(who.name)}</b><span>${esc(t("noMessages"))}</span></div>`;
   };
   const form = (ok) => { dmCanSend = ok; $("#dm-form").hidden = !ok; };
-  if (hit) { form(hit.can); $("#dm-locked").hidden = hit.can; $("#dm-locked").textContent = t("mutualOnly"); paint(hit.list); scrollDm(); }
+  if (hit) { form(hit.can); $("#dm-locked").hidden = hit.can; $("#dm-locked").textContent = t("mutualOnly"); paint(hit.list); scrollDm(); window.ChatPlus?.loaded(hit.list); }
   const [can, msgs] = navigator.onLine === false ? [{}, { error: { message: "offline" } }] : await Promise.all([   // the phone knows there is no internet: say it at once
     sb.rpc("can_message", { p_other: otherId }),
     sb.from("messages").select("*")
@@ -3463,7 +3536,7 @@ async function openDm(otherId) {
   $("#dm-locked").hidden = dmCanSend; $("#dm-locked").textContent = can.error ? t(isNetError(can.error) ? "netOff" : "netErr") : t("mutualOnly");
   // a message sent or received while the answer was on its way is kept too
   const got = msgs.data || [], ids = new Set(got.map((m) => m.id)), list = [...got, ...dmFresh.filter((m) => !ids.has(m.id))];
-  const key = (l) => JSON.stringify(l.map((m) => [m.id, m.read_at, m.body]));
+  const key = (l) => JSON.stringify(l.map((m) => [m.id, m.sender === me.id && !!m.read_at, m.body]));
   const box = $("#dm-body"), low = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   if (!hit || key(hit.list) !== key(list)) {
     const at = box.scrollTop;
@@ -3472,10 +3545,17 @@ async function openDm(otherId) {
   }
   dmSaved.delete(otherId);
   dmSaved.set(otherId, { can: dmCanSend, list: list.filter((m) => !m.vanish) });   // (⏱️ disappearing messages are never kept)
-  if (dmSaved.size > 20) dmSaved.delete(dmSaved.keys().next().value);
-  window.ChatPlus?.loaded(list);
+  if (dmSaved.size > 30) dmSaved.delete(dmSaved.keys().next().value);
+  if (!can.error) canMemo.set(otherId, dmCanSend);
+  const had = new Set((hit?.list || []).map((m) => m.id));
+  if (!hit || list.some((m) => !had.has(m.id))) window.ChatPlus?.loaded(list);   // (the others' reactions were asked for when the chat opened)
   markRead(otherId);
 }
+// may I write to this person? — the last answer, kept on the phone, so the line to write in is there at once
+const canMemo = {
+  get(id) { if (pfCanMsg.has(id)) return pfCanMsg.get(id); const v = (Keep.get("can", 60) || {})[id]; return v === undefined ? null : !!v; },
+  set(id, v) { pfCanMsg.set(id, v); const o = Keep.get("can", 60) || {}; if (o[id] === +v) return; delete o[id]; o[id] = +v; const k = Object.keys(o); if (k.length > 200) delete o[k[0]]; Keep.set("can", o); },
+};
 // the chats opened since the app started — only in memory, nothing is written to the phone
 const dmSaved = new Map();
 let dmFresh = [];
@@ -3484,7 +3564,10 @@ async function markRead(otherId) {
   await sb.from("messages").update({ read_at: new Date().toISOString() }).eq("receiver", me.id).eq("sender", otherId).is("read_at", null);
   refreshUnread();
 }
-function scrollDm() { const b = $("#dm-body"); b.scrollTop = b.scrollHeight; }
+function scrollDm() { const b = $("#dm-body"); b.scrollTop = b.scrollHeight; dmLow = true; }
+// am I at the bottom of the chat? then it stays at the bottom when a photo above gets its real size
+let dmLow = true;
+$("#dm-body").addEventListener("scroll", (e) => { const b = e.currentTarget; dmLow = b.scrollHeight - b.scrollTop - b.clientHeight < 60; }, { passive: true });
 let lastDay = "", lastMsg = null;
 function appendDm(m) {   // one new message at the bottom
   const list = $("#dm-list");
@@ -3516,13 +3599,16 @@ function dmBubble(m) {
     voiceBubble(div, m, tm);
   } else if (dmPhotoPath(m.body)) {
     // 📷 a photo (private: only the two people in the chat can open it)
-    div.innerHTML = `<div class="b dm-pic"><button type="button" class="dm-pic-in" aria-label="photo"><span class="sk">${ico("pic")}</span></button>${tm}</div>`;
-    dmPhotoUrl(dmPhotoPath(m.body)).then((u) => {
+    // (its size from last time is kept: the place is ready before the photo comes, and the chat does not jump)
+    const path = dmPhotoPath(m.body), size = dmSizes.css(path);
+    div.innerHTML = `<div class="b dm-pic"><button type="button" class="dm-pic-in" aria-label="photo"${size ? ` style="${size}"` : ""}><span class="sk"${size ? ` style="width:100%;height:100%"` : ""}>${ico("pic")}</span></button>${tm}</div>`;
+    const put = (u) => {
       const b = div.querySelector(".dm-pic-in"); if (!b || !u) { if (b) b.innerHTML = "📷 ✕"; return; }
       b.innerHTML = `<img src="${esc(u)}" alt="" decoding="async">`;
-      b.querySelector("img").addEventListener("load", () => { if (div === $("#dm-list").lastElementChild) scrollDm(); }, { once: true });
+      b.querySelector("img").addEventListener("load", (e) => { dmSizes.put(path, e.target.naturalWidth, e.target.naturalHeight); if (dmLow) scrollDm(); }, { once: true });
       b.addEventListener("click", (e) => { e.stopPropagation(); openDmPhoto(u); });
-    });
+    };
+    const known = dmUrlKnown(path); if (known) put(known); else dmPhotoUrl(path).then(put);
     div.querySelector(".b").addEventListener("click", () => window.ChatPlus?.menu(m));
   } else if (window.Stories && Stories.chatCard(div, m, mine, tm)) {
     // 📸 a reply to a story: the story picture + the reply
@@ -3595,12 +3681,33 @@ $("#dm-form").addEventListener("submit", async (e) => {
 /* ---- 📷 photos in the chat: made smaller on the phone (fast to send and to open), kept private ---- */
 function dmPhotoPath(body) { const m = typeof body === "string" ? body.match(/^\[img:([0-9a-f-]{36}\/dm-[A-Za-z0-9-]{6,64}\.jpg)\]$/i) : null; return m ? m[1] : null; }
 const dmPhotoUrls = new Map();   // path → link (valid 1 hour), so a photo isn't asked for twice
-async function dmPhotoUrl(path) {
-  const c = dmPhotoUrls.get(path); if (c && Date.now() - c.at < 50 * 60e3) return c.u;
-  const { data } = await sb.storage.from("dm-photos").createSignedUrl(path, 3600);
-  if (data?.signedUrl) dmPhotoUrls.set(path, { u: data.signedUrl, at: Date.now() });
-  return data?.signedUrl || null;
+let dmUrlsRead = false, dmAsk = null;
+function dmUrlKnown(path) {
+  if (!dmUrlsRead && me) { dmUrlsRead = true; for (const [p, o] of Keep.get("dmurl", 1) || []) if (!dmPhotoUrls.has(p)) dmPhotoUrls.set(p, o); }
+  const c = dmPhotoUrls.get(path); return c && Date.now() - c.at < 50 * 60e3 ? c.u : null;
 }
+// ⚡ all the photos of a chat are asked for in one question (before: one question to the server for every photo)
+function dmPhotoUrl(path) {
+  const u = dmUrlKnown(path); if (u) return Promise.resolve(u);
+  if (!dmAsk) {
+    const paths = new Set();
+    dmAsk = { paths, done: new Promise((r) => setTimeout(r, 0)).then(async () => {
+      dmAsk = null;
+      const { data } = await sb.storage.from("dm-photos").createSignedUrls([...paths], 3600), at = Date.now();
+      (data || []).forEach((x) => { if (x.signedUrl && x.path) dmPhotoUrls.set(x.path, { u: x.signedUrl, at }); });
+      Keep.set("dmurl", [...dmPhotoUrls].filter(([, o]) => at - o.at < 50 * 60e3).slice(-60));
+    }).catch(() => {}) };
+  }
+  dmAsk.paths.add(path);
+  return dmAsk.done.then(() => dmUrlKnown(path));
+}
+// the size of each photo, kept on the phone (the same limits as .dm-pic-in img in theme.css)
+const dmSizes = {
+  m: null,
+  all() { return this.m || (this.m = new Map(Keep.get("dmsize", 90) || [])); },
+  css(path) { const s = this.all().get(path); if (!s) return ""; const k = Math.min(1, Math.min(innerWidth * .62, 260) / s[0], 320 / s[1]); return `width:${Math.round(s[0] * k)}px;height:${Math.round(s[1] * k)}px`; },
+  put(path, w, h) { const a = this.all(), o = a.get(path); if (!w || !h || (o && o[0] === w && o[1] === h)) return; a.set(path, [w, h]); if (a.size > 200) a.delete(a.keys().next().value); clearTimeout(this.t); this.t = setTimeout(() => Keep.set("dmsize", [...a]), 600); },
+};
 function openDmPhoto(u) {
   const v = document.createElement("div"); v.className = "dm-photo-view";
   v.innerHTML = `<img src="${esc(u)}" alt=""><button type="button" aria-label="close">✕</button>`;
@@ -4094,6 +4201,7 @@ function feedSoundCheck() {
 new MutationObserver(feedSoundCheck).observe(document.body, { childList: true });
 document.addEventListener("visibilitychange", feedSoundCheck);
 async function registerView(id) {
+  if (id) window.FeedPlus?.warmComments?.(id);   // 💬 looked at for a moment: its comments are got ready
   if (!id || viewedSet.has(id)) return;
   viewedSet.add(id);
   const { error } = await sb.from("post_views").insert({ post_id: id });
@@ -4161,16 +4269,27 @@ async function openPostById(id) {
   if (!post || blocked.has(post.user_id)) return toast(t("postGone"));
   openPostSheet(post);
 }
+// ⚡ a card that was seen before is there with the message; the post is only looked up again behind it
 async function fillSharedCard(el, id) {
-  const post = await fetchPost(id);
-  if (!post) { el.querySelector(".tx").textContent = t("postGone"); return; }
-  await loadProfiles([post.user_id]);
-  const u = profileCache.get(post.user_id) || { name: t("guest") };
-  const vid = safeVideo(post.video_url);
-  el.querySelector(".th").innerHTML = vid ? vidThumb(vid, 0.5)
-    : post.image_url && safeAvatar(post.image_url) ? `<img src="${esc(post.image_url)}" alt="">` : "📝";
-  el.querySelector(".tx").classList.remove("muted");
-  el.querySelector(".tx").innerHTML = `<b dir="auto">@${esc(u.name)}</b><br><span dir="auto">${esc(post.body || (vid ? "🎥" : "📷"))}</span>`;
+  const all = () => Keep.get("cards", 60) || {}, was = all()[id];
+  const draw = (c) => {
+    if (!c.name) { el.querySelector(".tx").textContent = t("postGone"); return; }
+    const vid = safeVideo(c.vid);
+    el.querySelector(".th").innerHTML = vid ? vidThumb(vid, 0.5) : c.img && safeAvatar(c.img) ? `<img src="${esc(c.img)}" alt="">` : "📝";
+    el.querySelector(".tx").classList.remove("muted");
+    el.querySelector(".tx").innerHTML = `<b dir="auto">@${esc(c.name)}</b><br><span dir="auto">${esc(c.body || (vid ? "🎥" : "📷"))}</span>`;
+  };
+  if (was) draw(was);
+  let post = feedCache.get(id);
+  if (!post) {
+    const { data, error } = await sb.from("posts").select("*").eq("id", id).maybeSingle(); if (error) return;   // (no internet is not "deleted")
+    if (data) feedCache.set(id, post = data);
+  }
+  if (post) await loadProfiles([post.user_id]);
+  const now = post ? { name: profileCache.get(post.user_id)?.name || t("guest"), vid: post.video_url || null, img: post.image_url || null, body: String(post.body || "").slice(0, 200) } : {};
+  if (was && JSON.stringify(was) === JSON.stringify(now)) return;
+  draw(now);
+  const o = all(); delete o[id]; o["" + id] = now; const k = Object.keys(o); if (k.length > 80) delete o[k[0]]; Keep.set("cards", o);
 }
 
 /* ---- LIVE: open camera lives one after another, swipe up/down to switch ---- */

@@ -300,6 +300,7 @@
   document.head.appendChild(css);
 
   window.RoomCreate = {
+    scene: () => (pending && pending !== "jade" ? pending : ""),   // app.js writes it into the live's row
     // app.js: the room is made → remember the scene chosen for it (room-looks.js shows it when the host goes in)
     made(row) { if (row?.id && pending) L.remember(row.id, pending); pending = null; },
   };

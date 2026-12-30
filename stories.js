@@ -92,23 +92,36 @@
   /* ---------- 💬 the row at the top of Chats ---------- */
   async function fillRow(box) {
     if (!box) return;
+    // ⚡ the row as it was last time stands there at once (before: it came later and pushed the whole list down)
+    const last = !box.childElementCount && Keep.get("strip", 30);
+    if (last) drawRow(box, last);
+    drawRow(box, await readRow());
+  }
+  async function readRow() {
     await load();
     const friends = mutualFriends();
     await loadProfiles(friends);
+    const one = (id) => { const p = profileCache.get(id) || {}; return { id, name: p.name || t("guest"), avatar_url: p.avatar_url || null, ring: ringCls(id) }; };
     const withStory = friends.filter(has).sort((a, b) => allSeen(a) - allSeen(b));
-    const without = friends.filter((id) => !has(id));
-    const mineHas = has(me.id);
-    const av = (p, cls) => `<span class="st-av ${cls}">${avHtml(p?.name || "?", p?.avatar_url, "md")}</span>`;
-    box.classList.add("st-row");
     // 👁 how many people watched my stories (gold when somebody new did)
-    const n = new Set(myViews.map((x) => x.viewer)).size, news = n && myViews[0].seen_at > lookedAt();
-    box.innerHTML = `<button type="button" class="st-c" data-st-mine="1">
-        ${av(profile, mineHas ? "st-ring " + (news ? "new" : "seen") : "st-add")}${!mineHas ? '<span class="st-plus">＋</span>' : n ? `<span class="st-eye${news ? " new" : ""}">${EYE}${n}</span>` : ""}<span class="fn">${esc(t("st_mine"))}</span></button>` +
-      withStory.map((id) => { const p = profileCache.get(id) || {}; return `<button type="button" class="st-c" data-st-user="${esc(id)}">${av(p, ringCls(id))}<span class="fn" dir="auto">${esc(p.name || t("guest"))}${typeof vfId === "function" ? vfId(id) : ""}</span></button>`; }).join("") +
-      without.map((id) => { const p = profileCache.get(id) || {}; return `<button type="button" class="st-c" data-dm="${esc(id)}">${av(p, "")}<span class="fn" dir="auto">${esc(p.name || t("guest"))}${typeof vfId === "function" ? vfId(id) : ""}</span></button>`; }).join("");
-    box.querySelector("[data-st-mine]").addEventListener("click", () => (has(me.id) ? openViewer([me.id], 0) : openMaker()));
-    box.querySelector("[data-st-mine]").addEventListener("contextmenu", (e) => { e.preventDefault(); openMaker(); });
-    box.querySelectorAll("[data-st-user]").forEach((b) => b.addEventListener("click", () => openViewer(withStory, withStory.indexOf(b.dataset.stUser))));
+    const n = new Set(myViews.map((x) => x.viewer)).size;
+    const now = { mine: has(me.id), n, news: !!(n && myViews[0].seen_at > lookedAt()), list: [...withStory, ...friends.filter((id) => !has(id))].map(one) };
+    if (loadedAt) Keep.set("strip", { ...now, list: now.list.slice(0, 40) });
+    return now;
+  }
+  function drawRow(box, r) {
+    const av = (p, cls) => `<span class="st-av ${cls}">${avHtml(p?.name || "?", p?.avatar_url, "md")}</span>`, users = r.list.filter((p) => p.ring).map((p) => p.id);
+    const html = `<button type="button" class="st-c" data-st-mine="1">
+        ${av(profile, r.mine ? "st-ring " + (r.news ? "new" : "seen") : "st-add")}${!r.mine ? '<span class="st-plus">＋</span>' : r.n ? `<span class="st-eye${r.news ? " new" : ""}">${EYE}${r.n}</span>` : ""}<span class="fn">${esc(t("st_mine"))}</span></button>` +
+      r.list.map((p) => `<button type="button" class="st-c" ${p.ring ? "data-st-user" : "data-dm"}="${esc(p.id)}">${av(p, p.ring)}<span class="fn" dir="auto">${esc(p.name)}${typeof vfId === "function" ? vfId(p.id) : ""}</span></button>`).join("");
+    box.classList.add("st-row");
+    if (box._h === html && box.childElementCount) return;   // the same people and rings: nothing is drawn again
+    box._h = html; box.innerHTML = html;
+    // (a tap before the stories themselves are here waits for them)
+    const mine = box.querySelector("[data-st-mine]");
+    mine.addEventListener("click", async () => { await load(); has(me.id) ? openViewer([me.id], 0) : openMaker(); });
+    mine.addEventListener("contextmenu", (e) => { e.preventDefault(); openMaker(); });
+    box.querySelectorAll("[data-st-user]").forEach((b) => b.addEventListener("click", async () => { const id = b.dataset.stUser; await load(); if (!has(id)) return fillRow(box); const list = users.filter(has); openViewer(list, list.indexOf(id)); }));
     box.querySelectorAll("[data-dm]").forEach((b) => b.addEventListener("click", () => openDm(b.dataset.dm)));
   }
 
@@ -465,5 +478,6 @@ body.st-open #sheet{z-index:98}
 @media (prefers-reduced-motion:reduce){#st-view,#st-make{animation:none}}`;
   document.head.appendChild(css);
 
-  window.Stories = { load, fillRow, ringList, decorateProfile, openViewer, openMaker, chatCard, snippet, has };
+  const warm = async () => { if (!Keep.get("strip", 30)) await readRow(); };   // (a few seconds after the app opens)
+  window.Stories = { load, warm, fillRow, ringList, decorateProfile, openViewer, openMaker, chatCard, snippet, has };
 })();

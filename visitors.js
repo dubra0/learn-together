@@ -35,8 +35,20 @@
   .vis-row .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;flex:none}`;
   document.head.appendChild(css);
 
-  let newCount = 0;
-  const paint = () => document.querySelectorAll(".pf2-eye .n").forEach((n) => { n.hidden = !newCount; n.textContent = newCount > 99 ? "99+" : String(newCount); });
+  let newCount = 0, gotFor = 0;
+  // the server's list, with the people in it; it is kept on the phone for the next opening
+  async function ask() {
+    const { data, error } = await sb.rpc("my_visitors"); if (error) return { error };
+    const list = data || []; let people = new Map();
+    if (list.length) {
+      const r = await sb.from("profiles").select(PROFILE_COLS).in("id", list.map((x) => x.visitor)); if (r.error) return { error: r.error };
+      (r.data || []).forEach((p) => { profileCache.set(p.id, p); people.set(p.id, p); });
+    }
+    const rows = list.filter((v) => people.has(v.visitor)).map((v) => { const p = people.get(v.visitor); return { last_at: v.last_at, is_new: v.is_new, p: { id: p.id, name: p.name, avatar_url: p.avatar_url, country: p.country, xp: p.xp, gift_coins: p.gift_coins } }; });
+    Keep.set("vis", rows);
+    return { rows };
+  }
+  const paint =() => document.querySelectorAll(".pf2-eye .n").forEach((n) => { n.hidden = !newCount; n.textContent = newCount > 99 ? "99+" : String(newCount); });
 
   window.Visitors = {
     // someone opened a profile that isn't theirs
@@ -44,28 +56,20 @@
     // the red number on my 👁️
     async badge() {
       paint();
-      try { const { data, error } = await sb.rpc("visitors_new_count"); if (!error) { newCount = Number(data) || 0; paint(); } } catch {}
+      try { const { data, error } = await sb.rpc("visitors_new_count"); if (!error) { newCount = Number(data) || 0; paint(); if ((newCount && newCount !== gotFor) || !Keep.get("vis", 30)) { gotFor = newCount; ask().catch(() => {}); } } } catch {}   // ⚡ somebody new came: the list is got ready before it is opened
     },
     async open() {
-      openSheet(`<h1>${esc(t("vis_title"))}</h1><div id="vis-list"><div class="empty">…</div></div>`);
-      const box = document.getElementById("vis-list");
-      const { data, error } = await sb.rpc("my_visitors");
-      if (!box?.isConnected) return;
-      if (error) return showNetFail(box, error, () => window.Visitors.open());
-      const rows = data || [];
-      if (rows.length) {
-        const r = await sb.from("profiles").select(PROFILE_COLS).in("id", rows.map((x) => x.visitor));
-        (r.data || []).forEach((p) => profileCache.set(p.id, p));
-      }
-      const html = rows.map((v) => {
-        const p = profileCache.get(v.visitor); if (!p) return "";
-        const iFollow = following.has(p.id), followsMe = myFollowers.has(p.id);
+      const draw = (rows) => rows.map(({ p, last_at, is_new }) => {
+        const iFollow = following.has(p.id), followsMe = myFollowers.has(p.id), v = { last_at, is_new };
         return `<div class="vis-row" data-vp="${esc(p.id)}">${avHtml(p.name, p.avatar_url, "sm")}
           <div class="info"><div class="name" dir="auto">${esc(p.name)} ${flag(p.country)} ${lvHtml(p)}</div><div class="meta">${esc(shortTime(v.last_at))}</div></div>
           ${v.is_new ? `<span class="dot" title="${esc(t("vis_new"))}"></span>` : ""}
           <button type="button" class="btn sm ${iFollow ? "ghost" : ""}" data-vf="${esc(p.id)}">${esc(iFollow ? t("unfollow") : followsMe ? t("followBack") : t("follow"))}</button></div>`;
-      }).join("");
-      box.innerHTML = html || `<div class="empty"><span class="big">👁️</span>${esc(t("vis_empty"))}</div>`;
+      }).join("") || `<div class="empty"><span class="big">👁️</span>${esc(t("vis_empty"))}</div>`;
+      // ⚡ the list from last time is there at once, the fresh one takes its place when something is different
+      const kept = Keep.get("vis", 30); let html = kept ? draw(kept) : `<div class="empty">…</div>`;
+      openSheet(`<h1>${esc(t("vis_title"))}</h1><div id="vis-list">${html}</div>`);
+      const box = document.getElementById("vis-list");
       box.addEventListener("click", async (e) => {
         const fb = e.target.closest("[data-vf]");
         if (fb) {
@@ -79,9 +83,14 @@
         const row = e.target.closest("[data-vp]");
         if (row) { closeSheet(); openProfile(row.dataset.vp); }
       });
+      const { rows, error } = await ask();
+      if (error) { if (!kept && box.isConnected) showNetFail(box, error, () => window.Visitors.open()); return; }
+      const now = draw(rows); if (box.isConnected && now !== html) box.innerHTML = html = now;
       // I've seen them now → the red number goes away
+      if (!box.isConnected && !kept) return;
       try { await sb.rpc("mark_visitors_seen"); } catch {}
-      newCount = 0; paint();
+      newCount = gotFor = 0; paint();
+      Keep.set("vis", rows.map((r) => ({ ...r, is_new: false })));   // (next time these are not new any more)
     },
     // ⚙️ Settings → 💬 anyone can message me
     async wireDm() {
