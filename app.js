@@ -452,7 +452,7 @@ function openDeepLink(search) {
   } else if (userId && UUIDRE.test(userId)) {
     history.replaceState(null, "", location.pathname);
     openProfilePage(userId);
-  } else if (/^\d{3,10}$/.test(q.get("u") || "") && window.MePlus) { // 🔗 a profile link with the short ID
+  } else if (/^\d{1,10}$/.test(q.get("u") || "") && window.MePlus) { // 🔗 a profile link with the short ID
     const u = q.get("u");
     history.replaceState(null, "", location.pathname);
     MePlus.openByPublic(u);

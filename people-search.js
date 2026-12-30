@@ -26,6 +26,16 @@
   const NW = { en: { ps_newBar: "🆕 {n} new ID added!", ps_newBars: "🆕 {n} new IDs added!" },
     ckb: { ps_newBar: "🆕 {n} ID ـی نوێ زیاد کرا!", ps_newBars: "🆕 {n} ID ـی نوێ زیاد کران!" },
     ar: { ps_newBar: "🆕 تمت إضافة {n} معرّف جديد!", ps_newBars: "🆕 تمت إضافة {n} معرّفات جديدة!" } };
+  // 1️⃣ every person can buy only one special ID (the server checks it too, update-85)
+  const ONE = { en: { ps_one: "Each person can buy only 1 special ID.", ps_haveOne: "You already have a special ID. Each person can buy only 1." },
+    ckb: { ps_one: "هەر کەسێک تەنها دەتوانێت 1 ID ـی تایبەت بکڕێت.", ps_haveOne: "تۆ ID ـی تایبەتت هەیە. هەر کەسێک تەنها دەتوانێت 1 دانە بکڕێت." },
+    ar: { ps_one: "يمكن لكل شخص شراء معرّف مميز واحد فقط.", ps_haveOne: "لديك معرّف مميز بالفعل. يمكن لكل شخص شراء واحد فقط." },
+    tr: { ps_one: "Herkes yalnızca 1 özel ID satın alabilir.", ps_haveOne: "Zaten özel bir ID'n var. Herkes yalnızca 1 tane satın alabilir." },
+    fa: { ps_one: "هر نفر فقط می‌تواند ۱ ID ویژه بخرد.", ps_haveOne: "تو از قبل یک ID ویژه داری. هر نفر فقط می‌تواند ۱ عدد بخرد." },
+    de: { ps_one: "Jede Person kann nur 1 besondere ID kaufen.", ps_haveOne: "Du hast schon eine besondere ID. Jede Person kann nur 1 kaufen." },
+    fr: { ps_one: "Chaque personne peut acheter un seul ID spécial.", ps_haveOne: "Tu as déjà un ID spécial. Chaque personne peut en acheter un seul." },
+    es: { ps_one: "Cada persona puede comprar solo 1 ID especial.", ps_haveOne: "Ya tienes un ID especial. Cada persona puede comprar solo 1." } };
+  try { for (const [l, o] of Object.entries(ONE)) if (N[l]) Object.assign(N[l], o); else N[l] = o; } catch {}
   try { for (const [l, o] of Object.entries(NW)) if (N[l]) Object.assign(N[l], o); else N[l] = o; } catch {}
   try { for (const [l, o] of Object.entries(N)) if (W[l]) Object.assign(W[l], o); else W[l] = o; } catch {}
   try { for (const [l, o] of Object.entries(W)) if (I18N[l]) Object.assign(I18N[l], o); } catch {}
@@ -98,6 +108,7 @@
   .ni b{direction:ltr;font:900 1.75rem/1.2 Cinzel,Georgia,serif;letter-spacing:3px;background:linear-gradient(180deg,#fff 20%,var(--g));-webkit-background-clip:text;background-clip:text;color:transparent}
   .ni span.p{margin-top:4px;font-size:.78rem;font-weight:900;background:rgba(0,0,0,.35);border-radius:999px;padding:3px 10px}
   .ni.sold{filter:grayscale(.8);opacity:.55;cursor:default}.ni.sold b{text-decoration:line-through}.ni.mine{outline:2px solid var(--g);outline-offset:-2px}
+  .ni.lock{opacity:.55}.ni-one{margin-top:4px;color:#ecd5a0;font-size:.8rem;font-weight:800}
   .ni-seg{margin-bottom:12px}
   .ni-page{display:grid;gap:12px}.ni-page[data-page="ids"]{display:block}.ni-page[hidden]{display:none}
   .ni-new{position:absolute;top:10px;inset-inline-end:-30px;transform:rotate(40deg);width:110px;text-align:center;z-index:3;pointer-events:none;
@@ -149,12 +160,14 @@
     if (list.error) return showNetFail(box, list.error, openNiceIds);
     const rows = list.data || [];
     const newN = rows.filter((r) => r.is_new).length;   // 🆕 added by the admin in the last 7 days (comes first in the list)
-    box.innerHTML = `${newN ? `<div class="ni-newbar">${esc(t(newN === 1 ? "ps_newBar" : "ps_newBars", { n: String(newN) }))}</div>` : ""}<div class="ni-grid">${rows.map((r) => `<button type="button" class="ni ${niceTier(r.id) || "t3"} ${r.mine ? "mine" : r.sold ? "sold" : ""}" data-ni="${r.id}" data-np="${r.price}" ${r.sold && !r.mine ? "disabled" : ""}>
+    const have = rows.some((r) => r.mine);   // 1️⃣ I bought one already: the others can be seen, not bought
+    box.innerHTML = `<div class="ni-one">${esc(t(have ? "ps_haveOne" : "ps_one"))}</div>${newN ? `<div class="ni-newbar">${esc(t(newN === 1 ? "ps_newBar" : "ps_newBars", { n: String(newN) }))}</div>` : ""}<div class="ni-grid">${rows.map((r) => `<button type="button" class="ni ${niceTier(r.id) || "t3"} ${r.mine ? "mine" : r.sold ? "sold" : have ? "lock" : ""}" data-ni="${r.id}" data-np="${r.price}" ${r.sold && !r.mine ? "disabled" : ""}>
       ${r.is_new ? `<span class="ni-new">NEW</span>` : ""}<small>ID</small><b>${esc(String(r.id))}</b><span class="p">${r.mine ? esc(t("ps_mine")) : r.sold ? esc(t("ps_sold")) : `🪙 ${Number(r.price).toLocaleString("en-US")}`}</span></button>`).join("")}</div>`;
     box.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-ni]"); if (!b || b.classList.contains("sold") || b.classList.contains("mine")) return;
+      if (have) return toast(t("ps_haveOne"));
       const id = b.dataset.ni, p = Number(b.dataset.np).toLocaleString("en-US");
-      if (!confirm(t("ps_buyQ", { id, p }))) return;
+      if (!confirm(t("ps_buyQ", { id, p }).replaceAll("{id}", id) + "\n\n" + t("ps_one"))) return;   // the ID stands in the question twice
       b.disabled = true;
       const { data, error } = await sb.rpc("buy_nice_id", { p_id: Number(id) });
       if (error) { b.disabled = false; return toast(t("error") + error.message); }
@@ -165,7 +178,7 @@
         if (typeof loadWallet === "function") loadWallet().catch(() => {});
         niPage = "tags";   // 🎁 the 50 backgrounds are free now: show them at once
         closeSheet(); openNiceIds();
-      } else { b.disabled = false; toast(r.o_status === "no_coins" ? t("ps_noCoins") : t("ps_sold")); if (r.o_status === "sold") { closeSheet(); openNiceIds(); } }
+      } else { b.disabled = false; toast(t({ no_coins: "ps_noCoins", one_only: "ps_haveOne" }[r.o_status] || "ps_sold")); if (r.o_status === "sold" || r.o_status === "one_only") { closeSheet(); openNiceIds(); } }
     });
   }
 
