@@ -100,6 +100,46 @@
     Promise.resolve(run).catch(() => {}).finally(() => setTimeout(() => { ptr.classList.remove("spin"); reset(); busy = false; }, 250));
   });
 
+  /* ---------- 18) 📐 iPhone: a post always fills the whole screen. Sometimes the iPhone leaves the feed standing between two posts
+     (a tap that stops the movement, a second finger, another page opened while it still moves). When nothing moves and no finger is
+     on it, the nearest post slides into its place. ---------- */
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (isIOS) {
+    let fingers = 0, touchAt = 0, t = 0, tries = 0;
+    const list = () => document.querySelector("#post-viewer .pv-list") || (typeof currentTab !== "undefined" && currentTab === "feed" ? $id("tab-feed") : null);
+    // how far the nearest post is from its place (0 = right; null = nothing to do now)
+    const off = (box) => {
+      const h = box?.clientHeight, first = h && box.querySelector(".reel"); if (!first) return null;
+      const y = box.scrollTop, max = box.scrollHeight - h, top = box.getBoundingClientRect().top, kids = first.parentElement.children;
+      if (y <= 0 || y >= max) return null;   // the first / last post, or the bounce at the end
+      const i = Math.round(y / (first.offsetHeight || h)); let d = null;
+      for (const k of [i - 1, i, i + 1]) { const r = kids[k]?.getBoundingClientRect(); if (r?.height && (d === null || Math.abs(r.top - top) < Math.abs(d))) d = r.top - top; }
+      return d === null ? null : Math.max(-y, Math.min(max - y, d));
+    };
+    const held = () => fingers > 0 && Date.now() - touchAt < 8000;
+    const soon = (ms) => { clearTimeout(t); t = setTimeout(look, ms); };
+    function look() {
+      const box = list(); if (!box || document.hidden || held()) return;
+      const d = off(box), y = box.scrollTop;
+      if (d === null || Math.abs(d) < 2) { tries = 0; return; }
+      clearTimeout(t);
+      t = setTimeout(() => {   // still at the same place a moment later: it really stands there (it is not just moving slowly)
+        if (list() !== box || held()) return;
+        if (Math.abs(box.scrollTop - y) > 0.5) return soon(160);
+        if (++tries > 4) return;   // never an endless fight with the phone
+        const to = Math.round(y + (off(box) || 0));
+        if (tries === 1) box.scrollTo({ top: to, behavior: "smooth" });
+        else { box.style.scrollSnapType = "none"; box.scrollTop = to; void box.offsetHeight; box.style.scrollSnapType = ""; }
+        soon(650);
+      }, 130);
+    }
+    const finger = (e) => { fingers = e.touches.length; touchAt = Date.now(); if (e.type === "touchstart") tries = 0; if (!fingers) soon(180); };
+    for (const ev of ["touchstart", "touchend", "touchcancel"]) document.addEventListener(ev, finger, { capture: true, passive: true });
+    document.addEventListener("scroll", (e) => { if (e.target.id === "tab-feed" || e.target.classList?.contains("pv-list")) soon(160); }, { capture: true, passive: true });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) { fingers = 0; tries = 0; soon(300); } });
+    setInterval(() => { if (!document.hidden && !held()) look(); }, 1500);   // whatever the reason was
+  }
+
   /* ---------- 17) ✔️ verified people ---------- */
   try { window.VF_IDS = new Set(JSON.parse(localStorage.getItem("vf_ids") || "[]")); } catch { window.VF_IDS = new Set(); }
   async function loadVerified() {
