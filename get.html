@@ -27,7 +27,8 @@ h1{margin:20px 0 8px;font-size:1.75rem;line-height:1.3;font-weight:700;letter-sp
 p{margin:0;max-width:330px;font-size:1.06rem;line-height:1.7;color:#e6e9ee;text-wrap:balance}
 nav{width:min(350px,100%);margin-top:26px;display:grid;gap:12px}
 a{display:grid;place-items:center;min-height:58px;padding:10px 20px;border-radius:16px;font-size:1.12rem;font-weight:700;text-decoration:none;color:#1c1204;background:#ffb650;transition:transform .12s}
-a+a{background:rgba(255,255,255,.14);color:#fff;font-weight:600}
+a+a,.soon a{background:rgba(255,255,255,.14);color:#fff;font-weight:600}
+.soon p{font-size:1.22rem;line-height:1.75;color:#fff;font-weight:600;max-width:340px} small:empty{display:none}
 a:active{transform:scale(.985)} a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 small{margin-top:16px;font-size:.92rem;line-height:1.6;color:#b9c0cb;max-width:330px}
 @media (max-height:520px){img{width:72px;height:72px;border-radius:17px}h1{margin-top:12px;font-size:1.4rem}nav{margin-top:16px}}
@@ -48,16 +49,16 @@ small{margin-top:16px;font-size:.92rem;line-height:1.6;color:#b9c0cb;max-width:3
   const PLAY_IS_OPEN = false;
   const IOS = "https://apps.apple.com/app/id6838831294", PLAY = "https://play.google.com/store/apps/details?id=com.learntogether.live", SITE = "https://dubra0.github.io/learn-together/";
 
-  // the line · App Store · Google Play · in the browser · under the buttons (store) · under the button (Android before Google Play)
+  // the line · App Store · Google Play · in the browser · under the buttons · Android before Google Play: the apology, its button
   const T = {
-    en: ["Practice languages by talking with real people in live rooms.", "Get it on the App Store", "Get it on Google Play", "Open Learn Together", "Free to download", "The Android app is coming to Google Play. Until then it works in your browser."],
-    ckb: ["زمان فێربە بە قسەکردن لەگەڵ خەڵکی ڕاستەقینە لە ژووری ڕاستەوخۆدا.", "دایبەزێنە لە App Store", "دایبەزێنە لە Google Play", "Learn Together بکەرەوە", "دابەزاندنی بەخۆڕاییە", "ئەپی ئەندرۆید بەم زووانە دێتە Google Play. تا ئەو کاتە لە وێبگەڕدا کار دەکات."],
-    ar: ["تعلّم اللغات بالتحدث مع أشخاص حقيقيين في غرف مباشرة.", "حمّله من App Store", "حمّله من Google Play", "افتح Learn Together", "التحميل مجاني", "تطبيق أندرويد قادم إلى Google Play. حتى ذلك الحين يعمل في المتصفح."],
-    tr: ["Canlı odalarda gerçek insanlarla konuşarak dil öğren.", "App Store’dan indir", "Google Play’den indir", "Learn Together’ı aç", "İndirmesi ücretsiz", "Android uygulaması yakında Google Play’de. O zamana kadar tarayıcıda çalışır."],
-    fa: ["با گفت‌وگو با آدم‌های واقعی در اتاق‌های زنده زبان یاد بگیرید.", "دریافت از App Store", "دریافت از Google Play", "باز کردن Learn Together", "دانلود رایگان است", "نسخهٔ اندروید به‌زودی در Google Play. تا آن زمان در مرورگر کار می‌کند."],
-    de: ["Übe Sprachen, indem du in Live-Räumen mit echten Menschen sprichst.", "Im App Store laden", "Bei Google Play laden", "Learn Together öffnen", "Kostenlos herunterladen", "Die Android-App kommt bald zu Google Play. Bis dahin läuft sie im Browser."],
-    fr: ["Pratique les langues en parlant avec de vraies personnes dans des salons en direct.", "Télécharger dans l’App Store", "Télécharger sur Google Play", "Ouvrir Learn Together", "Téléchargement gratuit", "L’application Android arrive sur Google Play. En attendant, elle marche dans le navigateur."],
-    es: ["Practica idiomas hablando con personas reales en salas en vivo.", "Descargar en el App Store", "Descargar en Google Play", "Abrir Learn Together", "Descarga gratuita", "La app de Android llegará pronto a Google Play. Mientras tanto funciona en el navegador."],
+    en: ["Practice languages by talking with real people in live rooms.", "Get it on the App Store", "Get it on Google Play", "Open Learn Together", "Free to download", "We’re sorry, the app is only on iPhone right now. It will be available on Android very soon.", "Use it in the browser for now"],
+    ckb: ["زمان فێربە بە قسەکردن لەگەڵ خەڵکی ڕاستەقینە لە ژووری ڕاستەوخۆدا.", "دایبەزێنە لە App Store", "دایبەزێنە لە Google Play", "Learn Together بکەرەوە", "دابەزاندنی بەخۆڕاییە", "داوای لێبوردن دەکەین، ئەپەکە ئێستا تەنها بۆ ئایفۆن هەیە. لە کاتێکی نزیکدا بۆ ئەندرۆیدیش بەردەست دەبێت.", "ئێستا لە وێبگەڕدا بەکاری بهێنە"],
+    ar: ["تعلّم اللغات بالتحدث مع أشخاص حقيقيين في غرف مباشرة.", "حمّله من App Store", "حمّله من Google Play", "افتح Learn Together", "التحميل مجاني", "نعتذر، التطبيق متاح الآن على الآيفون فقط. سيكون متاحًا على أندرويد قريبًا جدًا.", "استخدمه الآن في المتصفح"],
+    tr: ["Canlı odalarda gerçek insanlarla konuşarak dil öğren.", "App Store’dan indir", "Google Play’den indir", "Learn Together’ı aç", "İndirmesi ücretsiz", "Özür dileriz, uygulama şu anda yalnızca iPhone’da. Çok yakında Android’de de olacak.", "Şimdilik tarayıcıda kullan"],
+    fa: ["با گفت‌وگو با آدم‌های واقعی در اتاق‌های زنده زبان یاد بگیرید.", "دریافت از App Store", "دریافت از Google Play", "باز کردن Learn Together", "دانلود رایگان است", "پوزش می‌خواهیم، برنامه فعلاً فقط برای آیفون است. به‌زودی برای اندروید هم در دسترس خواهد بود.", "فعلاً در مرورگر استفاده کنید"],
+    de: ["Übe Sprachen, indem du in Live-Räumen mit echten Menschen sprichst.", "Im App Store laden", "Bei Google Play laden", "Learn Together öffnen", "Kostenlos herunterladen", "Es tut uns leid, die App gibt es zurzeit nur für das iPhone. Sehr bald kommt sie auch für Android.", "Vorerst im Browser nutzen"],
+    fr: ["Pratique les langues en parlant avec de vraies personnes dans des salons en direct.", "Télécharger dans l’App Store", "Télécharger sur Google Play", "Ouvrir Learn Together", "Téléchargement gratuit", "Désolés, l’application n’existe pour l’instant que sur iPhone. Elle arrive très bientôt sur Android.", "L’utiliser dans le navigateur en attendant"],
+    es: ["Practica idiomas hablando con personas reales en salas en vivo.", "Descargar en el App Store", "Descargar en Google Play", "Abrir Learn Together", "Descarga gratuita", "Lo sentimos, por ahora la app solo está en iPhone. Muy pronto estará también en Android.", "Usarla en el navegador por ahora"],
   };
   const PIC = { en: "london", ckb: "erbil", ar: "dubai", tr: "istanbul", fa: "erbil", de: "newyork", fr: "paris", es: "rome" };
 
@@ -77,7 +78,7 @@ small{margin-top:16px;font-size:.92rem;line-height:1.6;color:#b9c0cb;max-width:3
   if (ios) { store = IOS; put(IOS, t[1]); }
   else if (android) {
     if (PLAY_IS_OPEN) { store = PLAY; put(PLAY, t[2]); }
-    else { put(inside ? real : SITE, t[3]); note = t[5]; }
+    else { document.body.className = "soon"; document.getElementById("p").textContent = t[5]; put(inside ? real : SITE, t[6]); note = ""; }   // "we're sorry, Android very soon"
   } else { put(IOS, t[1]); if (PLAY_IS_OPEN) put(PLAY, t[2]); else put(SITE, t[3]); }
   document.getElementById("s").textContent = note;
 
