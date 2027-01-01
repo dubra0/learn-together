@@ -235,6 +235,33 @@ workflows:
           PY
           tail -20 "$F"
           grep -q "CapacitorPushNotifications" native/ios/App/Podfile || { echo "❌ the notifications plugin is missing (upload native/package.json)"; exit 1; }
+      - name: Posts go on outside the app, with the percent (native/PostSendPlugin.swift)
+        script: |
+          # without this file (or if Capacitor's project looks different) the app is built all the same: post-send.js then sends from the page
+          if [ -f native/PostSendPlugin.swift ] && grep -q 'customClass="CAPBridgeViewController" customModule="Capacitor"' native/ios/App/App/Base.lproj/Main.storyboard; then
+            cp native/PostSendPlugin.swift native/ios/App/App/PostSendPlugin.swift
+            ruby -e 'require "xcodeproj"; p = Xcodeproj::Project.open("native/ios/App/App.xcodeproj"); t = p.targets.find { |x| x.name == "App" }; g = p.main_group["App"]; t.add_file_references([g.new_file("PostSendPlugin.swift")]) unless g.files.any? { |f| f.path == "PostSendPlugin.swift" }; p.save; puts t.source_build_phase.files.map(&:display_name)'
+            perl -pi -e 's/customClass="CAPBridgeViewController" customModule="Capacitor"/customClass="MainViewController" customModule="App" customModuleProvider="target"/' native/ios/App/App/Base.lproj/Main.storyboard
+            grep -n "MainViewController" native/ios/App/App/Base.lproj/Main.storyboard
+            PLIST=native/ios/App/App/Info.plist
+            /usr/libexec/PlistBuddy -c "Add :BGTaskSchedulerPermittedIdentifiers array" "$PLIST" || true
+            /usr/libexec/PlistBuddy -c "Add :BGTaskSchedulerPermittedIdentifiers:0 string com.learntogether.live.post.*" "$PLIST"
+            python3 - native/ios/App/App/AppDelegate.swift <<'PY'
+          import sys
+          p = sys.argv[1]; s = open(p, encoding="utf-8").read()
+          if "handleEventsForBackgroundURLSession" not in s:
+              add = '''
+              // files of a post have arrived while the app was closed (PostSendPlugin.swift goes on with the next step)
+              func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
+                  if identifier == PostSender.name { PostSender.shared.woken(completionHandler) } else { completionHandler() }
+              }
+          }
+          '''
+              s = s.rstrip(); assert s.endswith("}"), "AppDelegate looks different"
+              open(p, "w", encoding="utf-8").write(s[:-1].rstrip() + "\n" + add)
+          PY
+            echo "✅ posts go on outside the app"
+          else echo "⚠️ posts are sent only while the app is open (PostSendPlugin.swift is missing or Main.storyboard looks different)"; fi
       - name: Signing
         script: |
           xcode-project use-profiles
@@ -506,6 +533,22 @@ workflows:
           M=native-android/android/app/src/main/AndroidManifest.xml
           grep -q "default_notification_icon" "$M" || perl -0pi -e 's|(\s*)</application>|$1    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="\@drawable/ic_stat_lt" />$1    <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="\@color/lt_gold" />$1    <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="lt_default" />$1</application>|' "$M"
           grep -n "default_notification" "$M"
+      - name: Posts go on outside the app, with the percent (native-android/PostSendPlugin.java)
+        script: |
+          # Android 14+: a "user-initiated data transfer" job. Android 13 and older: a foreground service (started only there).
+          # without this file the app is built all the same: post-send.js then sends from the page
+          D=native-android/android/app/src/main/java/com/learntogether/live
+          M=native-android/android/app/src/main/AndroidManifest.xml
+          if [ -f native-android/PostSendPlugin.java ]; then
+            cp native-android/PostSendPlugin.java "$D/PostSendPlugin.java"
+            grep -q "PostSendPlugin" "$D/MainActivity.java" || perl -pi -e 's|^(\s*)registerPlugin\(ShareAppsPlugin\.class\);|$1registerPlugin(ShareAppsPlugin.class);\n$1registerPlugin(PostSendPlugin.class);|' "$D/MainActivity.java"
+            grep -n "registerPlugin" "$D/MainActivity.java"
+            for P in ACCESS_NETWORK_STATE RUN_USER_INITIATED_JOBS FOREGROUND_SERVICE; do
+              grep -q "android.permission.$P\"" "$M" || perl -0pi -e "s|(<uses-permission android:name=\"android.permission.INTERNET\" />)|\$1\n    <uses-permission android:name=\"android.permission.$P\" />|" "$M"
+            done
+            grep -q "PostSendPlugin" "$M" || perl -0pi -e 's|(\s*)</application>|$1    <service android:name=".PostSendPlugin\$KeepJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />$1    <service android:name=".PostSendPlugin\$KeepService" android:exported="false" />$1</application>|' "$M"
+            grep -n "PostSendPlugin\|uses-permission" "$M"
+          else echo "⚠️ posts are sent only while the app is open (PostSendPlugin.java is missing)"; fi
       - name: Google sign-in comes back into the app (com.learntogether.live://login-callback)
         script: |
           M=native-android/android/app/src/main/AndroidManifest.xml

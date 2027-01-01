@@ -303,7 +303,7 @@
   };
 
   /* ================= pages on top of the app; the phone's Back closes them one by one ================= */
-  let root = null, STK = [], quit = false, trash = [];
+  let root = null, STK = [], quit = false, trash = []; const early = new Set();   // early = files that go already while the words are written
   const top = () => STK[STK.length - 1], back = () => { if (STK.length) history.back(); };
   function push(el, o = {}) { STK.push(Object.assign(o, { el })); history.pushState({ pv: 1, ps: STK.length }, ""); return el; }
   addEventListener("popstate", (e) => {
@@ -311,7 +311,7 @@
     while (STK.length > d) { const x = top(), ask = quit ? null : x.guard?.(); if (ask) { history.pushState({ pv: 1, ps: STK.length }, ""); ask(); return; } STK.pop(); x.leave?.(); x.el.remove(); }
     quit = false; if (STK.length) top().back?.(); else end();
   });
-  function end() { if (!root) return; visualViewport?.removeEventListener("resize", size); visualViewport?.removeEventListener("scroll", size); Snd.stop(); root.remove(); root = null; STK = []; quit = false; trash.forEach((u) => URL.revokeObjectURL(u)); trash = []; }
+  function end() { if (!root) return; visualViewport?.removeEventListener("resize", size); visualViewport?.removeEventListener("scroll", size); Snd.stop(); root.remove(); root = null; STK = []; quit = false; early.forEach((x) => x.drop()); early.clear(); trash.forEach((u) => URL.revokeObjectURL(u)); trash = []; }
   async function closeAll(to = 0) { if (STK.length <= to) return; quit = true; history.go(to - STK.length); for (let i = 0; i < 30 && STK.length > to; i++) await wait(30); if (STK.length > to) { while (STK.length > to) { const x = STK.pop(); x.leave?.(); x.el.remove(); } quit = false; if (!to) end(); } }
   // the keyboard must not cover the page (phones don't make the page smaller by themselves)
   function size() { const v = visualViewport; if (!root || !v || v.scale > 1.05) return; const k = innerHeight - v.height > 90; root.style.height = k ? v.height + "px" : ""; root.style.top = k ? v.offsetTop + "px" : ""; }
@@ -548,9 +548,15 @@
     a.oninput = a.onclick = a.onkeyup = up; up(); sg.addEventListener("pointerdown", (x) => { if (x.target.closest("button")) x.preventDefault(); });
     sg.addEventListener("click", (x) => { const b = x.target.closest("[data-g]"); if (!b) return; if (b.dataset.g) return put(b.dataset.g); const s = a.selectionStart, y = a.value.slice(0, s), z = y && !/\s$/.test(y) ? " #" : "#"; a.value = (y + z + a.value.slice(s)).slice(0, 500); a.focus(); a.setSelectionRange(s + z.length, s + z.length); up(); });
     j("ln", p).onchange = (x) => { O.ln = x.target.value; }; j("lv", p).onchange = (x) => { O.lv = x.target.value; }; qa("[data-o]", p).forEach((b) => (b.onclick = () => { O[b.dataset.o] = !O[b.dataset.o]; b.setAttribute("aria-checked", O[b.dataset.o]); }));
+    setTimeout(() => { if (p.isConnected && !navigator.connection?.saveData) try { ahead(m, e); } catch (x) { console.warn("early", x); } }, 350);
     const btn = j("pub", p), say = (s, k) => { q("span", btn).textContent = s; q("i", btn).style.width = (k || 0) * 100 + "%"; };
     btn.onclick = async () => {
       if (busy) return; busy = true; btn.classList.add("go"); a.blur(); say(w("wait"), .04); if (m.kind === "vid") box._v._stop = true;
+      // 🚀 the page closes at once, the feed opens, the ring there says how much has gone (post-send.js)
+      let away = false;
+      if (window.PostSend) try { await send(m, e, a.value.trim().slice(0, 500), O); away = true; }
+      catch (x) { if (x?.nice) { busy = false; btn.classList.remove("go"); say(w("pub")); box._v._stop = false; return toast(x.nice); } console.warn("the usual way", x); }
+      if (away) { try { localStorage.setItem("ps_last", JSON.stringify({ ln: O.ln, lv: O.lv })); } catch {} busy = false; await closeAll(); return goMain("feed"); }
       try { const row = await publish(m, e, a.value.trim().slice(0, 500), O, say); try { localStorage.setItem("ps_last", JSON.stringify({ ln: O.ln, lv: O.lv })); } catch {} busy = false; await closeAll(); feedKind = "all"; goMain("feed", true); toast(t("posted")); showFirst(row); }
       catch (x) { console.error(x); busy = false; btn.classList.remove("go"); say(w("pub")); box._v._stop = false; toast(x?.nice || t("error") + (x?.message || x)); }
     };
@@ -570,19 +576,46 @@
     for (const tol of [3, 5, 8, 12, 18]) { if (bytes(edit) <= lim || !full?.length) break; edit.s.h.forEach((d, i) => { d[4] = toPath(thin(toPts(full[i]), tol)); }); }
     if (bytes(edit) > lim) { const x = new Error("too big"); x.nice = w("big"); throw x; } return edit;
   }
-  async function publish(m, e, body, O, say) {
-    await rules()?.catch?.(() => {}); const vid = m.kind === "vid", id = uid(), done = [], edit = { v: 2, ln: O.ln, lv: O.lv }, row = { body: body || null, image_url: null }, put = async (b, p, f, ty, on) => { await putFile(b, p, f, ty, on); done.push([b, p]); };
+  function rowOf(m, e, body, O, id) {   // what goes into "posts" (without the addresses of the files)
+    const vid = m.kind === "vid", edit = { v: 2, ln: O.ln, lv: O.lv }, row = { body: body || null, image_url: null };
     if (O.who && LIM) edit.w = O.who; if (!O.c) edit.nc = 1; if (!O.d) edit.nd = 1; if (e.mu) { edit.mu = e.mu; edit.mv = e.mv; } const vo = e.vo && m.vos[e.vo]; if (vo) edit.vo = `${id}.${vo.ext}`;
     if (vid) {
       if (e.a > .002 || e.z1 < .998) { edit.a = rd(e.a * m.dur, 10); edit.b = rd(e.z1 * m.dur, 10); } else if (timed(e)) { edit.a = 0; edit.b = rd(m.dur, 10); } if (!e.vol) edit.mute = true; else if (e.vol < 100) edit.vol = e.vol / 100; edit.s = pack(e, m.r0);
       // what older versions of the app can show of it: the words
       const old = e.ls.filter((l) => l.k === "txt").slice(0, 6).map((l) => ({ s: l.v.slice(0, 80), c: OLDCOL[Math.max(0, COL.indexOf(l.c))], st: l.st === "box" || l.st === "glass" ? "boxed" : "shadow", f: clamp(rd(l.s * (l.z || 1) / 100, 1000), .04, .14), x: Math.round(clamp(l.x * 100, 5, 95)), y: Math.round(clamp(l.y * 100, 5, 95)) })); if (old.length) edit.texts = old;
     }
-    row.edit = fitIn(edit);
+    row.edit = fitIn(edit); return { row, vo };
+  }
+  // the cover picture of a video, as it is now in the editor
+  const coverOf = async (m, e) => { const at = clamp((e.cv - e.a) / Math.max(.001, e.z1 - e.a), 0, 1); return bake(m, { ...e, ls: e.ls.filter((l) => at >= (l.a0 || 0) && at <= (l.a1 ?? 1)) }, 540, await frameAt(m, Math.max(e.cv, e.a) * m.dur, Math.min(900, 540 * Math.max(1, m.r0 / e.r)))); };
+  /* 🚀 the last page is open: what will not change any more goes already. The film is sent as it is (its edit is saved with the post);
+     a photo or text post is painted now, and painted again only if the person goes back and changes something. */
+  function ahead(m, e) {
+    const S = window.PostSend; if (!S || !root) return; const vid = m.kind === "vid", now = JSON.stringify(e), same = m.pre?.now === now;
+    if (!vid && !same && m.job) { m.job.drop(); early.delete(m.job); m.job = null; }
+    if (!m.job) {
+      const id = uid(); m.job = S.open(id); early.add(m.job);
+      if (vid) { const ty = /webm/.test(m.file.type) ? "webm" : /quicktime/.test(m.file.type) ? "quicktime" : "mp4"; m.job.add("film", { b: "videos", p: `${me.id}/v-${id}.${ty === "quicktime" ? "mov" : ty}`, t: "video/" + ty, blob: m.file, raw: true }); }
+    }
+    if (same) return; const job = m.job, E = copy(e);
+    m.pre = { now, pic: vid ? coverOf(m, E).catch((x) => { console.warn("cover", x); return null; }) : bake(m, E, 1080).then(async (pic) => {
+      job.add("pic", { b: "avatars", p: `${me.id}/post-${job.id}.jpg`, t: "image/jpeg", blob: pic });
+      const s = await shrinkPhoto(pic, 640, false).catch(() => null); if (s) job.add("small", { b: "avatars", p: `${me.id}/ps-${job.id}.jpg`, t: "image/jpeg", blob: s, opt: true }); return pic;   // the small copy for weak internet
+    }) }; m.pre.pic.catch(() => { m.pre = null; });
+  }
+  async function mini(blob) { const u = URL.createObjectURL(blob); try { const i = new Image(); i.src = u; await i.decode(); const c = cv(96, 96), k = 96 / Math.min(i.naturalWidth, i.naturalHeight), a = i.naturalWidth * k, b = i.naturalHeight * k; c.getContext("2d").drawImage(i, (96 - a) / 2, (96 - b) / 2, a, b); return c.toDataURL("image/jpeg", .8); } catch { return ""; } finally { URL.revokeObjectURL(u); } }
+  async function send(m, e, body, O) {
+    await rules()?.catch?.(() => {}); const vid = m.kind === "vid"; rowOf(m, e, body, O, "x"); ahead(m, e);   // (too much drawing → said here, before the page closes)
+    const job = m.job, { row, vo } = rowOf(m, e, body, O, job.id), pic = await m.pre.pic;
+    if (vo) job.add("voice", { b: "videos", p: `${me.id}/va-${row.edit.vo}`, t: "video/" + vo.ext, blob: vo.blob }); if (vid && pic) job.add("cover", { b: "avatars", p: `${me.id}/vp-${job.id}.jpg`, t: "image/jpeg", blob: pic, opt: true });
+    const thumb = pic ? await mini(pic) : m.tiny || ""; early.delete(job); m.job = m.pre = null; await job.commit({ row, link: vid ? { video_url: "film" } : { image_url: "pic" }, thumb, light: vid });
+  }
+  async function publish(m, e, body, O, say) {
+    await rules()?.catch?.(() => {}); const vid = m.kind === "vid", id = uid(), done = [], put = async (b, p, f, ty, on) => { await putFile(b, p, f, ty, on); done.push([b, p]); }, { row, vo } = rowOf(m, e, body, O, id);
     try {
-      if (vo) await put("videos", `${me.id}/va-${edit.vo}`, vo.blob, "video/" + vo.ext);
+      if (vo) await put("videos", `${me.id}/va-${row.edit.vo}`, vo.blob, "video/" + vo.ext);
       if (vid) {
-        const at = clamp((e.cv - e.a) / Math.max(.001, e.z1 - e.a), 0, 1); let pic = null; try { pic = await bake(m, { ...e, ls: e.ls.filter((l) => at >= (l.a0 || 0) && at <= (l.a1 ?? 1)) }, 540, await frameAt(m, Math.max(e.cv, e.a) * m.dur, Math.min(900, 540 * Math.max(1, m.r0 / e.r)))); } catch (x) { console.warn("cover", x); }
+        let pic = null; try { pic = await coverOf(m, e); } catch (x) { console.warn("cover", x); }
         // ⚖️ a far too heavy video is made lighter first (once: a second try after an error uses the same film)
         if (!m.film) m.film = (await window.VideoLight?.fit?.(m.file, (k) => say(w("wait"), .04 + k * .3))) || m.file; const film = m.film, from = film === m.file ? .06 : .34;
         const ty = /webm/.test(film.type) ? "webm" : /quicktime/.test(film.type) ? "quicktime" : "mp4", path = `${me.id}/v-${id}.${ty === "quicktime" ? "mov" : ty}`, on = (k) => say(w("up", { n: Math.round(k * 100) }), from + k * (.94 - from)); on(0); await put("videos", path, film, "video/" + ty, on); row.video_url = urlOf("videos", path); if (pic) await put("avatars", `${me.id}/vp-${id}.jpg`, pic, "image/jpeg").catch(() => {});
