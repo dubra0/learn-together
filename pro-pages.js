@@ -216,16 +216,7 @@
         <div class="nm" data-person="${esc(post.user_id)}" dir="auto"><span>${esc(u.name)}</span> ${flag(u.country)} ${lvHtml(u)}</div>
         ${(img || vid) && post.body ? `<div class="cap" dir="auto">${linkify(post.body)}</div>` : ""}
         <div class="tm">${window.PostStudio?.lang(post) || (u.native_lang && learn ? `<span class="pp-lng">${esc(pfLangName(u.native_lang))}${ic("arr", "flip")}${esc(pfLangName(learn))}</span>` : "")}${window.PostStudio?.chips(post) || ""}<span>${esc(shortTime(post.created_at))}</span><span class="pp-vw">${ic("eye")}<span data-views="${post.id}">${fmtNum(post.view_count)}</span></span></div>
-      </div>${vid ? `<div class="pp-prog"><i></i></div>` : ""}</section>`;
-  };
-  const oldWire = window.wireReels;
-  window.wireReels = function (root) {
-    oldWire(root);
-    root.querySelectorAll("video.reel-video").forEach((v) => {   // the thin line: how far the video is
-      const line = v.closest(".reel")?.querySelector(".pp-prog i"); if (!line || v._pp) return; v._pp = true;
-      const e = window.PostEditor?.clean(feedCache.get(Number(v.dataset.rv))?.edit) || {};
-      v.addEventListener("timeupdate", () => { const a = Number(e.a) || 0, b = Number(e.b) || v.duration; if (b > a && Number.isFinite(b)) line.style.transform = `scaleX(${clamp((v.currentTime - a) / (b - a), 0, 1)})`; });
-    });
+      </div></section>`;   // (no line under a video any more: the owner's choice, v195)
   };
   // double tap: a heart where the finger was
   let tap = [0, 0]; document.addEventListener("pointerdown", (e) => { tap = [e.clientX, e.clientY]; }, { capture: true, passive: true });
@@ -814,9 +805,6 @@
   && .reel .reel-info .tm{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px;color:#eae2ee;font-size:12.5px;opacity:1}
   .pp-lng{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:8px;background:rgba(255,255,255,.17);color:#fff;font-weight:600}.pp-lng .pp-i{width:12px;height:12px}
   .pp-vw{display:inline-flex;align-items:center;gap:4px}.pp-vw .pp-i{width:15px;height:15px}
-  .pp-prog{position:absolute;z-index:2;inset-inline:16px;bottom:calc(var(--tabbar) + 17px + env(safe-area-inset-bottom));height:2px;border-radius:2px;background:rgba(255,255,255,.22);direction:ltr;overflow:hidden}
-  .pp-prog i{display:block;height:100%;background:#ecd092;transform:scaleX(0);transform-origin:left}
-  #post-viewer .pp-prog{bottom:calc(12px + env(safe-area-inset-bottom))}
   && .reel .reel-text{padding:28px;padding-inline:28px 80px;font-size:clamp(1.25rem,5.4vw,2rem);font-weight:700;line-height:1.6}
   && .reel .reel-paused .pp-i{width:76px;height:76px;fill:rgba(255,255,255,.9);stroke:none;filter:drop-shadow(0 2px 14px rgba(0,0,0,.5))}
   && :is(.reel,.ptile).tg0{background:radial-gradient(120% 80% at 78% 6%,#8c6420,transparent 62%),radial-gradient(90% 70% at 8% 96%,#4a2a0c,transparent 62%),#170e05}
