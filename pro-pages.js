@@ -318,6 +318,7 @@
         <button type="button" class="pf2-av" aria-label="photo">${avHtml(p.name, p.avatar_url, "lg")}${isMe ? `<span class="pf2-cam">${ic("cam")}</span>` : ""}</button>
         <div class="pf2-name" dir="auto"><span>${esc(p.name || "")}</span>${vfHtml(p)} ${flag(p.country)}</div>
         <div class="pp-at"><button type="button" class="pf2-idline" hidden></button><span class="pf2-lv" data-act="level">${lvPlate(p)}</span>${rel ? `<span class="tag">${esc(rel)}</span>` : ""}</div>
+        <div class="pp-loc" hidden></div>
         ${p.bio ? `<p class="pf2-bio" dir="auto">${linkify(p.bio)}</p>` : ""}
         ${langs ? `<div class="pp-lang">${langs}</div>` : ""}
         <div class="pp-ints">${intsHtml(L)}</div>
@@ -363,16 +364,18 @@
   }
   async function fetchLook(root, p) {
     if (!p?.id || noLook || lookCache.has(p.id)) return;
-    const { data, error } = await sb.from("profiles").select("look").eq("id", p.id).maybeSingle();
+    const more = !!(await window.Places?.has());   // (city, male / female: update-91)
+    const { data, error } = await sb.from("profiles").select(more ? "look,city,gender" : "look").eq("id", p.id).maybeSingle();
     if (error) { if (missing(error)) noLook = true; return; }
     const was = JSON.stringify(lookOf(p));
     lookCache.set(p.id, data?.look || null); if (lookCache.size > 200) lookCache.delete(lookCache.keys().next().value);
-    pfMemo.put(p.id, { look: data?.look || null });
+    pfMemo.put(p.id, { look: data?.look || null, ...(more ? { more: { city: data?.city || "", gender: data?.gender || "" } } : {}) });
+    if (more) { Places.know(p.id, data); if (root._p === p) Places.paint(root, p); }
     if (root._p === p && JSON.stringify(lookOf(p)) !== was) applyLook(root, p);
   }
   const oldCard = window.wireProfileCard;
   window.wireProfileCard = function (root, p, isMe, rerender) {
-    oldCard(root, p, isMe, rerender);
+    oldCard(root, p, isMe, rerender); window.Places?.paint(root, p);   // 🏙️ city, male / female
     if (isMe) {
       root.querySelector('[data-act="ppcover"]')?.addEventListener("click", (e) => { e.stopPropagation(); openCover(); });
       root.querySelector(".pp-cv")?.addEventListener("click", (e) => { if (e.target.closest("button")) return; if (safeAvatar(profile?.cover_url)) openCover(); else pickPhoto("cover"); });   // (none yet: straight to the phone's photos)

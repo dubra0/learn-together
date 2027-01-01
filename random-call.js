@@ -432,7 +432,7 @@ async function rcConnect(roomId, partnerId) {
   const gone = () => !el || !el.isConnected;   // the page was closed while the call was being made
   if (gone()) { rcDropMic(); sb.rpc("rc_leave").then(() => {}, () => {}); return; }
   el.querySelector("#rc-pav").innerHTML = avHtml(RC.pProf.name, RC.pProf.avatar_url, "lg");
-  el.querySelector("#rc-pname").textContent = `${RC.pProf.name || t("guest")} ${flag(RC.pProf.country) || ""}`.trim();
+  el.querySelector("#rc-pname").innerHTML = `${esc(RC.pProf.name || t("guest"))} ${flag(RC.pProf.country)}`.trim();
   el.querySelector("#rc-psub").innerHTML = `${typeof lvHtml === "function" ? lvHtml(RC.pProf) : ""} ${esc((LANGS[RC.pProf.native_lang] || "").toString())}`;
   RC.topic = Math.floor(Math.random() * RC_TOPICS.length);
   el.querySelector("#rc-topic").textContent = RC_TOPICS[RC.topic];

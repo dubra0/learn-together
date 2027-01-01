@@ -743,6 +743,7 @@ body:has(> .screen:not([hidden])) #boot{display:none}
       </button>
       <label class="lbl" for="name-input" data-i18n="yourName"></label>
       <input id="name-input" maxlength="30" autocomplete="nickname" data-i18n-ph="namePh" required>
+      <div id="name-place"></div><!-- male / female, flag, city (places.js) -->
       <label class="check">
         <input type="checkbox" id="age-check">
         <span><span data-i18n="ageConfirm"></span> <a href="privacy.html" target="_blank" rel="noopener" data-i18n="termsLink"></a></span>
@@ -866,8 +867,7 @@ body:has(> .screen:not([hidden])) #boot{display:none}
       </button>
       <label class="lbl" for="edit-name" data-i18n="yourName"></label>
       <input id="edit-name" maxlength="30" dir="auto" required>
-      <label class="lbl" for="edit-country" data-i18n="country"></label>
-      <select id="edit-country"></select>
+      <div id="edit-place"></div><!-- male / female, flag, city (places.js) -->
       <label class="lbl" for="edit-native" data-i18n="nativeLang"></label>
       <select id="edit-native"></select>
       <label class="lbl" data-i18n="learningLangs"></label>
@@ -1048,6 +1048,7 @@ body:has(> .screen:not([hidden])) #boot{display:none}
 <script src="i18n.js"></script>
 <script src="topics.js"></script>
 <script src="app.js"></script>
+<script src="places.js"></script>
 <script src="video-light.js"></script>
 <script src="save-post.js"></script>
 <script src="share-apps.js"></script>

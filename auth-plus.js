@@ -559,6 +559,7 @@
     const inp = $("name-input");
     const guess = name || user?.user_metadata?.full_name || user?.user_metadata?.name || "";
     if (inp && !inp.value && guess) inp.value = String(guess).slice(0, 30);
+    window.Places?.mount(document.getElementById("name-place"), {});   // male / female, flag, city (asked again now: signed in, the database answers)
   }
   // after any sign-in: the welcome moment, then an existing person goes straight in and a new person fills the profile
   async function signedIn(name) {

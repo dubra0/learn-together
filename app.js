@@ -18,9 +18,6 @@ const LANGS = {
   ko: "🇰🇷 한국어", hi: "🇮🇳 हिन्दी", nl: "🇳🇱 Nederlands", sv: "🇸🇪 Svenska",
 };
 const LEVEL_CODES = { beginner: "A1–A2", intermediate: "B1–B2", advanced: "C1–C2" };
-const COUNTRIES = ["IQ","IR","TR","SY","SA","AE","EG","JO","LB","KW","QA","OM","BH","YE","PS","MA","DZ","TN","LY","SD",
-  "US","GB","CA","AU","IE","DE","FR","ES","IT","NL","BE","SE","NO","DK","FI","AT","CH","PL","GR","PT","RU","UA",
-  "IN","PK","AF","BD","CN","JP","KR","ID","MY","PH","VN","TH","BR","MX","AR","CO","NG","KE","ZA","ET"];
 
 /* ---------- small helpers ---------- */
 const $ = (s) => document.querySelector(s);
@@ -37,10 +34,14 @@ const Keep = {
   set(k, v) { if (me) try { localStorage.setItem(Keep.key(k), JSON.stringify({ at: Date.now(), v })); } catch {} },
   clear() { try { Object.keys(localStorage).filter((k) => k.startsWith("keep1_")).forEach((k) => localStorage.removeItem(k)); } catch {} },
 };
-const flag =(cc) => (/^[A-Z]{2}$/.test(cc || "") ? String.fromCodePoint(...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : "");
-function countryName(cc) {
-  try { return new Intl.DisplayNames([uiLang, "en"], { type: "region" }).of(cc) || cc; } catch { return cc; }
-}
+// 🏳️ a country as its flag (goes into innerHTML). Kurdistan ("KD", our own code) has no emoji: it is drawn in places.js,
+// and there Windows, which has no flags at all, gets a small font for them
+const flag = (cc) => {
+  if (!/^[A-Z]{2}$/.test(cc || "")) return "";
+  if (cc === "KD") return `<lt-flag class="kd" role="img" aria-label="Kurdistan"></lt-flag>`;
+  const f = String.fromCodePoint(...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
+  return /Windows/.test(navigator.userAgent) ? `<lt-flag>${f}</lt-flag>` : f;
+};
 const AVATAR_PREFIX = CONFIG.SUPABASE_URL + "/storage/v1/object/public/avatars/";
 // only our own storage, and only plain URL letters (no quotes, spaces or brackets that could break out of HTML / CSS)
 const SAFE_URL_CHARS = /^[A-Za-z0-9\-._~\/:%?=&+]+$/;
@@ -380,7 +381,7 @@ $("#name-form").addEventListener("submit", async (e) => {
       if (res.error) throw res.error;
       me = res.data.user;
     } else me = session.user;
-    const row = { id: me.id, name };
+    const row = { id: me.id, name, ...window.Places?.row($("#name-place")) };   // male / female, flag, city: only what the person chose
     if (pendingPhoto) {
       try { row.avatar_url = await uploadPhoto(pendingPhoto); pendingPhoto = null; }
       catch (err) { console.error(err); toast(t("photoFail") + (err?.message || err)); }
@@ -1479,6 +1480,7 @@ function openSettings() {
   $("#settings-body").innerHTML =
     sec("account", t("st_account"), `${SP ? SP.accountHtml() : ""}
       <button type="button" id="me-edit">${esc(t("editProfile"))}<span class="chev">›</span></button>
+      ${window.Places ? Places.settingsRow() : ""}
       ${typeof openWallet === "function" && !window.Shop ? `<button type="button" id="me-wallet">${esc(t("w_wallet"))}<span class="chev">›</span></button>` : ""}
       <button type="button" id="me-photos">${esc(t("photos"))}<span class="end">${(p.photos || []).length}/6</span></button>
       <button type="button" id="me-id">${esc(t("yourId"))}<span class="end" id="me-id-v">…</span></button>
@@ -1852,8 +1854,7 @@ function openEditProfile() {
   pendingPhoto = null;
   $("#edit-photo-preview").innerHTML = safeAvatar(p.avatar_url) ? `<img src="${esc(p.avatar_url)}" alt="">` : "📷";
   $("#edit-name").value = p.name || "";
-  const cs = COUNTRIES.map((c) => ({ c, n: countryName(c) })).sort((a, b) => a.n.localeCompare(b.n, uiLang));
-  $("#edit-country").innerHTML = `<option value="">${esc(t("choose"))}</option>` + cs.map(({ c, n }) => `<option value="${c}" ${c === p.country ? "selected" : ""}>${flag(c)} ${esc(n)}</option>`).join("");
+  window.Places?.mount($("#edit-place"), p);   // male / female, flag, city
   $("#edit-native").innerHTML = langOptions(p.native_lang || "", true);
   editLearning = (p.learning || []).map((l) => ({ ...l }));
   if (!editLearning.length) editLearning.push({ lang: "", level: "beginner" });
@@ -1885,7 +1886,7 @@ $("#edit-form").addEventListener("submit", async (e) => {
   try {
     const seen = new Set();
     const learning = editLearning.filter((l) => l.lang && !seen.has(l.lang) && seen.add(l.lang)).map((l) => ({ lang: l.lang, level: l.level || "beginner" }));
-    const row = { name, country: $("#edit-country").value || null, native_lang: $("#edit-native").value || null, learning, bio: $("#edit-bio").value.trim() || null };
+    const row = { name, ...window.Places?.row($("#edit-place")), native_lang: $("#edit-native").value || null, learning, bio: $("#edit-bio").value.trim() || null };
     if (pendingPhoto) { row.avatar_url = await uploadPhoto(pendingPhoto); pendingPhoto = null; }
     const { data, error } = await sb.from("profiles").update(row).eq("id", me.id).select().single();
     if (error) throw error;
@@ -3003,7 +3004,7 @@ function openVideoViewer(p) {
   const v = $("#vv-video");
   tr.attach(v);
   v.classList.toggle("mirror", p === lk.localParticipant && camFacing === "user");
-  $("#vv-name").textContent = `${pName(p)} ${flag(partMeta(p).country)}`;
+  $("#vv-name").innerHTML = `${esc(pName(p))} ${flag(partMeta(p).country)}`;
   $("#video-viewer").hidden = false;
   v.play().catch(() => {});
 }
