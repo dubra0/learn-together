@@ -191,7 +191,7 @@
     const lazy = Number.isInteger(i) && i >= 3;   // ⚡ only the first 3 posts load their picture/video at once
     const learn = (Array.isArray(u.learning) ? u.learning : [])[0]?.lang;
     return `<section class="reel ${img || vid ? "" : "tg" + (post.id % 6)}" data-post="${post.id}">
-      ${vid ? `<video class="reel-video" src="${esc(vid)}"${posterOf(vid) ? ` poster="${esc(posterOf(vid))}"` : ""} playsinline loop muted preload="${slowNet || lazy ? "none" : "metadata"}" data-rv="${post.id}"></video><div class="reel-paused" hidden>${ic("play")}</div>`
+      ${vid ? `<video class="reel-video" src="${esc(vid)}"${posterOf(vid) ? ` poster="${esc(posterOf(vid))}"` : ""} playsinline loop muted preload="${slowNet || i ? "none" : "metadata"}" data-rv="${post.id}"></video><div class="reel-paused" hidden>${ic("play")}</div>`
         : img ? `<div class="reel-bg" ${lazy ? `data-bg="${esc(img)}"` : `style="background-image:url('${esc(img)}')"`}></div><img class="reel-img" src="${esc(img)}"${img !== big ? ` data-big="${esc(big)}"` : ""} alt="" loading="lazy">`
         : `<div class="reel-text" dir="auto">${linkify(post.body)}</div>`}
       <div class="reel-shade"></div>

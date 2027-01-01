@@ -79,6 +79,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 .lowend *,.lowend *::before,.lowend *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 .lowend .reel-bg{filter:none;opacity:.3}
 .lowend .feed-mode .tabbar{background:rgba(10,14,13,.94)}
+/* … a weak Android phone (video-light.js): nothing that has to be worked out again for every picture of a playing video */
+.poor .reel.pz-reel>.pz-cmp,.poor .reel.pz-still>.reel-img{-webkit-mask-image:none;mask-image:none}
+.poor .pz-cmp .bgx.bl{filter:none;opacity:.35;inset:0}
+.poor .reel .pz-cov{transition:none}
 /* ⏪ going back and forward in a video: seen only while it is stopped, or while a finger moves sideways on it */
 .reel{touch-action:pan-y}
 .rl-seek{position:absolute;left:0;right:0;bottom:calc(var(--tabbar) + 11px + env(safe-area-inset-bottom));z-index:4;padding:0 18px;opacity:0;pointer-events:none;transition:opacity .18s;direction:ltr}

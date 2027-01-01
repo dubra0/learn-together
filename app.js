@@ -4127,16 +4127,26 @@ function feedAgain() {
   if (ids.length < 3) { feedDone = true; return []; }
   return ids.slice(0, Math.min(24, Math.max(1, Math.floor(ids.length * 0.7)))).sort(() => Math.random() - 0.5).map((id) => feedCache.get(Number(id))).filter(Boolean);
 }
+// ⏳ an answer that never comes (a line that died quietly) must not stop the feed at its last post: after a while it counts as an error
+function inTime(job, ms) {
+  let tm; const late = new Promise((r) => { tm = setTimeout(() => r({ error: { message: "slow" } }), ms); });
+  return Promise.race([Promise.resolve(job).finally(() => clearTimeout(tm)), late]);
+}
 async function loadMoreFeed(first) {
   if (feedLoading || feedDone) return;
   feedLoading = true;
   const kind = feedKind;
+  // 📶 weak internet: try again by itself while the feed is open (no need to close and open the app)
+  const again = () => {
+    const box = $("#feed-list"); clearTimeout(feedAgainT);
+    feedAgainT = setTimeout(() => { if (kind === feedKind && $("#feed-list") === box && !document.hidden) loadMoreFeed(first).catch(() => {}); }, 4000);
+  };
   try {
     // 🔥 posts are ordered by how active they are (likes, comments, views, freshness) — a new post does not jump to the top
     const BATCH = 45;
     let ans = null, ready = false;   // ready = they come in their order already
     if (kind === "all" && feedSrv) {
-      ans = await sb.rpc("feed_next", { p_have: feedHave(), p_limit: 24 }); ready = true;
+      ans = await inTime(sb.rpc("feed_next", { p_have: feedHave(), p_limit: 24 }), 15e3); ready = true;
       if (ans.error && /PGRST202|42883/.test(ans.error.code || "")) { feedSrv = false; ans = null; ready = false; }
     }
     if (!ans && feedEnd) { ans = { data: feedAgain() }; ready = true; if (!ans.data.length) return; }
@@ -4148,17 +4158,13 @@ async function loadMoreFeed(first) {
         if (!ids.length) { $("#feed-list").innerHTML = `<section class="reel reel-empty"><div><div style="font-size:3rem">👥</div>${esc(t("noFollowingPosts"))}</div></section>`; feedDone = true; return; }
         q = q.in("user_id", ids.slice(0, 200));
       }
-      ans = await q;
+      ans = await inTime(q, 15e3);
     }
     const { data, error } = ans;
     if (kind !== feedKind || !$("#feed-list")) return;
     if (error) {
       if (first && !feedFromCache) $("#feed-list").innerHTML = `<section class="reel reel-empty">${esc(t("loadFail"))}</section>`;
-      // 📶 weak internet: try again by itself while the feed is open (no need to close and open the app)
-      const box = $("#feed-list");
-      clearTimeout(feedAgainT);
-      feedAgainT = setTimeout(() => { if (kind === feedKind && $("#feed-list") === box && !document.hidden) loadMoreFeed(first).catch(() => {}); }, 5000);
-      return;
+      return again();
     }
     const hot = (p) => {
       const hrs = Math.max(0, (Date.now() - new Date(p.created_at).getTime()) / 36e5);
@@ -4169,12 +4175,13 @@ async function loadMoreFeed(first) {
     const seen = feedSeen();
     const score = (p) => hot(p) * (seen[p.id] ? 0.12 : 1) * (0.55 + Math.random() * 0.9);
     let posts = (data || []).filter((p) => !blocked.has(p.user_id));
+    if (ready && !first && posts.length < 3) { feedDone = true; return; }   // (one or two posts in the whole app: not again and again)
+    if ((await inTime(hydratePosts(posts), 15e3))?.error) return again();
     if (!ready) {
       posts = posts.map((p) => [score(p), p]).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
       if ((data || []).length < BATCH) feedEnd = true;
       if (data && data.length) feedLast = data[data.length - 1].created_at;
-    } else if (!first && posts.length < 3) { feedDone = true; return; }   // (one or two posts in the whole app: not again and again)
-    await hydratePosts(posts);
+    }
     if (kind !== feedKind || !$("#feed-list")) return;
     if (first && !feedFromCache) $("#feed-list").innerHTML = "";
     else {
@@ -4282,7 +4289,11 @@ function playReel(v) {
   if (v.dataset.fsrc) { v.src = v.dataset.fsrc; delete v.dataset.fsrc; }   // its memory was given back while it was far away
   v.muted = !!v.dataset.nosound;
   // silent only when the phone refuses sound — not when the video was just paused or changed to its other copy
-  return v.play().catch((e) => { if (e?.name !== "NotAllowedError" || v._held) return; v.muted = true; v.play().catch(() => {}); });
+  return v.play().catch((e) => {
+    if (e?.name !== "NotAllowedError" || v._held) return; v.muted = true;
+    // (a phone that saves its battery may refuse even a silent video: then the ▶ sign says that it waits for a tap)
+    v.play().catch((x) => { if (x?.name !== "NotAllowedError" || !v.paused) return; v._no = true; const s = v.closest(".reel")?.querySelector(".reel-paused"); if (s) s.hidden = false; });
+  });
 }
 /* ⏸️ a video stopped with a tap (the ▶ sign and the line to go back and forward are seen), or going on again */
 function holdReel(v, on) {
@@ -4294,7 +4305,10 @@ function holdReel(v, on) {
 const onScreen = (el) => { const r = el.getBoundingClientRect(), mid = innerHeight / 2; return r.height > 0 && r.top <= mid && r.bottom >= mid; };
 // 🔇 never a sound from a video that was stopped, or from one that is not the post on the screen
 function hushStray(v) { const el = v.closest?.(".reel[data-post]"); if (el && !v.paused && (v._held || !onScreen(el))) v.pause(); }
-document.addEventListener("playing", (e) => { if (e.target.classList?.contains("reel-video")) hushStray(e.target); }, true);
+document.addEventListener("playing", (e) => {
+  const v = e.target; if (!v.classList?.contains("reel-video")) return; hushStray(v);
+  if (v._no && !v.paused) { v._no = false; const s = v.closest(".reel")?.querySelector(".reel-paused"); if (s) s.hidden = true; }
+}, true);
 /* ⏪ going back and forward in a video: a finger moved sideways on it, or the line that is there while it is stopped.
    While a video plays there is no line (the owner's choice, v195). */
 const reelSpan = (v) => { const d = v.duration; if (!(d > 0) || !Number.isFinite(d)) return null; const [a, b] = v._cut || [0, 0]; return b > a ? [a, Math.min(b, d)] : [0, d]; };
@@ -4367,7 +4381,7 @@ function reelHtml(post, i) {
   // ⚡ only the first 3 posts load their picture/video at once; the rest load when they come close to the screen
   const lazy = Number.isInteger(i) && i >= 3;
   return `<section class="reel ${img || vid ? "" : "tg" + (post.id % 6)}" data-post="${post.id}">
-    ${vid ? `<video class="reel-video" src="${esc(vid)}"${posterOf(vid) ? ` poster="${esc(posterOf(vid))}"` : ""} playsinline loop muted preload="${slowNet || lazy ? "none" : "metadata"}" data-rv="${post.id}"></video><div class="reel-paused" hidden>▶</div>`
+    ${vid ? `<video class="reel-video" src="${esc(vid)}"${posterOf(vid) ? ` poster="${esc(posterOf(vid))}"` : ""} playsinline loop muted preload="${slowNet || i ? "none" : "metadata"}" data-rv="${post.id}"></video><div class="reel-paused" hidden>▶</div>`
       : img ? `<div class="reel-bg" ${lazy ? `data-bg="${esc(img)}"` : `style="background-image:url('${esc(img)}')"`}></div><img class="reel-img" src="${esc(img)}"${img !== big ? ` data-big="${esc(big)}"` : ""} alt="" loading="lazy">`
       : `<div class="reel-text" dir="auto">${esc(post.body || "")}</div>`}
     <div class="reel-shade"></div>
@@ -4426,6 +4440,9 @@ function wireReels(root) {
 }
 /* ⚡ a post's picture / video starts loading only when it is about 1–2 screens away (was: all 45 at once) */
 let _nearObs = null;
+// only on good internet do the next videos load a little at the same time; otherwise the one on the screen has the internet for itself,
+// and the next ones come whole, one after the other, when it has enough (video-light.js ahead)
+const easyNet = () => !slowNet && !window.VideoLight?.modest?.();
 function nearObserver() {
   if (_nearObs) return _nearObs;
   _nearObs = new IntersectionObserver((entries) => entries.forEach((en) => {
@@ -4434,7 +4451,7 @@ function nearObserver() {
     const bg = r.querySelector(".reel-bg[data-bg]");
     if (bg) { bg.style.backgroundImage = `url("${bg.dataset.bg}")`; bg.removeAttribute("data-bg"); }
     const v = r.querySelector("video.reel-video[preload='none']");
-    if (v && !slowNet) v.preload = "metadata";
+    if (v && easyNet()) v.preload = "metadata";
     if (v) window.VideoLight?.near(v);   // 📶 weak internet: find out now which copy it has, before it is on screen
   }), { root: $("#tab-feed"), rootMargin: "150% 0px" });
   return _nearObs;
@@ -4451,7 +4468,7 @@ function farObserver() {
     // nothing loaded yet, or the whole feed is just hidden (another section is open): nothing to give back
     if (!v.getAttribute("src") || v.readyState === 0 || !en.boundingClientRect.height || $("#tab-feed").hidden || $("#screen-main").hidden) return;
     farOff.add(v);   // given back when the page stands still (feedTick): closing a video in the middle of a swipe makes a phone stumble
-  }), { root: $("#tab-feed"), rootMargin: "500% 0px" });
+  }), { root: $("#tab-feed"), rootMargin: window.VideoLight?.poor ? "220% 0px" : "500% 0px" });   // (a weak phone can hold only a few videos open)
   return _farObs;
 }
 function farRelease() {
@@ -4553,7 +4570,7 @@ function feedReady(els, i) {
     if (k >= i && k <= i + 2 && pic?.decode && (pic._dec || 0) < 3) { const n = (pic._dec || 0) + 1; pic._dec = 9; pic.decode().catch(() => { pic._dec = n; }); }
     if (k >= i && k <= i + 1 && im && !im.complete) smallFirst(x, im);
     const v = k <= i + 2 && x.querySelector("video.reel-video[preload='none']");
-    if (v && !v._nr) { v._nr = true; if (!slowNet) v.preload = "metadata"; window.VideoLight?.near(v); }
+    if (v && !v._nr) { v._nr = true; if (easyNet()) v.preload = "metadata"; window.VideoLight?.near(v); }
   }
 }
 // 🖼️ a photo that is still on its way: its small copy (about 40 KB) stands in its place until the real one is here
@@ -4577,6 +4594,12 @@ function feedTick() {
   if (!feedMoving()) { window.VideoLight?.ahead?.(els, i); farRelease(); }
   feedReady(els, i);
   const id = Number(el.dataset.post), v = el.querySelector("video.reel-video"), p = feedCache.get(id), n = stayFor.get(id) || 0;
+  // 🛟 the video on the screen stands still and nobody stopped it (the phone paused it, a start was lost while its file changed,
+  // the line died): it goes on by itself. Not while something else is over it
+  if (v && !feedMoving()) {
+    if (!v.paused) window.VideoLight?.rescue?.(v);
+    else if (!v._held && !v._no && !scrub && onScreen(el) && el.contains(document.elementFromPoint(innerWidth / 2, innerHeight / 2))) playReel(v);
+  }
   if (n < 0 || !staySrv || p?.user_id === me?.id || (v && (v.paused || v.readyState < 3))) return;
   const need = v ? Math.min(15, Math.max(5, (v.duration || 15) * 0.8)) : Math.min(15, 5 + (p?.body || "").length / 25);
   if (n + 1 < need) return void stayFor.set(id, n + 1);

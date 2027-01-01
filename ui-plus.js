@@ -114,7 +114,7 @@ function openPostViewer(posts, index) {
   const wrap = document.createElement("div");
   wrap.id = "post-viewer";
   wrap.innerHTML = `<button type="button" class="pv-back" aria-label="back"><svg class="flip" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
-    <div class="pv-list">${posts.map((x, k) => { feedCache.set(x.id, x); return reelHtml(x, Math.abs(k - index) < 2 ? 0 : 9); }).join("")}</div>`;   // ⚡ only the opened post and its neighbours load now, the others when they come near (before: all of the person's posts at once)
+    <div class="pv-list">${posts.map((x, k) => { feedCache.set(x.id, x); return reelHtml(x, k === index ? 0 : Math.abs(k - index) < 2 ? 1 : 9); }).join("")}</div>`;   // ⚡ only the opened post and its neighbours load now, the others when they come near (before: all of the person's posts at once)
   document.body.appendChild(wrap);
   const list = wrap.querySelector(".pv-list");
   wireReels(list);
