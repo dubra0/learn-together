@@ -158,7 +158,7 @@
     const box = $id("hands-sheet"); if (!box) return;
     const on = stageCount(), full = on >= MAX_STAGE;
     const html = `<div class="lh-top"><h1>${esc(micTitle())}${list.length ? `<em>${list.length}</em>` : ""}</h1><span class="lh-cap ${full ? "full" : ""}">${svg("mic", 14)}<bdi dir="ltr">${on}/${MAX_STAGE}</bdi></span></div>` +
-      (list.length ? `<div class="lh-list">${list.map((p, i) => {
+      (list.length ? `<div class="lh-list">${list.slice(0, 100).map((p, i) => {   // (the longest waiting first)
         const w = who(p.identity), id = esc(p.identity);
         return `<div class="lh-row"><span class="n">${i + 1}</span><button type="button" class="lh-p" data-pid="${id}">${face(p.identity, w.name, w.url)}<span class="i"><b><bdi>${esc(w.name)}</bdi>${vfId(p.identity)}</b>${line(w)}</span></button>
           <button type="button" class="lh-no" data-hdown="${id}" aria-label="${esc(t("decline"))}">${svg("x", 18)}</button>

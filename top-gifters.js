@@ -82,7 +82,12 @@ async function refreshTopGifters() {
   el.querySelectorAll("[data-tg-open]").forEach((b) => b.addEventListener("click", openRoomTop));
 }
 // many gifts at once (combo): refresh once, shortly after the last one
-function soon() { clearTimeout(timer); timer = setTimeout(refreshTopGifters, 1200); }
+// a live of hundreds: every phone asks at its own moment (up to 40 s later), not all of them after every gift
+function soon() {
+  const n = typeof lk !== "undefined" && lk ? lk.remoteParticipants.size : 0;
+  if (n > 60) { if (!timer) timer = setTimeout(() => { timer = 0; refreshTopGifters(); }, 1200 + Math.random() * Math.min(40000, n * 40)); return; }
+  clearTimeout(timer); timer = setTimeout(() => { timer = 0; refreshTopGifters(); }, 1200);
+}
 async function openRoomTop() {
   if (!currentRoom) return;
   openSheet(`<h1>👑 ${esc(t("tg_room"))}</h1><div id="tg-list"><div class="empty">…</div></div>`);

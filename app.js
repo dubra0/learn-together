@@ -869,13 +869,15 @@ $("#create-form").addEventListener("submit", async (e) => {
     host_name: (profile?.name || t("guest")).slice(0, 40), host_avatar: safeAvatar(profile?.avatar_url) || null,
     is_private: createType === "private",
     join_code: createType === "private" ? String(Math.floor(100000 + Math.random() * 900000)) : null,
-    starts_at: startsAt, max_people: Number($("#room-max").value) || 20,
+    starts_at: startsAt, max_people: Number($("#room-max").value) || 100,
     // (camera lives are closed for now — a room is always voice only)
   };
   const bg = window.RoomCreate?.scene?.();   // 🎨 the chosen background is in the live's row from its first second
   if (bg) row.speakers = [{ id: me.id, n: row.host_name.slice(0, 30), a: row.host_avatar, on: false, bg }];
   const put = () => sb.from("rooms").insert(row).select().single();
   let { data, error } = await put();
+  // 👥 500 and 1,000 people need update-87 in the database: without it the live still opens, for 100
+  if (error && row.max_people > 100 && /max_people/.test(error.message || "")) { row.max_people = 100; ({ data, error } = await put()); }
   if (error && row.speakers && !/slow_down/.test(error.message || "")) { delete row.speakers; ({ data, error } = await put()); }
   btn.disabled = false;
   if (error) { console.error(error); return toast(t("createFail") + error.message); }
@@ -2459,7 +2461,8 @@ function startHeartbeat() {
     if (!amHost()) { if (++viewerBeats % (currentRoom.is_private ? 2 : 6) === 0) liveStillOpen(lk); return; }
     // written at least once a minute, or at once (≤ 20 s) when somebody's mic changed — a third of the writes of before
     const mics = window.__noSpeakersCol ? "" : JSON.stringify(micPeople());
-    if (mics === sentMics && Date.now() - sentAt < 55000) return;
+    // (in a live of hundreds every write goes to every phone inside: there it is once a minute, whoever talks)
+    if ((mics === sentMics || (sentAt && lk?.remoteParticipants.size > 200)) && Date.now() - sentAt < 55000) return;
     sentMics = mics; sentAt = Date.now();
     const row = { last_seen: new Date().toISOString() };
     if (!window.__noSpeakersCol) row.speakers = micPeople();
@@ -2964,20 +2967,36 @@ function onEmptySeat() {
 }
 function openInvitePicker() {
   const list = listenersSorted();
-  openSheet(`<h1>🎙️ ${esc(t("inviteToStage"))}</h1>` + (list.length ? list.map((p) => {
+  openSheet(`<h1>🎙️ ${esc(t("inviteToStage"))}</h1><div id="inv-list">${list.length ? "" : `<div class="empty">—</div>`}</div>`);
+  if (list.length) pagedRows($("#inv-list"), list, (p) => {
     const name = pName(p), meta = { ...partMeta(p), avatar: pPhoto(p) };
     return `<div class="row-item" style="cursor:default">${avHtml(name, meta.avatar, "sm")}
       <div class="info"><div class="name" dir="auto">${esc(name)} ${flag(meta.country)} ${handUp(p) ? "✋" : ""}</div></div>
       <button type="button" class="btn sm" data-invite="${esc(p.identity)}">${esc(t("inviteBtn"))}</button></div>`;
-  }).join("") : `<div class="empty">—</div>`));
+  });
 }
 function openAudienceSheet() {
   const list = listenersSorted();
-  openSheet(`<h1>${esc(t("listeners"))} (${list.length})</h1>` + list.map((p) => {   // (the word already has its 🎧)
+  openSheet(`<h1>${esc(t("listeners"))} (${list.length})</h1><div id="aud-list"></div>`);   // (the word already has its 🎧)
+  pagedRows($("#aud-list"), list, (p) => {
     const name = pName(p), meta = { ...partMeta(p), avatar: pPhoto(p) };
     return `<div class="row-item" data-pid="${esc(p.identity)}">${avHtml(name, meta.avatar, "sm")}
       <div class="info"><div class="name" dir="auto">${esc(name)}${window.LiveHost?.isMod(p.identity) ? ' <i class="adm-i"></i>' : ""} ${flag(meta.country)} ${amHost() && handUp(p) ? "✋" : ""}</div></div></div>`;
-  }).join(""));
+  });
+}
+// ⚡ a live of 1,000 people: 100 of them are drawn, the next 100 when the last one comes into view
+function pagedRows(box, list, line) {
+  let at = 0;
+  const more = () => {
+    box.insertAdjacentHTML("beforeend", list.slice(at, (at += 100)).map(line).join(""));
+    if (at >= list.length) return;
+    const io = new IntersectionObserver((en) => {
+      if (!box.isConnected) return io.disconnect();
+      if (en.some((x) => x.isIntersecting)) { io.disconnect(); more(); }
+    });
+    io.observe(box.lastElementChild);
+  };
+  more();
 }
 
 /* ---------- host actions ---------- */

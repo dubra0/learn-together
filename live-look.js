@@ -256,17 +256,19 @@
     putTags();
   }
   // 🏆 coins gifted in this live
-  let coinsSeq = 0;
+  let coinsSeq = 0, coinsSum = 0, coinsAt = 0;
+  const crowd = () => (typeof lk !== "undefined" && lk ? lk.remoteParticipants.size : 0);
+  const putCoins = (el) => { const sum = coinsSum; el.textContent = sum >= 1e6 ? (sum / 1e6).toFixed(1) + "M" : sum >= 1e3 ? (sum / 1e3).toFixed(1) + "K" : String(sum); };
   async function trophy() {
     const r = typeof currentRoom !== "undefined" ? currentRoom : null, el = document.getElementById("ll-coins");
     if (!r || !el) return;
-    const my = ++coinsSeq;
+    const my = ++coinsSeq; coinsAt = Date.now();
     const since = r.starts_at && new Date(r.starts_at) < new Date() ? r.starts_at : r.created_at;
     try {
       const { data } = await sb.rpc("top_gifters", { p_room: r.id, p_since: since, p_limit: 200 });
-      if (my !== coinsSeq) return;
-      const sum = (data || []).reduce((s, x) => s + Number(x.coins || 0), 0);
-      el.textContent = sum >= 1e6 ? (sum / 1e6).toFixed(1) + "M" : sum >= 1e3 ? (sum / 1e3).toFixed(1) + "K" : String(sum);
+      if (my !== coinsSeq || !data) return;   // (no answer: the number from before stays)
+      coinsSum = data.reduce((s, x) => s + Number(x.coins || 0), 0);
+      putCoins(el);
     } catch {}
   }
   // the photos of people here + how many
@@ -422,12 +424,18 @@
     people(); grabLate();
     if (soundOff) applySound();
   }, 1000);
-  setInterval(trophy, 15000);
+  // (a live of hundreds: each phone asks once a minute, and counts the gifts it sees itself in between)
+  setInterval(() => { if (Date.now() - coinsAt < Math.min(55000, crowd() * 110)) return; trophy(); }, 15000);
   const boot = setInterval(() => { if (document.getElementById("chat-form")) { clearInterval(boot); build(); } }, 300);
   // a gift in this live → the 🏆 number soon
   const _soon = window.TopGifters?.soon;
-  if (window.TopGifters && _soon) window.TopGifters.soon = function () { _soon.apply(this, arguments); clearTimeout(trophy._t); trophy._t = setTimeout(trophy, 1500); };
+  if (window.TopGifters && _soon) window.TopGifters.soon = function (row) {
+    _soon.apply(this, arguments);
+    const el = document.getElementById("ll-coins");
+    if (crowd() > 60 && el && row) { coinsSum += Number(row.price) || 0; putCoins(el); return; }
+    clearTimeout(trophy._t); trophy._t = setTimeout(trophy, 1500);
+  };
   // the first number when a live opens
   let lastId = null;
-  setInterval(() => { const id = typeof currentRoom !== "undefined" && currentRoom ? currentRoom.id : null; if (id !== lastId) { lastId = id; if (id) { header(); trophy(); } } }, 700);
+  setInterval(() => { const id = typeof currentRoom !== "undefined" && currentRoom ? currentRoom.id : null; if (id !== lastId) { lastId = id; coinsSum = 0; const el = document.getElementById("ll-coins"); if (el) el.textContent = "0"; if (id) { header(); trophy(); } } }, 700);
 })();

@@ -108,7 +108,7 @@
     if (opened) return; opened = true; sending = false; seatsFor = 0; shown = ""; pending = null;
     let last = ""; try { last = localStorage.getItem("lt-rc-look") || ""; } catch {}
     last = last === "jade" ? "" : L.byId(last)?.id || ""; const first = start();
-    S = { title: "", look: last && L.owned.has(last) ? last : first, lang: $("room-lang").value || "en", level: $("room-level").value || "beginner", who: "public", pw: "", when: "now", day: 0, time: "21:00", max: Number($("room-max").value) || 20 };
+    S = { title: "", look: last && L.owned.has(last) ? last : first, lang: $("room-lang").value || "en", level: $("room-level").value || "beginner", who: "public", pw: "", when: "now", day: 0, time: "21:00", max: Number($("room-max").value) || 100 };
     $("rc-title").value = ""; build(); draw(); size();
     for (const id of ["rc-scenes", "rc-langs"]) $(id).querySelector('[aria-checked="true"]')?.scrollIntoView({ inline: "center", block: "nearest" });
     $("rc-pick").scrollTop = 0;
@@ -283,7 +283,8 @@
 .rc-days{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px}
 #rc-body .rc-days button{flex:0 0 78px}
 #rc-body .rc-days button,#rc-body .rc-nums button{min-height:62px;border-radius:16px;font-size:13px;line-height:1.4}
-.rc-nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.rc-nums{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}
+#rc-body .rc-nums button{grid-column:span 3}#rc-body .rc-nums button:nth-child(n+5){grid-column:span 4}
 #rc-body .rc-nums b{font-size:21px}#rc-body .rc-days b{font-size:18px}
 #rc-body .rc-days [aria-checked=true],#rc-body .rc-nums [aria-checked=true]{background:linear-gradient(160deg,#fff4c9,#f5c95a 42%,#c08a2c);color:#2a1a00;box-shadow:none}
 #rc-body .rc-days [aria-checked=true] b,#rc-body .rc-nums [aria-checked=true] b{color:#2a1a00}

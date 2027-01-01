@@ -426,7 +426,7 @@ function onGiftRow(payload) {
   const notShown = row.from_id && row.from_id !== me.id ? takeShown(row.from_id + "|" + row.gift_id, qty) : qty;
   const emoji = window.GiftFX?.emoji(row.gift_id) || "🎁";
   {
-      if (row.room_id && currentRoom && row.room_id === currentRoom.id) window.TopGifters?.soon(); // 👑 top gifters strip
+      if (row.room_id && currentRoom && row.room_id === currentRoom.id) window.TopGifters?.soon(row); // 👑 top gifters strip
       if (row.room_id && currentRoom && row.room_id === currentRoom.id && row.from_id !== me.id) {
         if (notShown > 0) window.GiftFX?.play(row.gift_id, row.from_name, row.to_name, row.from_id, { qty: notShown, price: unit });
         if (typeof addSystem === "function") giftLine(row.from_name, row.gift_id, emoji, qty, row.to_name, row.note);
