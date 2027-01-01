@@ -88,7 +88,7 @@
 
   /* ---------- the row ---------- */
   async function row(box, text, url) {
-    const s = { text, url, all: `${text}\n${url}` };
+    const s = { text, url, all: text ? `${text}\n${url}` : url };   // (a post or a person goes without words: only its card)
     box.className = "sa";
     const list = await ask(); if (!box.isConnected) return;
     const real = P === "android" && Array.isArray(list) && list.length;   // the phone's own list
@@ -100,7 +100,7 @@
     const gone = () => setTimeout(() => { if (box.isConnected) closeSheet(); }, 500), none = () => toast(t("sa_none"));
     box.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-i],[data-more]"); if (!b) return;
-      if (b.hasAttribute("data-more")) { try { await navigator.share({ title: "Learn Together", text, url }); gone(); } catch {} return; }
+      if (b.hasAttribute("data-more")) { try { await navigator.share(text ? { title: "Learn Together", text, url } : { url }); gone(); } catch {} return; }
       const a = apps[b.dataset.i];
       if (real) { try { await C.Plugins.ShareApps.send({ pkg: a.pkg, text: s.all }); gone(); } catch { none(); } return; }
       if (P !== "web") {   // inside the app: the phone opens the other app, our page stays where it is

@@ -134,9 +134,9 @@
     let pid = null;
     try { const { data } = await sb.rpc("public_id_of", { p_user: userId }); pid = data; } catch {}
     const url = pid ? shareUrl("u", pid) : `${siteUrl()}?user=${userId}`;
-    const text = name ? t("mp_see", { name }) : "Learn Together";
-    if (window.ShareApps?.needed) return ShareApps.sheet(text, url);
-    if (navigator.share) { try { await navigator.share({ title: "Learn Together", text, url }); return; } catch (e) { if (e?.name === "AbortError") return; } }
+    // only the link, no words beside it: then the other app shows the card alone (the person's picture and name)
+    if (window.ShareApps?.needed) return ShareApps.sheet("", url);
+    if (navigator.share) { try { await navigator.share({ url }); return; } catch (e) { if (e?.name === "AbortError") return; } }
     try { await navigator.clipboard.writeText(url); toast(t("mp_linkCopied")); } catch { prompt(t("mp_link"), url); }
   }
   async function openByPublic(v) {

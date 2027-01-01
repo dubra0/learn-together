@@ -4526,9 +4526,8 @@ async function sharePost(id) {
     <div class="share-friends" id="share-friends" style="max-height:44vh;overflow-y:auto">${friends.length ? "<div class='empty'>…</div>" : `<div class="muted small" style="grid-column:1/-1;padding:8px 0">${esc(t("shareNobody"))}</div>`}</div>
     <div id="sh-apps"></div>`);
   const apps = $("#sh-apps");
-  // 📤 the phone's own apps, one row (share-apps.js). "Learn Together Live · Sara" and the link; the picture and the words of the post come in its card
-  const by = profileCache.get(post.user_id)?.name;
-  postLink(post.id).then((url) => window.ShareApps?.row(apps, by ? `Learn Together Live · ${by}` : t("sharePostText"), url));
+  // 📤 the phone's own apps, one row (share-apps.js). Only the link, no words beside it: then the other app shows the card alone (picture, "Learn Together Live · Sara")
+  postLink(post.id).then((url) => window.ShareApps?.row(apps, "", url));
   if (!friends.length) return;
   await loadProfiles(friends);
   const box = $("#share-friends"); if (!box) return;
