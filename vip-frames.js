@@ -266,6 +266,13 @@
     // 🪪 on a profile the frame reaches far below the photo: the ID and the buttons under it move down, so nothing is hidden
     if (host.classList.contains("pf2-av")) host.style.marginBottom = Math.max(0, Math.round(cy + size / 2 + yo - host.offsetHeight - 12)) + "px";
   }
+  // the same person's profile was drawn again: the frame moves over to the new photo and simply goes on
+  function carry(from, to) {
+    const ov = from.querySelector(":scope > .vfx"); if (!ov || to.querySelector(":scope > .vfx")) return;
+    ["vfp", "vfs", "vfj"].forEach((c) => to.classList.toggle(c, from.classList.contains(c)));
+    to.style.position = from.style.position; to.style.marginBottom = from.style.marginBottom; to.appendChild(ov); ov.dataset.w = "";
+    const p = ov.querySelector("canvas")?._p; if (p) { players.add(p); seenIo?.observe(p.cv); if (!playRaf) playRaf = requestAnimationFrame(playLoop); }
+  }
   let lastSheetId = null;
   function targets() {
     const out = [];
@@ -505,5 +512,5 @@
     } else if (tries++ < 120) setTimeout(wait, 1000);
   })();
 
-  window.VipFrames = { openShop, refresh: () => { worn.clear(); loadMine(); }, paintNow: () => { try { decorate(); } catch {} } };
+  window.VipFrames = { openShop, refresh: () => { worn.clear(); loadMine(); }, carry, paintNow: () => { try { decorate(); } catch {} } };
 })();

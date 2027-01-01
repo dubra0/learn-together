@@ -55,14 +55,14 @@
 
   // what "refresh" means on the page you are on (null = this page has nothing to refresh)
   function plan() {
-    if (open("screen-profile") && typeof renderProfilePage === "function") return { el: $id("screen-profile"), job: () => renderProfilePage(), scroller: null };
+    if (open("screen-profile") && typeof renderProfilePage === "function") return { quiet: () => renderProfilePage(), scroller: null };   // (calmRedraw in app.js: what is the same stays, nothing blinks)
     if (!open("screen-main") || typeof currentTab === "undefined") return null;
     const tab = $id("tab-" + currentTab); if (!tab) return null;
     switch (currentTab) {
       case "feed": return typeof refreshFeedQuiet === "function" ? { quiet: () => refreshFeedQuiet(), scroller: tab } : null;
       case "rooms": return { quiet: () => loadRooms(), scroller: null };                 // the list stays until the new one is ready
       case "chats": return { quiet: () => Promise.all([fillInbox($id("inbox-list"), true), window.PostActivity?.check(true), window.Stories?.load(true).then(() => Stories.fillRow($id("friends-strip")))]), scroller: null };
-      case "me": return { el: tab, job: () => renderMeTab(), scroller: null };
+      case "me": return { quiet: () => { renderMeTab(); return wait(350); }, scroller: null };
       case "ranking": return { el: tab, job: () => renderRankingTab(), scroller: null };
       case "partners": return { el: tab, job: () => renderPartnersTab(), scroller: null };
       default: return null;

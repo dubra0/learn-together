@@ -1326,7 +1326,7 @@ function paintPfExtras(root, p, c, postsData, liveData, onlyLive) {
   const n = { following: c.following, followers: c.followers, likes };
   root.querySelectorAll(".pf2-stats [data-n]").forEach((b) => { b.textContent = fmtNum(n[b.dataset.n] || 0); });
   paintPfLive(root, liveData);
-  renderPfContent(root);
+  keepMedia(root.querySelector(".pf-content") || root, () => renderPfContent(root));
 }
 function paintPfLive(root, liveData) {
   if (!liveData) return;   // (from memory: the live box waits for the fresh answer)
@@ -1464,8 +1464,29 @@ function subscribeGifts() {
 /* ---------------- Me tab ---------------- */
 function renderMeTab() {
   const box = $("#tab-me");
-  box.innerHTML = profileCardHtml(profile || {}, { isMe: true });
-  wireProfileCard(box, profile || {}, true, renderMeTab);
+  calmRedraw(box, () => {
+    box.innerHTML = profileCardHtml(profile || {}, { isMe: true });
+    wireProfileCard(box, profile || {}, true, renderMeTab);
+  });
+}
+/* 👀 something is drawn again (refresh, the Me button, a new follower …): the pictures that are still the same stay the very same ones,
+   so nothing blinks */
+function keepMedia(root, draw) {
+  const key = (x) => x.tagName + (x.dataset.big || x.getAttribute("src") || ""), old = new Map();
+  root.querySelectorAll("img,video").forEach((x) => { const k = key(x); if (old.has(k)) old.get(k).push(x); else old.set(k, [x]); });
+  draw();
+  root.querySelectorAll("img,video").forEach((x) => {
+    const o = old.get(key(x))?.shift(); if (!o || o === x || (o.tagName === "IMG" ? !(o.complete && o.naturalWidth) : o.readyState < 2)) return;
+    o.className = x.className; o.style.cssText = x.style.cssText; x.replaceWith(o);
+  });
+}
+// a whole profile: also the ring of a story, and the 👑 frame goes on moving
+function calmRedraw(root, draw) {
+  const was = root.querySelector(".pf2-av"), id = root._p?.id;
+  keepMedia(root, draw);
+  const av = root.querySelector(".pf2-av");
+  if (was && av && id && id === root._p?.id) { ["st-new", "st-seen"].forEach((c) => was.classList.contains(c) && av.classList.add(c)); window.VipFrames?.carry?.(was, av); }
+  window.VipFrames?.paintNow?.();   // 👑 the frame comes with the photo, not a moment later
 }
 
 /* ---------------- ⚙️ Settings: everything that isn't the profile itself ---------------- */
@@ -1628,7 +1649,7 @@ function paintFollows(id, { fers, fing }) {
   const mineFollowers = id === me.id && kind === "followers";
   $("#fw-list").innerHTML = list.length ? list.map((x) => fwRow(x, mineFollowers && new Date(x.at).getTime() > seen)).join("")
     : `<div class="empty"><span class="big">👥</span>—</div>`;
-  if (mineFollowers) { store.set("followersSeen", String(Date.now())); newFollowers = 0; renderMeBadge(); }
+  if (mineFollowers) { store.set("followersSeen", String(Date.now())); newFollowers = 0; renderMeBadge(); window.PostActivity?.sawFollowers(); }
 }
 function fwRow({ p }, isNew) {
   const isMe = p.id === me.id, iFollow = following.has(p.id), followsMe = myFollowers.has(p.id);
@@ -1679,9 +1700,7 @@ async function renderProfilePage() {
     }
     shown = { p, can };
     $("#pf-title").textContent = p.name;
-    root.innerHTML = html;
-    wireProfileCard(root, p, false, renderProfilePage);
-    window.VipFrames?.paintNow?.();   // 👑 the frame comes with the photo, not a moment later
+    calmRedraw(root, () => { root.innerHTML = html; wireProfileCard(root, p, false, renderProfilePage); });
   };
   const memo = pfMemo.get(id), known = profileCache.get(id)?.created_at ? profileCache.get(id) : memo?.p;
   if (known?.created_at) paint(known, pfCanMsg.has(id) ? pfCanMsg.get(id) : memo && "can" in memo ? memo.can : following.has(id) && myFollowers.has(id));
@@ -1834,7 +1853,7 @@ function subscribeFollows() {
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "follows", filter: `followee=eq.${me.id}` }, async (payload) => {
       const f = payload.new;
       if (!f || blocked.has(f.follower)) return;
-      newFollowers++; renderMeBadge(); myFollowers.add(f.follower);
+      newFollowers++; renderMeBadge(); myFollowers.add(f.follower); window.PostActivity?.check(true);   // 🔔 (also in the notifications)
       if (currentTab === "me" && !$("#screen-main").hidden) renderMeTab();
       if (lk) return; // don't interrupt a voice room
       const p = await getProfile(f.follower);
@@ -3424,12 +3443,12 @@ let dmWith = null, dmChannel = null, unread = 0, dmCanSend = false;
 
 const upTo100 = (n) => (n > 100 ? "\u2066+100\u2069" : String(n));   // more than 100 new ones = "+100" (the two marks keep the + in front in Kurdish and Arabic too)
 function renderBadge() {
-  const n = unread + (window.PostActivity?.news() || 0);   // new messages + new likes and comments on my posts
+  const n = unread + (window.PostActivity?.news() || 0);   // new messages + new likes, comments and followers
   ["#top-chat-badge", "#chats-badge"].forEach((s) => {
     const b = $(s); if (!b) return;
     b.hidden = !n; b.textContent = upTo100(n);
   });
-  if (window.PostActivity?.known()) window.Push?.number?.(n);   // 🔢 and on the app's picture on the phone (a phone takes only a number there, no "+": 100 at most)
+  if (window.PostActivity?.known()) window.Push?.number?.(n - window.PostActivity.follows());   // 🔢 and on the app's picture on the phone (without followers: the server, badge_parts, doesn't count them either;a phone takes only a number there, no "+": 100 at most)
 }
 // I liked / commented: the other person's number goes up (nothing pops up on their phone)
 const toldAt = new Map();
