@@ -92,13 +92,18 @@
     if (y0 == null) return;
     y0 = null;
     if (dist < 70 || !cur) return reset();
-    busy = true;
-    ptr.style.transition = "transform .25s"; ptr.style.transform = "translateY(18px)"; ptr.classList.add("spin");
-    try { navigator.vibrate?.(10); } catch {}
-    const p = cur;
-    const run = p.quiet ? Promise.race([Promise.resolve().then(p.quiet), wait(7000)]) : behindGlass(p.el, p.job);
-    Promise.resolve(run).catch(() => {}).finally(() => setTimeout(() => { ptr.classList.remove("spin"); reset(); busy = false; }, 250));
+    refresh(cur);
   });
+  function refresh(p, btn) {
+    busy = true;
+    ptr.style.transition = "transform .25s, opacity .2s"; ptr.style.opacity = "1"; ptr.style.transform = "translateY(18px)"; ptr.classList.add("spin");
+    btn?.classList.add("turn");
+    try { navigator.vibrate?.(10); } catch {}
+    const run = p.quiet ? Promise.race([Promise.resolve().then(p.quiet), wait(7000)]) : behindGlass(p.el, p.job);
+    Promise.all([Promise.resolve(run).catch(() => {}), btn && wait(500)]).finally(() => setTimeout(() => { ptr.classList.remove("spin"); btn?.classList.remove("turn"); reset(); busy = false; }, 250));
+  }
+  // the same from a button: pressing Feed while the feed is open (app.js, the bar at the bottom)
+  window.refreshPage = (btn) => { const p = busy ? null : plan(); if (p) refresh(p, btn); };
 
   /* ---------- 18) 📐 iPhone: a post always fills the whole screen. Sometimes the iPhone leaves the feed standing between two posts
      (a tap that stops the movement, a second finger, another page opened while it still moves). When nothing moves and no finger is
@@ -131,7 +136,7 @@
         if (tries === 1) box.scrollTo({ top: to, behavior: "smooth" });
         else { box.style.scrollSnapType = "none"; box.scrollTop = to; void box.offsetHeight; box.style.scrollSnapType = ""; }
         soon(650);
-      }, 130);
+      }, Math.abs(d) < 24 ? 700 : 320);   // (the end of a swipe is very slow: the last few points looked like standing still after 0.13 s, and this pushed the post while the iPhone was still moving it)
     }
     const finger = (e) => { fingers = e.touches.length; touchAt = Date.now(); if (e.type === "touchstart") tries = 0; if (!fingers) soon(180); };
     for (const ev of ["touchstart", "touchend", "touchcancel"]) document.addEventListener(ev, finger, { capture: true, passive: true });

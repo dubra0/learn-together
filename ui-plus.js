@@ -114,7 +114,7 @@ function openPostViewer(posts, index) {
   const wrap = document.createElement("div");
   wrap.id = "post-viewer";
   wrap.innerHTML = `<button type="button" class="pv-back" aria-label="back"><svg class="flip" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
-    <div class="pv-list">${posts.map((x) => { feedCache.set(x.id, x); return reelHtml(x); }).join("")}</div>`;
+    <div class="pv-list">${posts.map((x, k) => { feedCache.set(x.id, x); return reelHtml(x, Math.abs(k - index) < 2 ? 0 : 9); }).join("")}</div>`;   // ⚡ only the opened post and its neighbours load now, the others when they come near (before: all of the person's posts at once)
   document.body.appendChild(wrap);
   const list = wrap.querySelector(".pv-list");
   wireReels(list);
@@ -125,7 +125,7 @@ function openPostViewer(posts, index) {
     else v.pause();
   }), { root: list, threshold: [0, 0.6] });
   list.querySelectorAll("video.reel-video").forEach((v) => { try { reelObserver().unobserve(v); } catch {} pvObs.observe(v); });
-  requestAnimationFrame(() => { list.scrollTop = list.clientHeight * index; });
+  requestAnimationFrame(() => { list.scrollTop = list.clientHeight * index; feedSoon(); });
   wrap.querySelector(".pv-back").addEventListener("click", closePostViewer);
   history.pushState({ pv: 1 }, "");
 }
@@ -202,44 +202,10 @@ function partnerCard(p) {
   </article>`;
 }
 
-/* ---------- 📲 "install the app" banner ----------
-   Installed, the app opens full screen like a normal app: no browser bar and no web address on top. */
-(() => {
-  const W = {
-    en: { inst_t: "Install Learn Together", inst_b: "Install", inst_ios: "Tap ⎙ Share, then “Add to Home Screen”.", inst_later: "Later" },
-    ckb: { inst_t: "ئەپەکە دابەزێنە", inst_b: "دابەزاندن", inst_ios: "⎙ Share دابگرە، پاشان «Add to Home Screen».", inst_later: "دواتر" },
-    ar: { inst_t: "ثبّت التطبيق", inst_b: "تثبيت", inst_ios: "اضغط ⎙ مشاركة ثم «إضافة إلى الشاشة الرئيسية».", inst_later: "لاحقاً" },
-  };
-  try { for (const [l, o] of Object.entries(W)) if (I18N[l]) Object.assign(I18N[l], o); } catch {}
-
-  const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !/crios|fxios/i.test(navigator.userAgent);
-  let deferred = null;
-  const snoozed = () => { try { return Date.now() < Number(store.get("instLater") || 0); } catch { return false; } };
-
-  function show() {
-    if (installed() || snoozed() || document.getElementById("inst-bar")) return;
-    if (!deferred && !isIOS) return; // this browser can't install: nothing to offer
-    const bar = document.createElement("div");
-    bar.id = "inst-bar";
-    bar.innerHTML = `<img src="icons/icon-192.png" alt=""><div class="it"><b>${esc(t("inst_t"))}</b>${deferred ? "" : `<span>${esc(t("inst_ios"))}</span>`}</div>
-      ${deferred ? `<button type="button" class="btn sm" id="inst-go">${esc(t("inst_b"))}</button>` : ""}
-      <button type="button" class="inst-x" id="inst-later" aria-label="${esc(t("inst_later"))}">✕</button>`;
-    document.body.appendChild(bar);
-    bar.querySelector("#inst-go")?.addEventListener("click", async () => {
-      bar.remove();
-      try { deferred.prompt(); await deferred.userChoice; } catch {}
-      deferred = null;
-    });
-    bar.querySelector("#inst-later").addEventListener("click", () => {
-      try { store.set("instLater", String(Date.now() + 3 * 24 * 3600e3)); } catch {} // ask again in 3 days
-      bar.remove();
-    });
-  }
-  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; setTimeout(show, 4000); });
-  window.addEventListener("appinstalled", () => document.getElementById("inst-bar")?.remove());
-  if (isIOS) setTimeout(show, 6000);
-})();
+/* ---------- 📲 no "install the app" banner any more (the owner's choice, v194) ----------
+   It also came inside the phone apps, to people who already had the app, and lay over the ‹ back button of every page.
+   The browser's own install bar stays away too. */
+window.addEventListener("beforeinstallprompt", (e) => e.preventDefault());
 
 /* ---------- 🏆 podium for the top 3 ---------- */
 function podiumHtml(rows, valueText) {

@@ -56,5 +56,5 @@
   window.CoinPrices = api;
   // once after the start, when the first posts are already there
   let tries = 0;
-  (function wait() { if (typeof me !== "undefined" && me && typeof sb !== "undefined" && sb) setTimeout(load, 2500); else if (tries++ < 120) setTimeout(wait, 1000); })();
+  (function wait() { if (typeof me !== "undefined" && me && typeof sb !== "undefined" && sb) setTimeout(() => afterFeed().then(() => load()), 2500); else if (tries++ < 120) setTimeout(wait, 1000); })();
 })();

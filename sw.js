@@ -1,7 +1,7 @@
 // Service worker: makes the app open fast even on weak internet. Never caches Supabase / LiveKit traffic.
 //  - app files: always the saved copy; a new upload (new CACHE name below) brings the changed files
 //  - libraries with a fixed version (jsdelivr) and fonts: never change, so always from the saved copy
-const CACHE = "talk-together-v193";
+const CACHE = "talk-together-v194";
 // 📱 inside the Android app every file and gift video is already in the app: nothing to download or keep a second time
 const IN_APP = self.location.hostname === "localhost";
 // 🎁 gift videos + sounds come WITH the app: downloaded once when the app is installed/opened, then kept on the phone.
@@ -60,27 +60,31 @@ self.addEventListener("activate", (e) => {
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== LIBS && k !== "lt-next-v1" &&k !== GIFTS && k !== MEDIA && k !== "lt-videos-v1" && k !== "lt-prefs" && !k.startsWith("vip-frames") && k !== ROOM_PICS && k !== "gift-media-v1").map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
-  // ⚡ the big gift videos download a little later, so they don't slow down the app's first opening
-  e.waitUntil(new Promise((r) => setTimeout(r, 8000)).then(() => saveGifts()));
+  // ⚡ the big gift videos come when the app says the internet is free (see "free" below), never while somebody looks at the feed
 });
 // 📶 weak internet: the phone says so (Android), or the app measured it (polish.js tells us)
 let slowNet = false;
 const isSlow = () => { const c = self.navigator && navigator.connection; return slowNet || !!(c && (c.saveData || /(^|-)(2g|3g)$/.test(c.effectiveType || ""))); };
 // fetch the gift files that are not saved yet, one by one (a missing file never stops the others).
 // On weak internet they wait (a gift not saved yet still plays: it then loads when it is sent).
+let free = false, giftJob = null;   // free = nobody looks at the feed now · giftJob = stops the download that runs
 async function saveGifts() {
-  if (IN_APP) return;
-  try { const r = await (await caches.open("lt-prefs")).match("net.json"); if (r) slowNet = !!(await r.json()).slow; } catch {}
-  const box = await caches.open(GIFTS);
-  for (const f of GIFT_FILES) {
-    try {
-      if (isSlow()) return;
-      if (await box.match(f)) continue;
-      await new Promise((r) => setTimeout(r, 1500));   // a breath between big files, so the app's own requests go first
-      const res = await fetch(f, { cache: "no-store" });
-      if (res.ok) await box.put(f, res);
-    } catch {}
-  }
+  if (IN_APP || giftJob || !free) return;
+  const job = giftJob = new AbortController(), off = () => job.signal.aborted;
+  try {
+    try { const r = await (await caches.open("lt-prefs")).match("net.json"); if (r) slowNet = !!(await r.json()).slow; } catch {}
+    const box = await caches.open(GIFTS);
+    for (const f of GIFT_FILES) {
+      try {
+        if (off() || isSlow()) return;
+        if (await box.match(f)) continue;
+        await new Promise((r) => setTimeout(r, 1500));   // a breath between big files, so the app's own requests go first
+        if (off()) return;
+        const res = await fetch(f, { cache: "no-store", signal: job.signal });
+        if (res.ok) await box.put(f, res);
+      } catch {}
+    }
+  } finally { if (giftJob === job) giftJob = null; }
 }
 
 function save(req, res, name = CACHE) {
@@ -120,6 +124,8 @@ const appWindows = new Set();
 self.addEventListener("message", (e) => {
   if (e.data?.type === "standalone" && e.source?.id) appWindows.add(e.source.id);
   if (e.data?.type === "net") { const was = slowNet; slowNet = !!e.data.slow; if (was && !slowNet) e.waitUntil(saveGifts()); }
+  // 📶 the app: the feed is open (stop, the internet is for the posts) / another section is open (the gift videos may come)
+  if (e.data?.type === "free") { free = !!e.data.on; if (free) e.waitUntil(saveGifts()); else { giftJob?.abort(); giftJob = null; } }
 });
 
 // tapping it opens the INSTALLED app at the right place (a chat, a live, a profile) — never a browser tab with the link on top

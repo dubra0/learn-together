@@ -171,6 +171,7 @@ document.querySelectorAll("[data-back]").forEach((b) => b.addEventListener("clic
 let sb = null, me = null, profile = null, isAdmin = false;
 let lk = null, currentRoom = null, currentCode = null, listChannel = null, practiceTimer = null;
 let currentTab = "feed", roomFilter = "", roomLevel = "";
+let wayBack = [];   // ◀ the profiles and follower lists behind the page on the screen (see markWay)
 const following = new Set(), blocked = new Set(), profileCache = new Map();
 const myFollowers = new Set(); // people who follow me
 
@@ -498,6 +499,7 @@ async function checkAdmin() {
 }
 function goMain(tab, force) {
   if (tab) currentTab = tab;
+  wayBack = [];   // ◀ the beginning again: nothing is behind this page
   show("screen-main");
   renderTopbar();
   renderTab(force);
@@ -518,7 +520,8 @@ function prewarmTabs() {
     sb.from("rooms").update({ is_live: false }).eq("host_id", me.id).eq("is_live", true).lt("last_seen", old)
       .or(`starts_at.is.null,starts_at.lt."${nowIso}"`).then(() => {}, () => {});
   }, 4000);
-  setTimeout(() => {
+  setTimeout(async () => {
+    await afterFeed();   // 📶 the posts first
     try {
       if (!tabShownAt.rooms && !roomFilter && !roomLevel) fetchRoomRows().catch(() => {});
       if (!tabShownAt.chats) fillInbox(document.createElement("div"), true).catch(() => {});
@@ -537,8 +540,14 @@ $("#tabbar").addEventListener("click", (e) => {
   const inShop = window.Shop?.isTab();
   if (inShop) Shop.close(!!e.target.closest("[data-tab]"));
   if (e.target.closest("#tab-call")) { if (typeof openRandomCall === "function") openRandomCall(); return; } // 📞 the middle button
-  const b = e.target.closest("[data-tab]");
-  if (b) goMain(b.dataset.tab);
+  const b = e.target.closest("[data-tab]"); if (!b) return;
+  // 🔄 the feed is open and its button is pressed again: the circle turns at once and other posts come
+  if (b.dataset.tab === "feed" && currentTab === "feed" && !inShop) {
+    if ($("#feed-list .reel[data-post]")) window.refreshPage?.(b);
+    else if (!feedLoading) goMain("feed", true);   // (no post could be shown, for example no internet: try again)
+    return;
+  }
+  goMain(b.dataset.tab);
 });
 // A section opened in the last minute is shown again instantly as it was (same place, no "…" wait);
 // only its live parts refresh quietly in the background.
@@ -1531,16 +1540,44 @@ async function followPeople(id, kind) {
 /* ---------------- Followers / Following / Friends page ---------------- */
 let fwUser = null, fwKind = "followers", fwPrev = "screen-main";
 const visibleScreen = () => [...document.querySelectorAll("body > .screen")].find((s) => !s.hidden)?.id || "screen-main";
+/* ◀ the profiles and follower lists behind this page, in order: person → their followers → another person → their followers …
+   Every Back goes exactly one step. (Before: only one "page before this one" was remembered for each kind, so after the second
+   person Back went round between a profile and a list for ever, and there was no way out.) */
+function markWay() {   // the profile / list I am leaving now
+  const s = visibleScreen(), y = window.scrollY;
+  if (s === "screen-profile") wayBack.push({ s, id: pfId, prev: pfPrev, y });
+  else if (s === "screen-follows") wayBack.push({ s, id: fwUser, kind: fwKind, prev: fwPrev, y });
+  if (wayBack.length > 40) wayBack.shift();
+}
+// one step back to the page "prev"; false = it is not a profile, a list or my live
+function wayBackTo(prev) {
+  if (prev === "screen-room" && lk && currentRoom) { show("screen-room"); renderPeople(); return true; }   // 🎙️ opened from a live: back into it
+  if (prev !== "screen-profile" && prev !== "screen-follows") return false;
+  const w = wayBack.pop();
+  if (!w || w.s !== prev) { wayBack = []; return false; }
+  if (w.s === "screen-profile") {
+    if (pfId !== w.id) { $("#pf-title").textContent = ""; $("#pf-body").innerHTML = `<div class="empty">…</div>`; $("#pf-body")._kind = "posts"; }
+    pfId = w.id; pfPrev = w.prev; show(w.s); renderProfilePage();
+  } else {
+    if (fwUser !== w.id) $("#fw-list").innerHTML = `<div class="empty">…</div>`;
+    fwUser = w.id; fwKind = w.kind; fwPrev = w.prev; fwTitle(); show(w.s); renderFollowsPage();
+  }
+  window.scrollTo(0, w.y);   // (the same place in the list)
+  return true;
+}
+function fwTitle() {
+  const id = fwUser; $("#fw-title").textContent = (id === me.id ? profile : profileCache.get(id))?.name || "";
+  if (id !== me.id && !profileCache.has(id)) getProfile(id).then((p) => { if (fwUser === id) $("#fw-title").textContent = p?.name || ""; }, () => {});
+}
 async function openFollowsPage(id, kind) {
   closeSheet();
   const cur = visibleScreen();
-  if (cur !== "screen-follows") fwPrev = cur;
+  if (cur !== "screen-follows") { markWay(); fwPrev = cur; }
   fwUser = id; fwKind = kind || "followers"; fwSeen = Number(store.get("followersSeen") || 0);
-  $("#fw-title").textContent = (id === me.id ? profile : profileCache.get(id))?.name || "";
+  fwTitle();
   $("#fw-list").innerHTML = `<div class="empty">…</div>`;
   show("screen-follows");
   renderFollowsPage();
-  if (id !== me.id && !profileCache.has(id)) getProfile(id).then((p) => { if (fwUser === id) $("#fw-title").textContent = p?.name || ""; }, () => {});
 }
 // ⚡ lists opened before show at once; the fresh ones replace them quietly (asked again only after 15 s)
 const fwSaved = new Map();
@@ -1589,10 +1626,7 @@ $("#fw-list").addEventListener("click", async (e) => {
   const row = e.target.closest("[data-person]");
   if (row) openProfile(row.dataset.person);
 });
-$("#fw-back").addEventListener("click", () => {
-  if (fwPrev === "screen-profile") { show("screen-profile"); renderProfilePage(); }
-  else goMain();
-});
+$("#fw-back").addEventListener("click", () => { if (!wayBackTo(fwPrev)) goMain(); });
 
 /* ---------------- Someone else's profile page ---------------- */
 let pfPrev = "screen-main", pfId = null;
@@ -1601,7 +1635,8 @@ async function openProfilePage(id) {
   closeSheet();
   if (id === me.id) return goMain("me");
   const cur = visibleScreen();
-  if (cur !== "screen-profile") pfPrev = cur;
+  if (cur !== "screen-profile") { markWay(); pfPrev = cur; }
+  else if (pfId && pfId !== id) { markWay(); pfPrev = cur; }   // from one person straight to another (their partner, a visitor …)
   pfId = id;
   $("#pf-title").textContent = "";
   $("#pf-body").innerHTML = `<div class="empty">…</div>`;
@@ -1670,7 +1705,7 @@ const pfMemo = (() => {
 $("#pf-back").addEventListener("click", () => {
   if (pfPrev === "screen-inbox") openInbox();
   else if (pfPrev === "screen-dm" && dmWith) show("screen-dm");
-  else if (pfPrev === "screen-follows") { show("screen-follows"); renderFollowsPage(); }
+  else if (wayBackTo(pfPrev)) return;               // a list of followers, another person, or my live
   else if (window.ProPages?.back(pfPrev)) return;   // the search page, or a hashtag's page
   else goMain();
 });
@@ -3977,8 +4012,12 @@ async function freshenSaved(rows) {
 // 🔄 pull-to-refresh on the feed: the posts on screen stay until the fresh ones are ready, then they swap at once
 // (no black / white screen in between)
 async function refreshFeedQuiet() {
-  const box = $("#tab-feed"), old = $("#feed-list");
+  const box = $("#tab-feed"), nap = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let i = 0; i < 40 && feedLoading; i++) await nap(100);   // (the next posts are on their way just now: first they, then the fresh ones)
+  const old = $("#feed-list"), kind = feedKind;
   if (!box || !old || feedLoading) return;
+  const here = feedEls()[Math.round(box.scrollTop / (box.clientHeight || 1))]?.dataset.post;   // the post on the screen now
+  if (here) seenAdd[here] = Date.now();
   old.id = "feed-list-old";
   const fresh = document.createElement("div");
   fresh.id = "feed-list"; fresh.style.display = "none";
@@ -3990,10 +4029,16 @@ async function refreshFeedQuiet() {
   if (!fresh.querySelector(".reel[data-post]")) {   // nothing came (no internet…): keep what is there
     fresh.remove(); old.id = "feed-list"; feedLast = keep.feedLast; feedDone = keep.feedDone; feedEnd = keep.feedEnd; return;
   }
+  // never the same post again at the top, and its picture is on the phone before it is shown (no black moment; waits 1.2 s at most)
+  if (fresh.children.length > 1 && fresh.firstElementChild.dataset.post === here) fresh.appendChild(fresh.firstElementChild);
+  const one = fresh.firstElementChild, pic = one.querySelector("img.reel-img")?.getAttribute("src") || one.querySelector("video[poster]")?.getAttribute("poster") || one.querySelector("img.pz-cov")?.getAttribute("src");
+  if (pic) { const im = new Image(); im.src = pic; await Promise.race([im.decode().catch(() => {}), nap(1200)]); }
+  if (!fresh.isConnected || kind !== feedKind) return;
   old.querySelectorAll("video").forEach((v) => { try { v.pause(); v.removeAttribute("src"); v.load(); } catch {} });
   old.remove();
   fresh.style.display = "";
   box.scrollTop = 0;
+  feedSoon();
 }
 // 👀 posts I have looked at (kept on the phone for 3 days, at most 400) — they are shown lower next time
 const FEED_SEEN = "feed_seen";
@@ -4114,6 +4159,8 @@ async function loadMoreFeed(first) {
     tmp.innerHTML = posts.map((p, i) => reelHtml(p, top ? i : 9)).join("");   // (further down: loaded when it comes near)
     wireReels(tmp);
     tmp.querySelectorAll(".reel[data-post]").forEach((el) => seenObserver().observe(el));
+    // 📐 never under a moving page: on the iPhone, posts added in the middle of a swipe make it jump
+    if (!top) { await feedRest(); if (kind !== feedKind || !list.isConnected) return; }
     // ⚡ saved posts from last time are on the page: the one I look at and the next one stay, then the fresh ones, then the other saved ones
     const old = ready && first && !top ? feedEls() : [], at = Math.round($("#tab-feed").scrollTop / (old[0]?.offsetHeight || 1));
     [...tmp.children, ...old.slice(at + 2)].forEach((el) => list.appendChild(el));
@@ -4236,6 +4283,9 @@ function wireReels(root) {
   root.querySelectorAll("video.reel-video").forEach((v) => { reelObserver().observe(v); farObserver().observe(v); });
   root.querySelectorAll(".reel[data-post]").forEach((el) => { if (el.querySelector(".reel-bg[data-bg], video.reel-video[preload='none']")) nearObserver().observe(el); });
   window.PostEditor?.decorate(root);   // ✂️ texts on the post + play only the trimmed part
+  // 🖼️ the still picture is behind the video too: the iPhone takes the poster away a moment before the first picture of the video is
+  // there (also when the video changes to its copy that was got ready), and that moment was black
+  root.querySelectorAll("video.reel-video[poster]").forEach((v) => { v.style.backgroundImage = `url("${v.getAttribute("poster")}")`; });
   window.FeedPlus?.wire(root);         // 🔖 save · 🔁 repost · 👁 views on photo/text posts
 }
 /* ⚡ a post's picture / video starts loading only when it is about 1–2 screens away (was: all 45 at once) */
@@ -4256,17 +4306,24 @@ function nearObserver() {
 /* 🧹 a video more than 5 screens away gives its memory back (its picture stays) and is loaded again when it comes near,
    so scrolling through hundreds or thousands of posts doesn't fill the phone */
 let _farObs = null;
+const farOff = new Set();
 function farObserver() {
   if (_farObs) return _farObs;
   _farObs = new IntersectionObserver((entries) => entries.forEach((en) => {
     const v = en.target;
-    if (en.isIntersecting) { if (v.dataset.fsrc) { v.src = v.dataset.fsrc; delete v.dataset.fsrc; } return; }
-    const src = v.getAttribute("src");
+    if (en.isIntersecting) { farOff.delete(v); if (v.dataset.fsrc) { v.src = v.dataset.fsrc; delete v.dataset.fsrc; } return; }
     // nothing loaded yet, or the whole feed is just hidden (another section is open): nothing to give back
-    if (!src || v.readyState === 0 || !en.boundingClientRect.height || $("#tab-feed").hidden || $("#screen-main").hidden) return;
-    v.dataset.fsrc = src; v.pause(); v.removeAttribute("src"); v.load();
+    if (!v.getAttribute("src") || v.readyState === 0 || !en.boundingClientRect.height || $("#tab-feed").hidden || $("#screen-main").hidden) return;
+    farOff.add(v);   // given back when the page stands still (feedTick): closing a video in the middle of a swipe makes a phone stumble
   }), { root: $("#tab-feed"), rootMargin: "500% 0px" });
   return _farObs;
+}
+function farRelease() {
+  for (const v of farOff) {
+    farOff.delete(v);
+    const src = v.getAttribute("src"); if (!v.isConnected || !src || v.readyState === 0) continue;
+    v.dataset.fsrc = src; v.pause(); v.removeAttribute("src"); v.load();
+  }
 }
 /* play the video that is on screen, pause the others; count a view after 1.5 s of watching */
 let _reelObs = null;
@@ -4326,17 +4383,60 @@ function sendStays() {
   if (!stayAsk.length || !staySrv || !sb || !me) return;
   sb.rpc("feed_stayed", { p_ids: stayAsk.splice(0, 40) }).then(({ error }) => { if (error && /PGRST202|42883/.test(error.code || "")) staySrv = false; }, () => {});
 }
+/* 📐 is the page moving (a swipe, or a finger on it)? New posts, and changes of a video, wait until it stands still */
+let feedMovedAt = 0, feedFinger = 0;
+const feedMoving = () => Date.now() - feedMovedAt < 220 || Date.now() - feedFinger < 2500;
+async function feedRest() { for (let i = 0; i < 30 && feedMoving(); i++) await new Promise((r) => setTimeout(r, 90)); }
+document.addEventListener("touchstart", (e) => { if (e.target.closest?.("#tab-feed, #post-viewer")) feedFinger = Date.now(); }, { capture: true, passive: true });
+for (const ev of ["touchend", "touchcancel"]) document.addEventListener(ev, (e) => { if (!e.touches.length) feedFinger = 0; }, { capture: true, passive: true });
+/* ⏭️ the moment the next post is more than half on the screen, the pictures of the four after it are asked for and made ready to be
+   drawn (before: once a second, so somebody quick was always ahead of them) */
+let feedIn = null, feedIdx = -1, feedFrame = 0, feedNear = new Set();
+const feedBox = () => (document.hidden ? null : document.querySelector("#post-viewer .pv-list") || (feedOnTop() ? $("#tab-feed") : null));
+function feedSoon() {
+  if (feedFrame) return;
+  feedFrame = requestAnimationFrame(() => {
+    feedFrame = 0;
+    const box = feedBox(); if (!box?.clientHeight) return;
+    const i = Math.round(box.scrollTop / box.clientHeight), first = box.querySelector(".reel[data-post]");
+    if (first && (feedIn !== first || feedIdx !== i)) { feedIn = first; feedIdx = i; feedReady([...box.querySelectorAll(".reel[data-post]")], i); }
+  });
+}
+document.addEventListener("scroll", (e) => { const b = e.target; if (b.id === "tab-feed" || b.classList?.contains("pv-list")) { feedMovedAt = Date.now(); feedSoon(); } }, { capture: true, passive: true });
+function feedReady(els, i) {
+  const now = new Set(els.slice(Math.max(0, i - 2), i + 4));   // (drawn before they come, see .reel.nr in theme.css)
+  for (const x of feedNear) if (!now.has(x)) x.classList.remove("nr");
+  for (const x of now) x.classList.add("nr");
+  feedNear = now;
+  for (let k = Math.max(0, i - 1); k <= i + 4 && k < els.length; k++) {
+    const x = els[k], im = x.querySelector("img.reel-img"), bg = x.querySelector(".reel-bg[data-bg]"), pic = im || x.querySelector("img.pz-cov");
+    if (pic?.loading === "lazy") pic.loading = "eager";
+    if (bg) { bg.style.backgroundImage = `url("${bg.dataset.bg}")`; bg.removeAttribute("data-bg"); }
+    if (k >= i && k <= i + 2 && pic?.decode && (pic._dec || 0) < 3) { const n = (pic._dec || 0) + 1; pic._dec = 9; pic.decode().catch(() => { pic._dec = n; }); }
+    if (k >= i && k <= i + 1 && im && !im.complete) smallFirst(x, im);
+    const v = k <= i + 2 && x.querySelector("video.reel-video[preload='none']");
+    if (v && !v._nr) { v._nr = true; if (!slowNet) v.preload = "metadata"; window.VideoLight?.near(v); }
+  }
+}
+// 🖼️ a photo that is still on its way: its small copy (about 40 KB) stands in its place until the real one is here
+function smallFirst(x, im) {
+  const s = im.dataset.big ? "" : smallPhoto(im.getAttribute("src"));
+  if (!s || x._sm || window.VideoLight?.none(s)) return;
+  x._sm = true;
+  const p = new Image(), done = () => im.decode().catch(() => {}).then(() => p.remove());
+  p.className = "reel-img lt-sm"; p.alt = "";
+  p.onerror = () => { p.remove(); window.VideoLight?.ask(s); };   // (an older photo without a small copy: remembered, not asked again)
+  p.src = s; im.after(p);
+  im.addEventListener("load", done, { once: true });
+  if (im.complete) done();
+}
 function feedTick() {
-  const box = document.hidden ? null : document.querySelector("#post-viewer .pv-list") || (feedOnTop() ? $("#tab-feed") : null);
+  const box = feedBox();
   const els = box?.clientHeight ? [...box.querySelectorAll(".reel[data-post]")] : [];
   if (!els.length) return void window.VideoLight?.ahead?.(null, 0);
   const i = Math.max(0, Math.min(els.length - 1, Math.round(box.scrollTop / (els[0].offsetHeight || 1)))), el = els[i];
-  window.VideoLight?.ahead?.(els, i);
-  for (const x of els.slice(i + 1, i + 5)) {
-    const im = x.querySelector("img.reel-img[loading='lazy']"), bg = x.querySelector(".reel-bg[data-bg]");
-    if (im) im.loading = "eager";
-    if (bg) { bg.style.backgroundImage = `url("${bg.dataset.bg}")`; bg.removeAttribute("data-bg"); }
-  }
+  if (!feedMoving()) { window.VideoLight?.ahead?.(els, i); farRelease(); }
+  feedReady(els, i);
   const id = Number(el.dataset.post), v = el.querySelector("video.reel-video"), p = feedCache.get(id), n = stayFor.get(id) || 0;
   if (n < 0 || !staySrv || p?.user_id === me?.id || (v && (v.paused || v.readyState < 3))) return;
   const need = v ? Math.min(15, Math.max(5, (v.duration || 15) * 0.8)) : Math.min(15, 5 + (p?.body || "").length / 25);
@@ -4345,6 +4445,21 @@ function feedTick() {
   if (stayAsk.length >= 6) sendStays(); else if (!stayT) stayT = setTimeout(sendStays, 20000);
 }
 setInterval(feedTick, 1000);
+/* 📶 the feed first: while the feed is open, the internet is for its posts — and for notifications, messages and calls, which have
+   their own open line. What the app gets ready by itself for the other sections waits: small answers until the feed has all it needs
+   (the video on the screen and the next ones), big files until another section is open. */
+const inFeed = () => !!me && currentTab === "feed" && !$("#screen-main").hidden && !document.querySelector(OVER_FEED) && !window.Shop?.isTab?.();
+const feedHungry = () => inFeed() && (feedLoading || !!window.VideoLight?.hungry());
+async function afterFeed(big) { do await new Promise((r) => setTimeout(r, 700)); while (big ? inFeed() : feedHungry()); }
+// the service worker brings the big gift videos (website only): it is told when the internet is free, and when it must stop
+let freeSince = 0, freeTold = null, freeAt = 0;
+setInterval(() => {
+  const c = navigator.serviceWorker?.controller; if (!c || !me) return;
+  const now = Date.now(); if (inFeed()) freeSince = 0; else freeSince = freeSince || now;
+  const on = !!freeSince && now - freeSince > 5000;
+  if (on === freeTold && !(on && now - freeAt > 4 * 60e3)) return;
+  freeTold = on; freeAt = now; c.postMessage({ type: "free", on });
+}, 1000);
 document.addEventListener("visibilitychange", () => { if (document.hidden) sendStays(); });
 /* ---- share a post: to friends inside the app (as a chat message) or to other apps ---- */
 const SHARED_RE = /^\[post:(\d{1,12})\]$/;

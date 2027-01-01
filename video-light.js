@@ -76,16 +76,17 @@
     return queue;
   }
   /* The app was closed too early, or the video was posted from an older version of the app: a little after opening,
-     the poster's own phone makes the missing light copy (my newest videos only, one per opening, good internet only). */
-  const TRIED = "lt_light_tried2";
+     the poster's own phone makes the missing light copy (my newest 30 videos, also old ones, one per opening, good internet only). */
+  const TRIED = "lt_light_tried3";
   async function heal() {
     try {
-      if (typeof me === "undefined" || !me?.id || typeof VideoEncoder === "undefined" || weak() || document.hidden) return;
+      if (typeof me === "undefined" || !me?.id || typeof VideoEncoder === "undefined") return;
+      await afterFeed(true);   // 📶 never while the feed is open: it brings a whole original video and sends two copies
+      if (weak() || document.hidden) return;
       const c = navigator.connection; if (c && c.type === "cellular") return;
       let tried = []; try { tried = JSON.parse(localStorage.getItem(TRIED) || "[]"); } catch {}
-      const since = new Date(Date.now() - 14 * 864e5).toISOString();
       const { data } = await sb.from("posts").select("id,video_url").eq("user_id", me.id).not("video_url", "is", null)
-        .gt("created_at", since).order("created_at", { ascending: false }).limit(5);
+        .order("created_at", { ascending: false }).limit(30);
       for (const p of data || []) {
         const m = p.video_url.startsWith(VIDEO_PREFIX) && p.video_url.slice(VIDEO_PREFIX.length).match(PATH);
         if (!m || tried.includes(p.id)) continue;
@@ -122,7 +123,7 @@
     } catch { return ""; }
   }
   async function saveCopy(url, here) {   // here = it was got ready a moment ago (see "the next videos"): no second download
-    if (typeof caches === "undefined" || saving.has(url) || (!here && (weak() || navigator.connection?.type === "cellular"))) return;
+    if (typeof caches === "undefined" || saving.has(url) || (!here && (modest() || navigator.connection?.type === "cellular"))) return;
     saving.add(url);
     try {
       const box = await caches.open(BOX);
@@ -150,16 +151,29 @@
 
   /* ---------- choosing which copy to play ---------- */
   let weakUntil = 0, tinyUntil = 0;
-  // copies that don't exist (older videos): remembered on the phone for 3 days, so weak internet isn't spent on asking again
+  // copies that don't exist (older videos): remembered on the phone for 1 day, so weak internet isn't spent on asking again
   const MISS = "lt_light_none", missing = new Set();
   let missAt = {};
-  try { missAt = JSON.parse(localStorage.getItem(MISS) || "{}"); for (const u in missAt) if (Date.now() - missAt[u] < 3 * 864e5) missing.add(u); else delete missAt[u]; } catch { missAt = {}; }
+  try { missAt = JSON.parse(localStorage.getItem(MISS) || "{}"); for (const u in missAt) if (Date.now() - missAt[u] < 864e5) missing.add(u); else delete missAt[u]; } catch { missAt = {}; }
   const saveMiss = () => { try { localStorage.setItem(MISS, JSON.stringify(Object.fromEntries(Object.entries(missAt).slice(-300)))); } catch {} };
   function gone(u) { if (!u || missing.has(u) || navigator.onLine === false) return; missing.add(u); missAt[u] = Date.now(); saveMiss(); }
   function found(u) { missing.delete(u); delete missAt[u]; saveMiss(); }
+  /* 📶 how fast is this internet really? Measured on the videos that are brought to the phone (an iPhone never tells us),
+     and kept for the next opening. The originals are 4–5 Mbps, so on a 3 Mbps line they stood still again and again:
+     below FAST, and as long as nothing is known yet, the light copies are played; above it the originals, in full quality. */
+  const RATE = "lt_mbps", FAST = 6;
+  let rates = [];
+  try { const o = JSON.parse(localStorage.getItem(RATE) || "null"); if (o?.m > 0 && Date.now() - o.at < 2 * 864e5) rates = [o.m]; } catch {}
+  const speed = () => (rates.length ? Math.max(...rates) : navigator.connection?.downlink || 0);   // Mbps, 0 = not known yet
+  function measured(bytes, ms) {
+    if (bytes < 250000 || ms < 30) return;
+    rates = [...rates, (bytes * 8) / ms / 1000].slice(-3);
+    try { localStorage.setItem(RATE, JSON.stringify({ m: speed(), at: Date.now() })); } catch {}
+  }
+  const modest = () => weak() || speed() < FAST;
   // very weak: 2G / 3G, "data saver", under 1 Mbps, or our own answers were slow (polish.js), or even the light copy stood still
   function veryWeak() {
-    if (Date.now() < tinyUntil || slowNet) return true;
+    if (Date.now() < tinyUntil || slowNet || (rates.length && speed() < 1.5)) return true;
     try { if (localStorage.getItem("lt_slow") === "1") return true; } catch {}
     const c = navigator.connection;
     return !!(c && (c.saveData || (c.downlink && c.downlink < 1)));
@@ -167,8 +181,7 @@
   function weak() {
     if (Date.now() < weakUntil || slowNet) return true;
     try { if (localStorage.getItem("lt_slow") === "1") return true; } catch {}
-    const c = navigator.connection;
-    return !!(c && c.downlink && c.downlink < 3);
+    return speed() > 0 && speed() < 3;
   }
   // put another file in the player and go on from the same second
   function swap(v, url) {
@@ -204,7 +217,7 @@
   const hasLight = async (url) => (await ask(url)) === true;
   // weak internet, the video is 1–2 screens away: ask now which copies exist, so no time is lost when it comes on screen
   async function near(v) {
-    if (!weak() || !v.dataset.orig || v.dataset.saved) return;
+    if (!modest() || !v.dataset.orig || v.dataset.saved) return;
     const sure = async (tiny) => {
       const url = tiny ? tinyOf(v.dataset.orig) : lightOf(v.dataset.orig), r = await ask(url);
       if (v.dataset.saved || !v.paused || v.readyState > 0) return true;     // it is playing already
@@ -230,13 +243,13 @@
     if (v.readyState < 3) return false;
     for (let i = 0; i < v.buffered.length; i++) {
       const end = v.buffered.end(i);
-      if (v.buffered.start(i) <= v.currentTime + 0.3 && end >= v.currentTime) return end >= (v.duration || 0) - 0.5 || end - v.currentTime >= (weak() ? 7 : 4);
+      if (v.buffered.start(i) <= v.currentTime + 0.3 && end >= v.currentTime) return end >= (v.duration || 0) - 0.5 || end - v.currentTime >= (modest() ? 6 : 4);
     }
     return false;
   }
   async function copyFor(v) {
     const o = v.dataset.orig;
-    if (weak()) { if (veryWeak() && await ask(tinyOf(o))) return tinyOf(o); if (await ask(lightOf(o))) return lightOf(o); }
+    if (modest()) { if (veryWeak() && await ask(tinyOf(o))) return tinyOf(o); if (await ask(lightOf(o))) return lightOf(o); }
     return o;
   }
   function letGo(v) {   // far away now: its place on the phone is free again
@@ -261,22 +274,26 @@
         const res = await fetch(net, { signal: J.ab.signal, priority: "low" });
         if (!res.ok || res.status !== 200) { v._skip = true; return; }
         J.size = Number(res.headers.get("content-length")) || 0; J.at = performance.now();
-        const most = weak() && net === v.dataset.orig ? 8e6 : 30e6;
+        const most = modest() && net === v.dataset.orig ? 8e6 : 30e6;
         if (J.size > Math.min(most, room())) { v._skip = true; J.stop(); if (!weak()) v.preload = "auto"; return; }   // too big to bring whole: the phone loads its beginning
         if (J.size > free) { J.stop(); restTill = Date.now() + 4000; return; }
-        const parts = [], rd = res.body?.getReader?.();
+        const parts = [], rd = res.body?.getReader?.(); let idle = 0;
         if (rd) for (;;) {
           const { done, value } = await rd.read(); if (done) break;
           parts.push(value); J.n += value.length;
           if (J.n > most) { v._skip = true; J.stop(); return; }
+          const at = performance.now();
           while (!J.off && nowV && nowV !== v && !nowV.paused && nowV.readyState < 3) await nap(200);   // the video on the screen waits: it goes first
+          idle += performance.now() - at;
           if (J.off) return;
         } else parts.push(await res.blob());
+        if (rd && idle < 200) measured(J.n, performance.now() - J.at);
         const blob = new Blob(parts, { type: res.headers.get("content-type") || "video/mp4" });
         if (J.off || !blob.size || (J.size && blob.size < J.size)) return;
         got.set(net, (g = { src: URL.createObjectURL(blob), blob, size: blob.size }));
       }
-      put(v, net, g);
+      for (let n = 0; n < 40 && v !== nowV && feedMoving(); n++) await nap(100);   // (a player is changed when the page stands still, never in the middle of a swipe)
+      if (!J.off) put(v, net, g);
     } catch { if (!J.off) { restTill = Date.now() + 5000; if ((v._fail = (v._fail || 0) + 1) >= 3) v._skip = true; } }
     finally { if (job === J) job = null; }
   }
@@ -286,8 +303,9 @@
     const left = job.size - job.n, speed = job.n / Math.max(1, performance.now() - job.at);
     if (!(job.size && job.n > 2e5 && left / speed < 1500)) job.stop();
   }
+  let hunger = false;   // does the feed still need the internet? (the video on the screen, or one of the next ones) — app.js afterFeed
   function ahead(els, i) {
-    if (!els) { nowV = null; job?.stop(); return; }
+    if (!els) { nowV = null; hunger = false; job?.stop(); return; }
     const cur = els[i]?.querySelector("video.reel-video") || null, near = new Set(), next = [];
     nowV = cur;
     for (let k = Math.max(0, i - 1); k < els.length && k <= i + 6; k++) {
@@ -299,15 +317,17 @@
     const used = new Set([...held].map((v) => v._net));
     for (const [u, g] of [...got]) if (!used.has(u)) { URL.revokeObjectURL(g.src); got.delete(u); }
     if (job && job.v !== cur && !next.includes(job.v)) job.stop();
+    hunger = !!job || !calm(cur);
     if (job || Date.now() < restTill || navigator.onLine === false || navigator.connection?.saveData || !calm(cur)) return;
     const v = next.find((x) => !x.dataset.saved && !x._skip); if (!v) return;
     let sum = 0; for (const g of got.values()) sum += g.size;
-    if (sum < room()) bring(v, room() - sum);
+    if (sum < room()) { hunger = true; bring(v, room() - sum); }
   }
   async function stalled(v) {
     if (v.paused || v.readyState >= 3 || v.dataset.light === "2" || v.dataset.saved) return;
     const was = v.dataset.light;
     weakUntil = Date.now() + WEAK_FOR;
+    if (rates.length) rates = [Math.min(speed(), 3)];   // (what was measured before is not true any more)
     if (was) tinyUntil = weakUntil;
     const still = () => !v.paused && v.readyState < 3 && v.dataset.light === was && !v.dataset.saved;
     // ask first: a video without a light copy must keep what it has already loaded
@@ -356,9 +376,9 @@
     };
     v.addEventListener("play", () => { v._go = true; meet(v); });
     v.addEventListener("playing", () => { v._tries = 0; });
-    // weak internet: the light copy from the first second, without asking first (a video that has none goes back to its
+    // not a fast internet: the light copy from the first second, without asking first (a video that has none goes back to its
     // original by itself, see "error" above). Before: 45 questions at once when the feed opened, and the big original started meanwhile.
-    const light = weak() && best(v);
+    const light = modest() && best(v);
     savedCopy(src).then((mine) => {
       if (!mine) return;
       if (light && v.readyState > 0) return;      // the light copy is already playing: leave it
@@ -367,5 +387,5 @@
   }
   const wire = (root) => root.querySelectorAll("video.reel-video, video.post-video").forEach(wireOne);
 
-  window.VideoLight = { make, fit, wire, lightOf, tinyOf, veryWeak, near, ahead, ask, none: (u) => missing.has(u), TINY, shrink, weak, setWeak: (ms) => { weakUntil = Date.now() + ms; } };
+  window.VideoLight = { make, fit, wire, lightOf, tinyOf, veryWeak, modest, speed, hungry: () => hunger, near, ahead, ask, none: (u) => missing.has(u), TINY, shrink, weak, setWeak: (ms) => { weakUntil = Date.now() + ms; } };
 })();

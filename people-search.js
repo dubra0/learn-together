@@ -125,7 +125,7 @@
   const ID_KEY = "pid_cache";
   try { for (const [u, [pid, st]] of Object.entries(JSON.parse(localStorage.getItem(ID_KEY) || "{}"))) { if (pid) idCache.set(u, pid); if (st != null) styleCache.set(u, st); } } catch {}   // st = the ID background ("" = none)
   // ⚡ my own ID background gets ready soon after the opening: my profile then shows it, and VIP beside it, at once (no jump)
-  setTimeout(() => { try { if (me && !slowNet && window.IdTags?.has(styleCache.get(me.id))) IdTags.ready().catch(() => {}); } catch {} }, 2500);
+  setTimeout(async () => { try { await afterFeed(); if (me && !slowNet && window.IdTags?.has(styleCache.get(me.id))) IdTags.ready().catch(() => {}); } catch {} }, 2500);
   let idSaveT = 0;
   const saveIds = () => { clearTimeout(idSaveT); idSaveT = setTimeout(() => { try { const o = {}; let n = 0; for (const [u, pid] of [...idCache].reverse()) { if (n++ >= 300) break; o[u] = [pid, styleCache.get(u) ?? null]; } localStorage.setItem(ID_KEY, JSON.stringify(o)); } catch {} }, 800); };
   const fmtId = (n) => String(n || "");

@@ -2,8 +2,8 @@
    👑 VIP profile frames — shop + showing frames around avatars
    14 designs × 10 colours (the approved 3D demo). Buy a design once with
    coins (rpc buy_vip_frame, update-50) → all its colours are yours; wear one
-   with rpc set_vip_frame. Everyone sees it on the profile page, room seats,
-   video tiles and the audience row.
+   with rpc set_vip_frame. Everyone sees it on the profile page and on the
+   card that opens when somebody touches the person in a live (v194).
    The 3D engine (vip-frames-3d.js) is loaded only when a frame must be drawn.
    Uses globals from app.js: sb, me, profile, esc, t, toast, avHtml, loadWallet, W, pfId
    ===================================================================== */
@@ -274,19 +274,9 @@
       const inOther = !!h.closest("#pf-body"); const id = inOther ? (typeof pfId !== "undefined" ? pfId : null) : meId;
       const av = h.querySelector(":scope > .av"); if (id && av) out.push([h, av, id, true]);
     });
-    // 🎙️ no frames on the people at the mic in a live (the owner's choice): only the "talking now" sign shows there
-    document.querySelectorAll(".seat[data-pid] .ring2 > .vfx, .vtile .vfx, .seat[data-hostaway] .vfx").forEach((o) => o.remove());
-    document.querySelectorAll(".aud[data-pid]").forEach((h) => {
-      const id = h.closest("[data-pid]")?.dataset.pid; const av = h.querySelector(":scope > .av"); if (id && av) out.push([h, av, id]);
-    });
-    // posts: the author's picture on the feed / full-screen posts, and comment writers
-    document.querySelectorAll(".rail-av[data-person], .post-h[data-person], .cm2-av[data-person]").forEach((h) => {
-      const av = h.querySelector(":scope > .av"); if (av) out.push([h, av, h.dataset.person]);
-    });
+    // the card that opens when somebody touches a person in a live
     document.querySelectorAll(".profile-head .ring").forEach((h) => { const av = h.querySelector(":scope > .av"); if (lastSheetId && av) out.push([h, av, lastSheetId]); });
-    // live room: the host's picture at the top, and the small "LIVE" bubble when the room is minimised
-    const room = typeof currentRoom !== "undefined" ? currentRoom : null;
-    if (room?.host_id) ["ll-av", "ll-mini"].forEach((x) => { const h = document.getElementById(x); const av = h?.querySelector(":scope > .av"); if (av) out.push([h, av, room.host_id]); });
+    // 🖼️ nowhere else (the owner's choice, v194): not on posts and comments, not at the mic, not on the listeners or the host's small picture
     return out;
   }
   function decorate() {
@@ -511,7 +501,7 @@
       // ⚡ the 3D engine is NOT loaded at start any more. Only my own frame is prepared once (quietly, when the phone is idle);
       // after that it comes from the phone's storage, so the engine is needed only for a frame never seen before.
       const warm = () => { if (isJewel(myFrame)) file(videoName(myFrame, true)).catch(() => {}); else if (myFrame) sheet(myFrame).then((s) => readyUrl.set(myFrame, s.url)).catch(() => {}); };
-      setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(warm, { timeout: 4000 }) : warm()), 1500);
+      setTimeout(async () => { await afterFeed(); if (window.requestIdleCallback) requestIdleCallback(warm, { timeout: 4000 }); else warm(); }, 1500);   // (the feed first)
     } else if (tries++ < 120) setTimeout(wait, 1000);
   })();
 
