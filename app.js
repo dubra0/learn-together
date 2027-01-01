@@ -888,9 +888,12 @@ $("#create-form").addEventListener("submit", async (e) => {
 });
 
 /* ---------------- Share ---------------- */
-// our address for links we give to other people (inside the phone apps the page's own address is "localhost": it opens nothing for them)
+// our address for links we give to other people: always our own name, also from the phone apps (there the page's own address is
+// "localhost") and from the old web address. Only a test copy gives its own address.
+const OUR_SITE = "https://learntogetherlive.com/";
 function siteUrl() {
-  try { if (window.Capacitor?.isNativePlatform?.()) return "https://dubra0.github.io/learn-together/"; } catch {}
+  try { if (window.Capacitor?.isNativePlatform?.()) return OUR_SITE; } catch {}
+  if (/^(www\.)?learntogetherlive\.com$|^dubra0\.github\.io$/.test(location.hostname)) return OUR_SITE;
   return location.href.split("?")[0].split("#")[0];
 }
 function roomLink(r) {
@@ -2047,7 +2050,7 @@ document.addEventListener("click", (e) => {
   if (!a || /^[a-z]+:/i.test(href) || !/\.html(\?|#|$)/i.test(href)) return;
   e.preventDefault();
   // an address outside the app → Capacitor hands it to the phone's browser
-  location.href = "https://dubra0.github.io/learn-together/" + href.replace(/^\.?\//, "");
+  location.href = OUR_SITE + href.replace(/^\.?\//, "");
 }, true);
 
 /* ---------- help when voice can't start on a phone ---------- */
@@ -4345,7 +4348,7 @@ setInterval(feedTick, 1000);
 document.addEventListener("visibilitychange", () => { if (document.hidden) sendStays(); });
 /* ---- share a post: to friends inside the app (as a chat message) or to other apps ---- */
 const SHARED_RE = /^\[post:(\d{1,12})\]$/;
-const POST_LINK_RE = /(?:https?|capacitor):\/\/(?:dubra0\.github\.io\/learn-together|localhost)\/(?:index\.html)?\?post=(\d{1,12})(?![\w&=%-])/;   // a link to a post is shown as the post too
+const POST_LINK_RE = /(?:https?|capacitor):\/\/(?:(?:www\.)?learntogetherlive\.com|dubra0\.github\.io\/learn-together|localhost)\/(?:index\.html)?\?post=(\d{1,12})(?![\w&=%-])/;   // a link to a post is shown as the post too
 function sharedPostId(body) { const m = SHARED_RE.exec(body || "") || POST_LINK_RE.exec(body || ""); return m ? Number(m[1]) : 0; }
 function sharedText(body) { return SHARED_RE.test(body || "") ? "" : String(body || "").replace(POST_LINK_RE, "").trim(); }   // what is written beside the link
 function postLink(id) { return `${siteUrl()}?post=${id}`; }

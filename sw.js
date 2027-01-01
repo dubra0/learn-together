@@ -1,7 +1,7 @@
 // Service worker: makes the app open fast even on weak internet. Never caches Supabase / LiveKit traffic.
 //  - app files: always the saved copy; a new upload (new CACHE name below) brings the changed files
 //  - libraries with a fixed version (jsdelivr) and fonts: never change, so always from the saved copy
-const CACHE = "talk-together-v191";
+const CACHE = "talk-together-v192";
 // 📱 inside the Android app every file and gift video is already in the app: nothing to download or keep a second time
 const IN_APP = self.location.hostname === "localhost";
 // 🎁 gift videos + sounds come WITH the app: downloaded once when the app is installed/opened, then kept on the phone.
@@ -93,6 +93,8 @@ self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : "" }; }
   const scope = self.registration.scope;
+  // the server may write our new or our old address in its links: the part after it is opened here, at the address this app runs on
+  const here = (u) => { for (const s of [scope, "https://learntogetherlive.com/", "https://dubra0.github.io/learn-together/"]) if (typeof u === "string" && u.startsWith(s)) return scope + u.slice(s.length); return scope; };
   e.waitUntil((async () => {
     // 🔇 a chat I muted: the notification still comes, but silently (no sound, no buzz)
     let quiet = false;
@@ -109,7 +111,7 @@ self.addEventListener("push", (e) => {
       tag: d.tag || undefined,
       renotify: !!d.tag && !quiet,
       silent: quiet,
-      data: { url: typeof d.url === "string" && d.url.startsWith(scope) ? d.url : scope },
+      data: { url: here(d.url) },
     });
   })());
 });
