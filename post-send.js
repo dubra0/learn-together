@@ -174,8 +174,10 @@
     return {
       id, get off() { return job.off; }, drop: () => drop(job),
       add(k, f) { if (job.off) return; job.files[k] = { ...f }; if (job.row) keepBlob(job, k); begin(job, k).catch((x) => { if (!x.stop) console.warn("early", x); }); },
+      // the ring is there from the first moment, also while the picture is still being painted
+      show(thumb) { if (job.off) return; job.thumb = thumb; job.state = "up"; paint(job); },
       // row = what goes into "posts" · link = { column: key of the file whose address goes there } · thumb = a small picture (data:)
-      commit(o) { Object.assign(job, o); Promise.all(Object.keys(job.files).map((k) => (job.files[k].ok ? 0 : keepBlob(job, k)))).then(() => keep(job)); finish(job); },
+      commit(o) { if (job.off) return; Object.assign(job, o); Promise.all(Object.keys(job.files).map((k) => (job.files[k].ok ? 0 : keepBlob(job, k)))).then(() => keep(job)); finish(job); },
     };
   }
 
@@ -187,6 +189,7 @@
       css(); let b = document.getElementById("lt-send"); if (!b) { b = document.createElement("div"); b.id = "lt-send"; b.setAttribute("aria-live", "polite"); document.body.append(b); }
       p = job.pill = document.createElement("div"); p.className = "sd"; p.innerHTML = `<span class="sd-r"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="21"/><circle cx="23" cy="23" r="21"/></svg>${job.thumb ? `<img alt="" src="${esc(job.thumb)}">` : ""}<i>${OK}</i></span><span class="sd-t"><b></b><small></small></span><span class="sd-b"></span>`; b.append(p); requestAnimationFrame(() => p.classList.add("on"));
     }
+    if (job.thumb && !p.querySelector("img")) p.querySelector("i").insertAdjacentHTML("beforebegin", `<img alt="" src="${esc(job.thumb)}">`);
     const n = pct(job), st = job.ask && job.state !== "done" ? "ask" : job.state === "up" && (job.net || navigator.onLine === false) ? "net" : job.state; p.querySelector("circle:last-child").style.strokeDashoffset = 132 - (132 * n) / 100;
     const big = { ask: w("ask"), net: w("net"), bad: w("bad"), done: w("done"), up: w("gone", { n }) }[st], low = st === "net" ? w("gone", { n }) : st === "bad" ? (/slow_down/.test(job.err) ? "" : job.err) : "";
     const B = p.querySelector("b"), S = p.querySelector("small"); if (B.textContent !== big) B.textContent = big; if (S.textContent !== low) S.textContent = low; S.hidden = !low;

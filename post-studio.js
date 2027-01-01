@@ -553,10 +553,9 @@
     btn.onclick = async () => {
       if (busy) return; busy = true; btn.classList.add("go"); a.blur(); say(w("wait"), .04); if (m.kind === "vid") box._v._stop = true;
       // 🚀 the page closes at once, the feed opens, the ring there says how much has gone (post-send.js)
-      let away = false;
-      if (window.PostSend) try { await send(m, e, a.value.trim().slice(0, 500), O); away = true; }
+      const leave = async () => { try { localStorage.setItem("ps_last", JSON.stringify({ ln: O.ln, lv: O.lv })); } catch {} busy = false; root.style.display = "none"; await closeAll(); goMain("feed"); };
+      if (window.PostSend) try { return await send(m, e, a.value.trim().slice(0, 500), O, leave); }
       catch (x) { if (x?.nice) { busy = false; btn.classList.remove("go"); say(w("pub")); box._v._stop = false; return toast(x.nice); } console.warn("the usual way", x); }
-      if (away) { try { localStorage.setItem("ps_last", JSON.stringify({ ln: O.ln, lv: O.lv })); } catch {} busy = false; await closeAll(); return goMain("feed"); }
       try { const row = await publish(m, e, a.value.trim().slice(0, 500), O, say); try { localStorage.setItem("ps_last", JSON.stringify({ ln: O.ln, lv: O.lv })); } catch {} busy = false; await closeAll(); feedKind = "all"; goMain("feed", true); toast(t("posted")); showFirst(row); }
       catch (x) { console.error(x); busy = false; btn.classList.remove("go"); say(w("pub")); box._v._stop = false; toast(x?.nice || t("error") + (x?.message || x)); }
     };
@@ -604,11 +603,16 @@
     }) }; m.pre.pic.catch(() => { m.pre = null; });
   }
   async function mini(blob) { const u = URL.createObjectURL(blob); try { const i = new Image(); i.src = u; await i.decode(); const c = cv(96, 96), k = 96 / Math.min(i.naturalWidth, i.naturalHeight), a = i.naturalWidth * k, b = i.naturalHeight * k; c.getContext("2d").drawImage(i, (96 - a) / 2, (96 - b) / 2, a, b); return c.toDataURL("image/jpeg", .8); } catch { return ""; } finally { URL.revokeObjectURL(u); } }
-  async function send(m, e, body, O) {
-    await rules()?.catch?.(() => {}); const vid = m.kind === "vid"; rowOf(m, e, body, O, "x"); ahead(m, e);   // (too much drawing → said here, before the page closes)
-    const job = m.job, { row, vo } = rowOf(m, e, body, O, job.id), pic = await m.pre.pic;
-    if (vo) job.add("voice", { b: "videos", p: `${me.id}/va-${row.edit.vo}`, t: "video/" + vo.ext, blob: vo.blob }); if (vid && pic) job.add("cover", { b: "avatars", p: `${me.id}/vp-${job.id}.jpg`, t: "image/jpeg", blob: pic, opt: true });
-    const thumb = pic ? await mini(pic) : m.tiny || ""; early.delete(job); m.job = m.pre = null; await job.commit({ row, link: vid ? { video_url: "film" } : { image_url: "pic" }, thumb, light: vid });
+  /* leave() closes the page and opens the feed: at once, before anything is painted or sent. What still has to be painted is done behind the feed */
+  async function send(m, e, body, O, leave) {
+    await Promise.race([Promise.resolve(rules()).catch(() => {}), wait(600)]); const vid = m.kind === "vid"; rowOf(m, e, body, O, "x"); ahead(m, e);   // (too much drawing → said here, before the page closes)
+    const job = m.job, P = m.pre, { row, vo } = rowOf(m, e, body, O, job.id), held = trash; early.delete(job); m.job = m.pre = null; trash = [];   // (the page's pictures live until everything is painted)
+    job.show(m.tiny || "");
+    try {
+      await leave(); const pic = await P.pic;
+      if (vo) job.add("voice", { b: "videos", p: `${me.id}/va-${row.edit.vo}`, t: "video/" + vo.ext, blob: vo.blob }); if (vid && pic) job.add("cover", { b: "avatars", p: `${me.id}/vp-${job.id}.jpg`, t: "image/jpeg", blob: pic, opt: true });
+      job.commit({ row, link: vid ? { video_url: "film" } : { image_url: "pic" }, thumb: pic ? await mini(pic) : m.tiny || "", light: vid });
+    } catch (x) { console.error(x); job.drop(); toast(t("error") + (x?.message || x)); } finally { held.forEach((u) => URL.revokeObjectURL(u)); }
   }
   async function publish(m, e, body, O, say) {
     await rules()?.catch?.(() => {}); const vid = m.kind === "vid", id = uid(), done = [], put = async (b, p, f, ty, on) => { await putFile(b, p, f, ty, on); done.push([b, p]); }, { row, vo } = rowOf(m, e, body, O, id);
