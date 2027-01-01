@@ -67,6 +67,7 @@
     if (!v || v._pe) return; v._pe = 1;
     const a = e.a || 0, b = e.b || 0;
     if (a || b) {
+      v._cut = [a, b];   // (going back and forward stays inside the trimmed part, app.js reelSpan)
       const into = () => { if (b && (v.currentTime < a - 0.3 || v.currentTime >= b)) { try { v.currentTime = a; } catch {} } };
       v.addEventListener("loadedmetadata", into);
       v.addEventListener("play", into);

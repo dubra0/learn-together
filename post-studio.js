@@ -297,7 +297,7 @@
     },
     vol(v) { if (this.g) this.g.gain.value = v / 260; },
     hush() { clearInterval(this.t); try { this.g?.disconnect(); } catch {} this.g = null; },
-    voice(buf, again) { this.mum(); const A = buf && this.ctx(); if (!A) return; const s = A.createBufferSource(), g = A.createGain(); g.gain.value = 1.2; s.buffer = buf; s.connect(g).connect(A.destination); s.onended = () => { if (again && this.s === s) this.vt = setTimeout(() => this.voice(buf, true), 1200); }; s.start(); this.s = s; },
+    voice(buf, again, from = 0) { this.mum(); const A = buf && from < buf.duration && this.ctx(); if (!A) return; const s = A.createBufferSource(), g = A.createGain(); g.gain.value = 1.2; s.buffer = buf; s.connect(g).connect(A.destination); s.onended = () => { if (again && this.s === s) this.vt = setTimeout(() => this.voice(buf, true), 1200); }; s.start(0, from); this.s = s; },
     mum() { clearTimeout(this.vt); const s = this.s; this.s = null; try { s?.stop(); } catch {} },
     stop() { this.hush(); this.mum(); },
   };
@@ -645,7 +645,7 @@
       const post = feedCache.get(Number(el.dataset.post)), o = read(post?.edit); if (!o || el._ps) return; el._ps = o; css();
       const v = q("video.reel-video, video.post-video", el), reel = el.classList.contains("reel");
       if (!v) el.classList.add("pz-still"); else if (o.c) dressVideo(el, v, o, post, reel);
-      if (reel && (o.mu || o.vo)) { el._snd = { mu: o.mu, mv: o.mv, vo: voUrl(post, o) }; watcher().observe(el); q(".pz-mu", el)?.addEventListener("click", (x) => { x.stopPropagation(); el._off = !el._off; x.currentTarget.classList.toggle("off", el._off); beat(); }); }
+      if (reel && (o.mu || o.vo)) { el._snd = { mu: o.mu, mv: o.mv, vo: voUrl(post, o) }; watcher().observe(el); const mu = q(".pz-mu", el), flip = () => { el._off = !el._off; mu?.classList.toggle("off", el._off); beat(); }; mu?.addEventListener("click", (x) => { x.stopPropagation(); flip(); }); if (v) v.addEventListener("pause", beat); else el._quiet = flip; }   // (a tap on a photo with music: quiet, another tap: on again; app.js wireReels)
     });
   }
   function dressVideo(el, v, o, post, reel) {
@@ -663,10 +663,10 @@
   const canHear = (el) => { if (!el?.isConnected || el._off || document.hidden || !soundAllowed || root) return false; const r = el.getBoundingClientRect(), y = innerHeight / 2; if (!r.height || r.top > y || r.bottom < y) return false; if (!el.closest("#post-viewer") && !feedOnTop()) return false; const v = q("video.reel-video", el); return v ? !v.paused && v.readyState > 1 : true; };
   function beat() {
     const go = canHear(cur) ? cur : null, v = go && q("video.reel-video", go);
-    if (go !== on) { if (on) Snd.stop(); on = go; was = 0; if (go) { if (go._snd.mu) Snd.tune(go._snd.mu, go._snd.mv); if (go._snd.vo) say(go, !v); } } else if (v) { if (v.currentTime < was - .4 && go._snd.vo) say(go, false); was = v.currentTime; }
+    if (go !== on) { if (on) Snd.stop(); on = go; was = 0; if (go) { if (go._snd.mu) Snd.tune(go._snd.mu, go._snd.mv); if (go._snd.vo) say(go, !v); } } else if (v) { if ((v.currentTime < was - .4 || (was && v.currentTime > was + 2.5)) && go._snd.vo) say(go, false); was = v.currentTime; }
     if (!cur && !on) { clearInterval(loop); loop = 0; }
   }
-  async function say(el, again) { const u = el._snd.vo; if (!bufs.has(u)) { bufs.set(u, (async () => { const r = await fetch(u); if (!r.ok) throw new Error("voice"); return Snd.ctx().decodeAudioData(await r.arrayBuffer()); })().catch(() => null)); if (bufs.size > 8) bufs.delete(bufs.keys().next().value); } const b = await bufs.get(u); if (b && on === el) Snd.voice(b, again); }
+  async function say(el, again) { const u = el._snd.vo; if (!bufs.has(u)) { bufs.set(u, (async () => { const r = await fetch(u); if (!r.ok) throw new Error("voice"); return Snd.ctx().decodeAudioData(await r.arrayBuffer()); })().catch(() => null)); if (bufs.size > 8) bufs.delete(bufs.keys().next().value); } const b = await bufs.get(u); if (b && on === el) { const v = q("video.reel-video", el); Snd.voice(b, again, v ? Math.max(0, v.currentTime - (el._ps?.a || 0)) / (v.playbackRate || 1) : 0); } }   // (the voice goes on from where the video is, also after going back or a pause)
 
   /* ================= joined to the rest of the app ================= */
   { const d = document.createElement("div"); d.style.cssText = "position:absolute;width:0;height:0;overflow:hidden"; d.setAttribute("aria-hidden", "true"); d.innerHTML = `<svg width="0" height="0"><defs>${DEFS}</defs></svg>`; document.body.append(d); }

@@ -122,8 +122,8 @@ function openPostViewer(posts, index) {
   pvObs = new IntersectionObserver((entries) => entries.forEach((en) => {
     const v = en.target;
     if (en.isIntersecting && en.intersectionRatio >= 0.6) { if (typeof playReel === "function") playReel(v); else { v.muted = false; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); } }
-    else v.pause();
-  }), { root: list, threshold: [0, 0.6] });
+    else reelLeft(v, en.intersectionRatio);
+  }), { root: list, threshold: [0, 0.05, 0.6] });
   list.querySelectorAll("video.reel-video").forEach((v) => { try { reelObserver().unobserve(v); } catch {} pvObs.observe(v); });
   requestAnimationFrame(() => { list.scrollTop = list.clientHeight * index; feedSoon(); });
   wrap.querySelector(".pv-back").addEventListener("click", closePostViewer);

@@ -4277,12 +4277,86 @@ function allowSound() {
 ["pointerdown", "touchend", "keydown"].forEach((ev) => document.addEventListener(ev, allowSound, { capture: true, passive: true }));
 // play with sound if the phone lets us, otherwise silent (sound comes at the first touch)
 function playReel(v) {
+  if (v._held) return Promise.resolve();   // ⏸️ the person stopped it with a tap: nothing but another tap starts it again
   if (v.closest("#tab-feed") && !feedOnTop()) { v.pause(); return Promise.resolve(); }   // 🔇 another page is over the feed
   if (v.dataset.fsrc) { v.src = v.dataset.fsrc; delete v.dataset.fsrc; }   // its memory was given back while it was far away
   v.muted = !!v.dataset.nosound;
   // silent only when the phone refuses sound — not when the video was just paused or changed to its other copy
-  return v.play().catch((e) => { if (e?.name !== "NotAllowedError") return; v.muted = true; v.play().catch(() => {}); });
+  return v.play().catch((e) => { if (e?.name !== "NotAllowedError" || v._held) return; v.muted = true; v.play().catch(() => {}); });
 }
+/* ⏸️ a video stopped with a tap (the ▶ sign and the line to go back and forward are seen), or going on again */
+function holdReel(v, on) {
+  const el = v.closest(".reel"), sign = el?.querySelector(".reel-paused");
+  v._held = on; if (on) { v._go = false; v.pause(); }
+  if (sign) sign.hidden = !on;
+  if (on) seekLine(el, v); else el?.querySelector(".rl-seek")?.classList.remove("on");
+}
+const onScreen = (el) => { const r = el.getBoundingClientRect(), mid = innerHeight / 2; return r.height > 0 && r.top <= mid && r.bottom >= mid; };
+// 🔇 never a sound from a video that was stopped, or from one that is not the post on the screen
+function hushStray(v) { const el = v.closest?.(".reel[data-post]"); if (el && !v.paused && (v._held || !onScreen(el))) v.pause(); }
+document.addEventListener("playing", (e) => { if (e.target.classList?.contains("reel-video")) hushStray(e.target); }, true);
+/* ⏪ going back and forward in a video: a finger moved sideways on it, or the line that is there while it is stopped.
+   While a video plays there is no line (the owner's choice, v195). */
+const reelSpan = (v) => { const d = v.duration; if (!(d > 0) || !Number.isFinite(d)) return null; const [a, b] = v._cut || [0, 0]; return b > a ? [a, Math.min(b, d)] : [0, d]; };
+function seekLine(el, v) {
+  let s = el.querySelector(".rl-seek");
+  if (!s) { s = document.createElement("div"); s.className = "rl-seek"; s.dir = "ltr"; s.innerHTML = `<b></b><div class="rl-bar"><i><u></u></i></div>`; el.appendChild(s); }
+  const sp = reelSpan(v);
+  s.classList.toggle("on", !!sp);
+  if (sp) seekPaint(s, v.currentTime, sp);
+}
+const clockOf = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, "0")}`;
+function seekPaint(s, at, [a, b]) {
+  s.querySelector("i").style.width = Math.max(0, Math.min(100, ((at - a) / (b - a)) * 100)) + "%";
+  s.querySelector("b").textContent = `${clockOf(Math.max(0, at - a))} / ${clockOf(b - a)}`;
+}
+let scrub = null;
+const scrubTo = (S, last) => {   // (not at every tiny move: the phone has to find the picture each time)
+  const now = Date.now(); if (!last && (now - S.sent < 110 || S.v.seeking)) return;
+  S.sent = now;
+  const go = () => { try { S.v.currentTime = S.at; } catch {} };
+  if (S.v.readyState) go(); else if (last) S.v.addEventListener("loadedmetadata", go, { once: true });
+};
+document.addEventListener("pointerdown", (e) => {
+  if (scrub || !e.isPrimary || e.button > 0) return;
+  const el = e.target.closest?.(".reel[data-post]"), v = el?.querySelector("video.reel-video"), line = e.target.closest?.(".rl-seek.on"); if (!v) return;
+  if (!line && (e.target.closest("button, a, .reel-rail, .cap.open") || e.clientX < 22 || e.clientX > innerWidth - 22)) return;   // (the edge is the phone's own "back")
+  scrub = { el, v, id: e.pointerId, x: e.clientX, y: e.clientY, line: !!line, on: false, sent: 0 };
+  if (line) scrubStart(e);
+}, { capture: true, passive: true });
+function scrubStart(e) {
+  const S = scrub, sp = reelSpan(S.v); if (!sp) return void (scrub = null);
+  S.on = true; S.sp = sp; S.from = S.at = S.v.currentTime; S.x = e.clientX; S.was = !S.v.paused; S.v.pause();
+  seekLine(S.el, S.v); S.s = S.el.querySelector(".rl-seek"); S.el.classList.add("rl-on"); clearTimeout(S.el._rl);
+  if (S.line) scrubMove(e);
+}
+function scrubMove(e) {
+  const S = scrub, [a, b] = S.sp, len = b - a;
+  if (S.line) { const r = S.s.querySelector(".rl-bar").getBoundingClientRect(); S.at = a + ((e.clientX - r.left) / r.width) * len; }
+  else S.at = S.from + ((e.clientX - S.x) / (innerWidth * .8)) * Math.min(len, 90);
+  S.at = Math.max(a, Math.min(b - .2, S.at));
+  seekPaint(S.s, S.at, S.sp); scrubTo(S);
+}
+document.addEventListener("pointermove", (e) => {
+  const S = scrub; if (!S || e.pointerId !== S.id) return;
+  if (!S.on) {
+    const dx = Math.abs(e.clientX - S.x), dy = Math.abs(e.clientY - S.y);
+    if (dy > 12 && dy > dx) return void (scrub = null);   // up or down: the next post
+    if (dx < 14 || dx < dy * 1.5) return;
+    scrubStart(e); return;
+  }
+  scrubMove(e);
+}, { capture: true, passive: true });
+for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, (e) => {
+  const S = scrub; if (!S || e.pointerId !== S.id) return;
+  scrub = null; if (!S.on) return;
+  scrubTo(S, true); S.el._rlAt = Date.now(); S.el.classList.remove("rl-on");
+  if (!S.el.isConnected || !onScreen(S.el)) return;
+  if (ev === "pointercancel" && !S.was) return;   // (it was stopped, and stays so)
+  S.v._held = false; const sign = S.el.querySelector(".reel-paused"); if (sign) sign.hidden = true;
+  S.el._rl = setTimeout(() => { if (!S.v._held) S.s.classList.remove("on"); }, 900);
+  playReel(S.v);
+}, { capture: true, passive: true });
 const viewedSet = new Set();
 const fmtNum = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : String(n || 0));
 function reelHtml(post, i) {
@@ -4328,15 +4402,17 @@ function wireReels(root) {
   root.querySelectorAll(".reel[data-post]").forEach((el) => {
     let last = 0, timer = null;
     el.addEventListener("click", (e) => {
-      if (e.target.closest("button, .reel-rail, .reel-info")) return;
+      if (e.target.closest("button, .reel-rail, .reel-info, .rl-seek.on")) return;
       const now = Date.now();
-      if (now - last < 330) { last = 0; clearTimeout(timer); likeWithHeart(Number(el.dataset.post), el); return; }
+      if (now - (el._rlAt || 0) < 400) return;   // (the end of a move back or forward)
+      if (now - last < 290) { last = 0; clearTimeout(timer); likeWithHeart(Number(el.dataset.post), el); return; }
       last = now;
       const v = el.querySelector("video.reel-video");
-      if (v) timer = setTimeout(() => {
-        if (v.paused) { playReel(v); el.querySelector(".reel-paused").hidden = true; }
-        else { v.pause(); el.querySelector(".reel-paused").hidden = false; }
-      }, 340);
+      timer = setTimeout(() => {
+        if (!el.isConnected || !onScreen(el)) return;   // a tap and then quickly the next post: this one is gone, it must not start behind the page
+        if (!v) return void el._quiet?.();              // (a photo with music: post-studio.js)
+        if (v.paused) { holdReel(v, false); playReel(v); } else holdReel(v, true);
+      }, 300);
     });
   });
   window.VideoLight?.wire(root);       // 🎬 weak internet → the light copy of the video, good internet → the original
@@ -4395,10 +4471,12 @@ function reelObserver() {
       playReel(v);
       clearTimeout(v._vt);
       v._vt = setTimeout(() => { if (!v.paused) registerView(Number(v.dataset.rv)); }, 1500);
-    } else { v.pause(); clearTimeout(v._vt); }
-  }), { root: $("#tab-feed"), threshold: [0, 0.6] });
+    } else { reelLeft(v, en.intersectionRatio); clearTimeout(v._vt); }
+  }), { root: $("#tab-feed"), threshold: [0, 0.05, 0.6] });
   return _reelObs;
 }
+// the post goes off the screen: quiet. Quite gone: a video that was stopped with a tap plays again when somebody comes back to it
+function reelLeft(v, seen) { v.pause(); if (seen < 0.05 && v._held && v.closest("#tab-feed, #post-viewer")?.clientHeight) holdReel(v, false); }
 function pauseReels() { document.querySelectorAll("#tab-feed video").forEach((v) => v.pause()); }
 /* 🔇 pages that open OVER the feed (📞 call, 🛒 shop, 🎧 support, a story, the post viewer, the editor …): the feed's video and its
    sound stop the moment one opens, and go on when it closes (not a video the person paused with a tap) */
@@ -4410,7 +4488,7 @@ function resumeReel() {
   for (const v of document.querySelectorAll("#tab-feed video.reel-video")) {
     const r = v.getBoundingClientRect();
     if (!r.height || r.top > mid || r.bottom < mid) continue;
-    if (v.paused && v.closest(".reel")?.querySelector(".reel-paused")?.hidden !== false) playReel(v);
+    if (v.paused) playReel(v);   // (not one that was stopped with a tap, see playReel)
     return;
   }
 }
@@ -4493,6 +4571,7 @@ function smallFirst(x, im) {
 function feedTick() {
   const box = feedBox();
   const els = box?.clientHeight ? [...box.querySelectorAll(".reel[data-post]")] : [];
+  document.querySelectorAll("video.reel-video").forEach(hushStray);
   if (!els.length) return void window.VideoLight?.ahead?.(null, 0);
   const i = Math.max(0, Math.min(els.length - 1, Math.round(box.scrollTop / (els[0].offsetHeight || 1)))), el = els[i];
   if (!feedMoving()) { window.VideoLight?.ahead?.(els, i); farRelease(); }
