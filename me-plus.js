@@ -14,6 +14,9 @@
       mp_bdayToday: "🎂 اليوم عيد ميلاد {name}!", mp_bdayTag: "🎂 عيد ميلاده اليوم", mp_link: "🔗 رابط الملف", mp_linkCopied: "🔗 تم نسخ الرابط", mp_vip: "VIP", mp_save: "حفظ" },
   };
   try { for (const [l, o] of Object.entries(W)) if (I18N[l]) Object.assign(I18N[l], o); } catch {}
+  // the line above a shared profile link
+  const SEE = { en: "See {name} on Learn Together", ckb: "{name} ببینە لە Learn Together", ar: "شاهد {name} على Learn Together", tr: "{name} Learn Together'da", fa: "{name} را در Learn Together ببین", de: "Schau dir {name} auf Learn Together an", fr: "Découvre {name} sur Learn Together", es: "Mira a {name} en Learn Together" };
+  try { for (const [l, s] of Object.entries(SEE)) if (I18N[l]) I18N[l].mp_see = s; } catch {}
 
   const css = document.createElement("style");
   css.textContent = `
@@ -131,8 +134,9 @@
     let pid = null;
     try { const { data } = await sb.rpc("public_id_of", { p_user: userId }); pid = data; } catch {}
     const url = pid ? `${siteUrl()}?u=${pid}` : `${siteUrl()}?user=${userId}`;
-    if (window.ShareApps?.needed) return ShareApps.sheet(name || "Learn Together", url);
-    if (navigator.share) { try { await navigator.share({ title: name || "Learn Together", url }); return; } catch (e) { if (e?.name === "AbortError") return; } }
+    const text = name ? t("mp_see", { name }) : "Learn Together";
+    if (window.ShareApps?.needed) return ShareApps.sheet(text, url);
+    if (navigator.share) { try { await navigator.share({ title: "Learn Together", text, url }); return; } catch (e) { if (e?.name === "AbortError") return; } }
     try { await navigator.clipboard.writeText(url); toast(t("mp_linkCopied")); } catch { prompt(t("mp_link"), url); }
   }
   async function openByPublic(v) {
