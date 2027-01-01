@@ -420,8 +420,20 @@ async function enterApp() {
   subscribeGifts();
   checkNewFollowers().catch(() => {});
   // opened from a shared link?
-  openDeepLink(location.search);
+  entered = true;
+  const q = linkWaits || ourLink(window.LT_LINK) || location.search; linkWaits = ""; window.LT_LINK = "";
+  openDeepLink(q);
 }
+/* 🔗 a link of ours (learntogetherlive.com/p/… a post, /u/… a person) was tapped somewhere on the phone: the iPhone / Android opens this
+   app with it (from build 1.6 on; the address arrives in auth-plus.js, "appUrlOpen"). It waits until the person is inside the app. */
+let linkWaits = "", entered = false;
+function ourLink(url) {
+  try {
+    const u = new URL(url), m = u.pathname.match(/^\/(p|u)\/([A-Za-z0-9]{1,16})\/?$/);
+    return !/^(www\.)?learntogetherlive\.com$/.test(u.hostname) ? "" : m ? `?${m[1]}=${m[2]}` : u.search;
+  } catch { return ""; }
+}
+window.openAppLink = (url) => { const q = ourLink(url); if (!q) return; if (entered) openDeepLink(q); else linkWaits = q; };
 // 🚫🔍 no zoom inside the app — iPhone ignores the viewport setting, so block its pinch gestures here
 ["gesturestart", "gesturechange", "gestureend"].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }));
 document.addEventListener("touchmove", (e) => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
@@ -907,6 +919,8 @@ function siteUrl() {
   if (/^(www\.)?learntogetherlive\.com$|^dubra0\.github\.io$/.test(location.hostname)) return OUR_SITE;
   return location.href.split("?")[0].split("#")[0];
 }
+// a post ("p", its secret code) or a person ("u", the ID): …/p/x7Kq2MvB9d. With the app on the phone this opens the app, without it share.html
+const shareUrl = (kind, id) => { const s = siteUrl(); return s === OUR_SITE ? `${s}${kind}/${id}` : `${s}?${kind}=${id}`; };
 function roomLink(r) {
   const u = new URL(siteUrl());
   u.searchParams.set("room", r.id);
@@ -4465,9 +4479,9 @@ setInterval(() => {
 document.addEventListener("visibilitychange", () => { if (document.hidden) sendStays(); });
 /* ---- share a post: to friends inside the app (as a chat message) or to other apps ---- */
 const SHARED_RE = /^\[post:(\d{1,12})\]$/;
-const POST_LINK_RE = /(?:https?|capacitor):\/\/(?:(?:www\.)?learntogetherlive\.com|dubra0\.github\.io\/learn-together|localhost)\/(?:index\.html)?\?(?:post=(\d{1,12})|p=([A-Za-z0-9]{8,16}))(?![\w&=%-])/;   // a link to a post is shown as the post too
+const POST_LINK_RE = /(?:https?|capacitor):\/\/(?:(?:www\.)?learntogetherlive\.com|dubra0\.github\.io\/learn-together|localhost)\/(?:(?:index\.html)?\?(?:post=(\d{1,12})|p=([A-Za-z0-9]{8,16}))|p\/([A-Za-z0-9]{8,16}))(?![\w&=%-])/;   // a link to a post is shown as the post too
 // which post: its number, or (from a link) its secret code. Both work in openPostById and fillSharedCard
-function sharedPostId(body) { const m = SHARED_RE.exec(body || "") || POST_LINK_RE.exec(body || ""); return m ? Number(m[1]) || m[2] || 0 : 0; }
+function sharedPostId(body) { const m = SHARED_RE.exec(body || "") || POST_LINK_RE.exec(body || ""); return m ? Number(m[1]) || m[2] || m[3] || 0 : 0; }
 const cachedPost = (k) => (typeof k === "number" ? feedCache.get(k) : [...feedCache.values()].find((p) => p.share_code === k));
 const askPost = (k) => sb.from("posts").select("*").eq(typeof k === "number" ? "id" : "share_code", k).maybeSingle();
 function sharedText(body) { return SHARED_RE.test(body || "") ? "" : String(body || "").replace(POST_LINK_RE, "").trim(); }   // what is written beside the link
@@ -4475,7 +4489,7 @@ function sharedText(body) { return SHARED_RE.test(body || "") ? "" : String(body
 async function postLink(id) {
   const post = feedCache.get(id);
   if (post && !post.share_code) { const { data } = await sb.from("posts").select("share_code").eq("id", id).maybeSingle(); if (data?.share_code) post.share_code = data.share_code; }
-  return siteUrl() + (post?.share_code ? "?p=" + post.share_code : "?post=" + id);
+  return post?.share_code ? shareUrl("p", post.share_code) : siteUrl() + "?post=" + id;
 }
 async function sharePost(id) {
   const post = feedCache.get(id); if (!post) return;
@@ -4487,7 +4501,9 @@ async function sharePost(id) {
     <div class="share-friends" id="share-friends" style="max-height:44vh;overflow-y:auto">${friends.length ? "<div class='empty'>…</div>" : `<div class="muted small" style="grid-column:1/-1;padding:8px 0">${esc(t("shareNobody"))}</div>`}</div>
     <div id="sh-apps"></div>`);
   const apps = $("#sh-apps");
-  postLink(post.id).then((url) => window.ShareApps?.row(apps, `${t("sharePostText")}${post.body ? `: “${post.body.slice(0, 120)}”` : ""}`, url));   // 📤 the phone's own apps, one row (share-apps.js)
+  // 📤 the phone's own apps, one row (share-apps.js). "Learn Together Live · Sara" and the link; the picture and the words of the post come in its card
+  const by = profileCache.get(post.user_id)?.name;
+  postLink(post.id).then((url) => window.ShareApps?.row(apps, by ? `Learn Together Live · ${by}` : t("sharePostText"), url));
   if (!friends.length) return;
   await loadProfiles(friends);
   const box = $("#share-friends"); if (!box) return;

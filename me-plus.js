@@ -133,7 +133,7 @@
   async function shareLink(userId, name) {
     let pid = null;
     try { const { data } = await sb.rpc("public_id_of", { p_user: userId }); pid = data; } catch {}
-    const url = pid ? `${siteUrl()}?u=${pid}` : `${siteUrl()}?user=${userId}`;
+    const url = pid ? shareUrl("u", pid) : `${siteUrl()}?user=${userId}`;
     const text = name ? t("mp_see", { name }) : "Learn Together";
     if (window.ShareApps?.needed) return ShareApps.sheet(text, url);
     if (navigator.share) { try { await navigator.share({ title: "Learn Together", text, url }); return; } catch (e) { if (e?.name === "AbortError") return; } }

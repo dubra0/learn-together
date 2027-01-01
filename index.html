@@ -14,6 +14,9 @@
 <meta property="og:image" content="https://learntogetherlive.com/icons/icon-512.png">
 <meta property="og:image:type" content="image/png"><meta property="og:image:width" content="512"><meta property="og:image:height" content="512">
 <meta name="twitter:card" content="summary">
+<script>// 🔗 a shared link (?p= a post, ?u= a person) opened by somebody who is not signed in here: the page of only that post or person, with "Download" above it (share.html)
+try { var sq = new URLSearchParams(location.search), sk = /^[A-Za-z0-9]{8,16}$/.test(sq.get("p") || "") ? "p" : /^\d{1,10}$/.test(sq.get("u") || "") ? "u" : "";
+if (sk && !window.Capacitor && /^(www\.)?learntogetherlive\.com$|^dubra0\.github\.io$/.test(location.hostname) && !localStorage.getItem("sb-vjuqtzhefxpiqsmasfkb-auth-token")) location.replace("https://learntogetherlive.com/" + sk + "/" + sq.get(sk)); } catch (e) {}</script>
 <!-- 🌙 / ☀️ the look chosen in ⚙️ Settings (before anything is drawn, so nothing flashes) -->
 <script>// 👑 one look for everyone: the gold night look (new-look.css) — no light / old look to choose any more
 document.documentElement.setAttribute("data-theme", "dark"); document.documentElement.classList.add("nl");

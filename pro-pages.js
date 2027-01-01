@@ -101,20 +101,12 @@
   };
   const ic = (k, c = "") => `<svg class="pp-i ${k === "more" ? "pp-dots" : ""} ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
 
-  /* ---------- the shapes and edges of the cover, the colours of the profile ---------- */
-  const SH = {   // [the picture's outline, its lower edge, where the middle of the photo sits (part of the height)]
-    notch: ["M0,0H1V.92C.83,.92 .8,.89 .745,.79C.68,.67 .6,.62 .5,.62C.4,.62 .32,.67 .255,.79C.2,.89 .17,.92 0,.92Z", "M0,.92C.17,.92 .2,.89 .255,.79C.32,.67 .4,.62 .5,.62C.6,.62 .68,.67 .745,.79C.8,.89 .83,.92 1,.92", .92],
-    arch: ["M0,0H1V.7Q.5,1.18 0,.7Z", "M0,.7Q.5,1.18 1,.7", .93],
-    dome: ["M0,0H1V.64C.82,.66 .64,.75 .5,.98C.36,.75 .18,.66 0,.64Z", "M0,.64C.18,.66 .36,.75 .5,.98C.64,.75 .82,.66 1,.64", .93],
-    wave: ["M0,0H1V.66C.84,.62 .68,.7 .54,.82C.38,.96 .18,1 0,.86Z", "M0,.86C.18,1 .38,.96 .54,.82C.68,.7 .84,.62 1,.66", .87],
-    flat: ["M0,0H1V.84H0Z", "M0,.84H1", .84],
-  };
-  const EG = { gold: ["#ecd092", "#c79b48"], silver: ["#eef1f6", "#a9b2c2"], rose: ["#ffc3b4", "#d98a7a"], none: null };
+  /* ---------- the cover is the same for everybody: an arc, without an edge (the owner's wish) · the colours of the profile ---------- */
+  const ARC = "M0,0H1V.7Q.5,1.18 0,.7Z", PH = .93;   // its outline · where the middle of the photo sits (part of the height)
   const GEM = { gold: "#ecd092", ruby: "#ff6f88", emerald: "#4fd6a2", sapphire: "#78a6ff", amethyst: "#c093ff", pearl: "#e9e2da" };
   {
     const d = document.createElement("div"); d.style.cssText = "position:absolute;width:0;height:0;overflow:hidden"; d.setAttribute("aria-hidden", "true");
-    d.innerHTML = `<svg width="0" height="0"><defs>${Object.entries(SH).map(([k, s]) => `<clipPath id="pp-cs-${k}" clipPathUnits="objectBoundingBox"><path d="${s[0]}"/></clipPath>`).join("")}
-      ${Object.entries(EG).filter(([, g]) => g).map(([k, g]) => `<linearGradient id="pp-e-${k}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${g[1]}"/><stop offset=".3" stop-color="${g[0]}"/><stop offset=".5" stop-color="#fff"/><stop offset=".7" stop-color="${g[0]}"/><stop offset="1" stop-color="${g[1]}"/></linearGradient>`).join("")}</defs></svg>`;
+    d.innerHTML = `<svg width="0" height="0"><defs><clipPath id="pp-arc" clipPathUnits="objectBoundingBox"><path d="${ARC}"/></clipPath></defs></svg>`;
     document.body.append(d);
   }
   const has = (o, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(o, k);
@@ -123,7 +115,7 @@
   // what another person saved is never trusted as it is: only known names and numbers in their range pass
   function clean(l) {
     l = l && typeof l === "object" ? l : {}; const c = l.c && typeof l.c === "object" ? l.c : {};
-    return { c: { x: numOr(c.x, 0, 100, 50), y: numOr(c.y, 0, 100, 50), z: numOr(c.z, 1, 4, 1), lt: numOr(c.lt, 45, 130, 100), sh: has(SH, c.sh) ? c.sh : "notch", eg: has(EG, c.eg) ? c.eg : "gold" },
+    return { c: { x: numOr(c.x, 0, 100, 50), y: numOr(c.y, 0, 100, 50), z: numOr(c.z, 1, 4, 1), lt: numOr(c.lt, 45, 130, 100), sh: "arch", eg: "none" },   // (sh, eg: only for phone apps older than 1.6, they still have shapes and edges)
       g: has(GEM, l.g) ? l.g : "gold", i: (Array.isArray(l.i) ? l.i : []).filter((x) => typeof x === "string").map((x) => x.trim().slice(0, 20)).filter(Boolean).slice(0, 5),
       // the albums: only a name and the numbers of the photos are kept; the addresses are made here, always inside that person's own folder
       h: (Array.isArray(l.h) ? l.h : []).filter((a) => a && typeof a.n === "string" && Array.isArray(a.p)).map((a) => ({ n: a.n.trim().slice(0, 16), p: a.p.filter((x) => typeof x === "string" && /^[a-z0-9]{8}$/.test(x)).slice(0, 8) })).filter((a) => a.n && a.p.length).slice(0, 8) };
@@ -150,8 +142,7 @@
     try { localStorage.setItem("me_profile_v1", JSON.stringify({ id: me.id, at: Date.now(), p: profile })); } catch {}
   }
 
-  const coverIn = (url, c) => `<div class="pp-cvc" style="-webkit-clip-path:url(#pp-cs-${c.sh});clip-path:url(#pp-cs-${c.sh})">${url ? `<img alt="" draggable="false" src="${esc(url)}" style="${imgCss(c)}">` : ""}<i></i></div>${EG[c.eg]
-    ? `<svg class="pp-eg" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><path d="${SH[c.sh][1]}" stroke="${EG[c.eg][0]}" stroke-opacity=".26" stroke-width="7"/><path d="${SH[c.sh][1]}" stroke="url(#pp-e-${c.eg})" stroke-width="2.2"/></svg>` : ""}`;
+  const coverIn = (url, c) => `<div class="pp-cvc" style="-webkit-clip-path:url(#pp-arc);clip-path:url(#pp-arc)">${url ? `<img alt="" draggable="false" src="${esc(url)}" style="${imgCss(c)}">` : ""}<i></i></div>`;
   const imgCss = (c) => `object-position:${c.x}% ${c.y}%;transform-origin:${c.x}% ${c.y}%;transform:scale(${c.z});filter:brightness(${c.lt / 100})`;
 
   /* ---------- #️⃣ hashtags in a text ---------- */
@@ -321,7 +312,7 @@
     const langs = [p.native_lang ? `<span>${esc(pfLangName(p.native_lang))}</span>` : "", learn.map((l) => `<span>${esc(pfLangName(l.lang))}${LEVEL_CODES[l.level] ? ` <em>${esc(LEVEL_CODES[l.level].split("–")[0])}</em>` : ""}</span>`).join("")].filter(Boolean).join(ic("arr", "flip"));
     const stat = (k, w) => `<button type="button" data-fl="${k}"><b data-n="${k}">…</b><small>${esc(w)}</small></button>`;
     const tab = (k, icon, w) => `<button type="button" role="tab" data-pftab="${k}" aria-selected="${k === "posts"}" aria-label="${esc(w)}">${ic(icon)}</button>`;
-    return `<div class="pf2 pp${isMe ? " me" : ""}" style="--gem:${GEM[L.g]};--ph:${SH[L.c.sh][2]}">
+    return `<div class="pf2 pp${isMe ? " me" : ""}" style="--gem:${GEM[L.g]};--ph:${PH}">
       <div class="pp-cv"><div class="pp-cvw">${coverIn(safeAvatar(p.cover_url), L.c)}</div>${isMe && !safeAvatar(p.cover_url) ? `<span class="pp-cvadd">${ic("plus")}${esc(t("pp_cvadd"))}</span>` : ""}<div class="pf2-top">${top}</div></div>
       <div class="pf2-head">
         <button type="button" class="pf2-av" aria-label="photo">${avHtml(p.name, p.avatar_url, "lg")}${isMe ? `<span class="pf2-cam">${ic("cam")}</span>` : ""}</button>
@@ -366,7 +357,7 @@
   };
   function applyLook(root, p) {
     const card = root.querySelector(".pf2.pp"); if (!card) return; const L = lookOf(p);
-    card.style.setProperty("--gem", GEM[L.g]); card.style.setProperty("--ph", SH[L.c.sh][2]);
+    card.style.setProperty("--gem", GEM[L.g]);
     card.querySelector(".pp-cvw").innerHTML = coverIn(safeAvatar(p.cover_url), L.c); card.querySelector(".pp-ints").innerHTML = intsHtml(L);
     const d = card.querySelector(".pp-dia"); d.innerHTML = diaHtml(p, L, !!root._isMe); d.hidden = !d.innerHTML;
   }
@@ -641,13 +632,13 @@
     Object.assign(C, { url: u, blob: file, gone: false, tab: "fit" }); Object.assign(C.c, { x: 50, y: 50, z: 1 }); drawCover();
   }
   function drawCover() {
-    const c = C.c, box = coverPage.querySelector(".pp-cvp"), tabs = [["pic", "pp_tpic"], ["sh", "pp_tshape"], ...(C.url ? [["fit", "pp_tadj"]] : [])], L = lookOf(profile);
-    box.innerHTML = `<div class="pp-prev" style="--gem:${GEM[L.g]}"><div class="pp-cv drag"></div><span class="pp-hint">${ic("move")}${esc(t("pp_drag"))}</span>${avHtml(profile.name, profile.avatar_url, "lg")}</div>
+    const c = C.c, box = coverPage.querySelector(".pp-cvp"), tabs = [["pic", "pp_tpic"], ...(C.url ? [["fit", "pp_tadj"]] : [])], L = lookOf(profile);
+    box.innerHTML = `<div class="pp-prev" style="--gem:${GEM[L.g]};--ph:${PH}"><div class="pp-cv drag"></div><span class="pp-hint">${ic("move")}${esc(t("pp_drag"))}</span>${avHtml(profile.name, profile.avatar_url, "lg")}</div>
       <div class="pp-seg">${tabs.map(([k, w]) => `<button type="button" data-t="${k}" class="${C.tab === k ? "on" : ""}">${esc(t(w))}</button>`).join("")}</div><div class="pp-cb"></div>
       <div class="pp-act2"><button type="button" class="pp-bt p" data-ok>${ic("ok")}${esc(t("pp_set"))}</button><button type="button" class="pp-bt o pp-back">${esc(t("pp_cancel"))}</button></div>`;
     const cv = box.querySelector(".pp-cv"), body = box.querySelector(".pp-cb"), hint = box.querySelector(".pp-hint"), im = () => cv.querySelector("img");
     const paint = () => { const i = im(); if (i) i.style.cssText = imgCss(c); };
-    const head = () => { cv.innerHTML = coverIn(C.url, c); cv.parentElement.style.setProperty("--ph", SH[c.sh][2]); hint.hidden = !C.url; };
+    const head = () => { cv.innerHTML = coverIn(C.url, c); hint.hidden = !C.url; };
     const put = () => body.querySelectorAll("[data-s]").forEach((i) => { const v = Math.round(i.dataset.s === "z" ? c.z * 100 : c[i.dataset.s]); i.value = v; i.nextElementSibling.textContent = v; });
     gest(cv, { start: () => { hint.style.opacity = 0; }, end: () => { hint.style.opacity = 1; },
       move: (dx, dy) => { const i = im(); if (!i?.naturalWidth) return; drag(c, i, cv.offsetWidth, cv.offsetHeight, dx, dy); paint(); put(); }, zoom: (s) => { if (!im()) return; c.z = clamp(c.z * s, 1, 4); paint(); put(); } });
@@ -656,11 +647,6 @@
         body.innerHTML = `<div class="pp-pad pp-own"><button type="button" class="pp-bt o w" data-own>${ic("img")}${esc(t("pp_own"))}</button>${C.url ? `<button type="button" class="pp-bt o w" data-none>${ic("x")}${esc(t("pp_cvrm"))}</button>` : ""}</div>`;
         body.querySelector("[data-own]").addEventListener("click", () => pickPhoto("cover"));
         body.querySelector("[data-none]")?.addEventListener("click", () => { Object.assign(C, { url: "", blob: null, gone: true }); Object.assign(c, { x: 50, y: 50, z: 1, lt: 100 }); drawCover(); });
-      } else if (C.tab === "sh") {
-        const sh = I18N[uiLang]?.pp_sh || W.en.pp_sh, eg = I18N[uiLang]?.pp_eg || W.en.pp_eg;
-        body.innerHTML = `<div class="pp-shp">${Object.entries(SH).map(([k, s], i) => `<button type="button" data-sh="${k}" class="${c.sh === k ? "on" : ""}"><svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><path d="${s[0]}" fill="currentColor" fill-opacity=".2"/><path d="${s[1]}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>${esc(sh[i])}</button>`).join("")}</div>
-          <h2 class="pp-h2">${esc(t("pp_edge"))}</h2><div class="pp-hs pp-pad">${Object.entries(EG).map(([k, g], i) => `<button type="button" class="pp-chip ${c.eg === k ? "on" : ""}" data-eg="${k}">${g ? `<i style="background:linear-gradient(135deg,#fff,${g[0]} 40%,${g[1]})"></i>` : ""}${esc(eg[i])}</button>`).join("")}</div>`;
-        body.querySelectorAll("[data-sh]").forEach((b) => b.addEventListener("click", () => { c.sh = b.dataset.sh; head(); draw(); })); body.querySelectorAll("[data-eg]").forEach((b) => b.addEventListener("click", () => { c.eg = b.dataset.eg; head(); draw(); }));
       } else {
         body.innerHTML = slider("z", t("pp_zoom"), c.z * 100, 100, 400) + slider("x", t("pp_lr"), c.x, 0, 100) + slider("y", t("pp_ud"), c.y, 0, 100) + slider("lt", t("pp_light"), c.lt, 45, 130) + `<div class="pp-pad"><button type="button" class="pp-bt o sm" data-mid>${esc(t("pp_center"))}</button></div>`;
         body.querySelectorAll("[data-s]").forEach((i) => i.addEventListener("input", () => { const v = Number(i.value); i.nextElementSibling.textContent = v; if (i.dataset.s === "z") c.z = v / 100; else c[i.dataset.s] = v; paint(); }));

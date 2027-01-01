@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Learn Together Live</title>
+<meta name="description" content="Practice languages by talking with real people in live voice rooms.">
+<meta name="theme-color" content="#0a0806">
+<meta name="robots" content="noindex">
+<meta property="og:site_name" content="Learn Together Live">
+<meta property="og:title" content="Learn Together Live">
+<meta property="og:description" content="Practice languages by talking with real people in live voice rooms.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://learntogetherlive.com/icons/icon-512.png">
+<meta property="og:image:type" content="image/png"><meta property="og:image:width" content="512"><meta property="og:image:height" content="512">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/icons/icon-192.png">
+<!-- 🔗 what somebody WITHOUT the app sees when they open a shared link: only that one post or person, and "Download" above it.
+       learntogetherlive.com/p/<secret code of the post>   ·   learntogetherlive.com/u/<ID of the person>
+     The Cloudflare Worker shows this file there and writes what to show into window.SHARE (so it is on the screen at once).
+     With the app on the phone (from build 1.6 on) the link never comes here: the phone opens the app itself.
+     Somebody who is signed in on the website goes to the website's own page of it.
+     Never part of the iPhone / Android app itself (codemagic.yaml leaves it out). -->
+<script>
+/*SHARE*/
+var S = window.SHARE || {}, M = location.pathname.match(/\/(p|u)\/([A-Za-z0-9]{1,16})\/?$/), Q = new URLSearchParams(location.search);
+var KIND = S.k || (M ? M[1] : Q.get("p") ? "p" : "u"), ID = S.i || (M ? M[2] : Q.get(KIND) || "");
+try { if (localStorage.getItem("sb-vjuqtzhefxpiqsmasfkb-auth-token") && ID) location.replace("/?" + KIND + "=" + ID); } catch (e) {}
+</script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+:root{--gold:#f0d08a;--line:rgba(240,208,138,.26);--ink:#fbf4e4;--muted:#cdbf9f}
+html,body{margin:0;height:100%;background:#0a0806;color:var(--ink);font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic","Noto Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+#stage{position:relative;width:100%;max-width:480px;margin:0 auto;min-height:100vh;min-height:100dvh;overflow:hidden;background:#0a0806}
+@media (min-width:560px){body{background:radial-gradient(90% 60% at 50% 0%,#2b1d0b,#0a0806 70%)}#stage{box-shadow:0 0 0 1px rgba(240,208,138,.14),0 30px 90px rgba(0,0,0,.6)}}
+/* the download bar */
+#bar{position:fixed;z-index:10;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(460px,calc(100% - 20px));display:flex;align-items:center;gap:9px;padding:9px;
+  border-radius:20px;background:rgba(18,13,7,.82);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+#bar img{flex:none;width:42px;height:42px;border-radius:12px;display:block}
+#bar .t{flex:1;min-width:0;line-height:1.35}
+#bar b{display:block;direction:ltr;text-align:start;font-size:clamp(.78rem,3.7vw,.98rem);font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bar small{display:block;font-size:.77rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#get{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 13px;border-radius:14px;font-size:.92rem;font-weight:700;text-decoration:none;color:#2b1c05;
+  background:linear-gradient(135deg,#f8e8bd,#d9b05f 60%,#c1913c);box-shadow:0 4px 16px rgba(217,176,95,.35)}
+#get:active{transform:scale(.97)} #get:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#get svg{width:19px;height:19px}
+/* a post */
+.post{position:absolute;inset:0;overflow:hidden}
+.post .bg{position:absolute;inset:-30px;background:center/cover no-repeat;filter:blur(26px) brightness(.45);transform:scale(1.06)}
+.post .pic,.post video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.post .words{position:absolute;inset:0;overflow-y:auto;display:flex;padding:calc(96px + env(safe-area-inset-top)) 26px 132px;text-align:center;line-height:1.55;font-weight:700;
+  background:radial-gradient(120% 80% at 78% 6%,#8c6420,transparent 62%),radial-gradient(90% 70% at 8% 96%,#4a2a0c,transparent 62%),#170e05}
+.post .words p{margin:auto;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+.post .foot{position:absolute;inset:auto 0 0;padding:70px 16px calc(22px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(8,6,3,.82) 62%);pointer-events:none}
+.who{display:flex;align-items:center;gap:11px}
+.av{flex:none;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:linear-gradient(135deg,#7a5a22,#2b1c0a);color:#f8e8bd;font-weight:700;border:2px solid var(--gold)}
+.av img{width:100%;height:100%;object-fit:cover;display:block}
+.who .av{width:46px;height:46px;font-size:1.2rem}
+.who b{display:block;font-size:1.04rem;line-height:1.3;overflow-wrap:anywhere}
+.who small{color:#e3d7bb;font-size:.84rem}
+.cap{margin:10px 0 0;line-height:1.6;font-size:.98rem;white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow-y:auto;pointer-events:auto}
+.cap.cut{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;cursor:pointer}
+#snd{position:absolute;z-index:3;top:calc(88px + env(safe-area-inset-top));inset-inline-end:14px;width:46px;height:46px;border:1px solid var(--line);border-radius:50%;background:rgba(18,13,7,.7);color:#fff;display:grid;place-items:center;cursor:pointer}
+#snd svg{width:23px;height:23px}
+#play{position:absolute;z-index:2;inset:0;margin:auto;width:76px;height:76px;border:0;border-radius:50%;background:rgba(18,13,7,.62);color:#fff;display:grid;place-items:center;pointer-events:none}
+#play svg{width:36px;height:36px;margin-inline-start:5px}
+/* a person */
+.cover{height:calc(300px + env(safe-area-inset-top));overflow:hidden;-webkit-clip-path:url(#arc);clip-path:url(#arc);background:radial-gradient(120% 90% at 80% 0%,#a87a2a,transparent 62%),radial-gradient(90% 80% at 0% 100%,#5a3510,transparent 62%),#2a1b0b}
+.cover img{width:100%;height:100%;object-fit:cover;display:block}
+.me{position:relative;z-index:1;margin-top:-86px;padding:0 20px 40px;text-align:center}
+.me .av{width:128px;height:128px;margin:0 auto;font-size:3rem;border:3px solid var(--gold);box-shadow:0 0 0 5px #0a0806,0 14px 40px rgba(217,176,95,.28)}
+.me h1{margin:18px 0 0;font-size:1.55rem;line-height:1.3;overflow-wrap:anywhere}
+.me .id{margin-top:4px;color:var(--muted);font-size:.9rem;direction:ltr}
+.me .bio{margin:12px auto 0;max-width:340px;line-height:1.65;color:#efe5cd;white-space:pre-wrap;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}
+.chips span{padding:6px 13px;border-radius:999px;border:1px solid var(--line);background:rgba(240,208,138,.08);font-size:.88rem}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);margin-top:22px;padding:15px 0;border-radius:20px;border:1px solid var(--line);background:rgba(240,208,138,.06)}
+.nums div+div{border-inline-start:1px solid var(--line)}
+.nums b{display:block;font-size:1.3rem;line-height:1.3;color:var(--gold)}
+.nums small{font-size:.8rem;color:var(--muted)}
+.gone{position:absolute;inset:0;display:grid;place-items:center;padding:30px;text-align:center;font-size:1.1rem;line-height:1.7;color:#efe5cd}
+.spin{position:absolute;inset:0;margin:auto;width:38px;height:38px;border-radius:50%;border:3px solid rgba(240,208,138,.25);border-top-color:var(--gold);animation:r .8s linear infinite}@keyframes r{to{transform:rotate(1turn)}}
+</style>
+</head>
+<body>
+<header id="bar">
+  <img src="/icons/icon-192.png" alt="" width="44" height="44">
+  <span class="t"><b>Learn Together Live</b><small id="tag"></small></span>
+  <a id="get" href="/get"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/></svg><span id="get-t">Download</span></a>
+</header>
+<main id="stage"><div class="spin"></div></main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><clipPath id="arc" clipPathUnits="objectBoundingBox"><path d="M0,0H1V.7Q.5,1.18 0,.7Z"/></clipPath></svg>
+<script>
+(async () => {
+  "use strict";
+  const API = "https://vjuqtzhefxpiqsmasfkb.supabase.co", PUB = "sb_publishable_hs16UKvg16dApnabYQM9Cw_l2S-_XAU", STORE = API + "/storage/v1/object/public/";
+  const IOS = "https://apps.apple.com/app/id6838831294";
+
+  // download · the line under the name · not there any more · followed · followers · likes · sound
+  const T = {
+    en: ["Download", "Learn languages by talking", "This is not available any more.", "Following", "Followers", "Likes", "Sound"],
+    ckb: ["دابەزاندن", "فێربوونی زمان بە قسەکردن", "ئەمە چیتر بەردەست نییە.", "فۆڵۆی کردوون", "فۆڵۆوەران", "لایک", "دەنگ"],
+    ar: ["تحميل", "تعلّم اللغات بالمحادثة", "هذا لم يعد متاحًا.", "يتابعهم", "المتابِعون", "إعجابات", "الصوت"],
+    tr: ["İndir", "Konuşarak dil öğren", "Bu artık mevcut değil.", "Takip", "Takipçiler", "Beğeni", "Ses"],
+    fa: ["دانلود", "یادگیری زبان با گفت‌وگو", "این دیگر در دسترس نیست.", "دنبال‌شده‌ها", "دنبال‌کنندگان", "لایک", "صدا"],
+    de: ["Laden", "Sprachen lernen durch Sprechen", "Das ist nicht mehr verfügbar.", "Folgt", "Follower", "Likes", "Ton"],
+    fr: ["Télécharger", "Apprends les langues en parlant", "Ce n’est plus disponible.", "Abonnements", "Abonnés", "J’aime", "Son"],
+    es: ["Descargar", "Aprende idiomas hablando", "Esto ya no está disponible.", "Siguiendo", "Seguidores", "Me gusta", "Sonido"],
+  };
+  const LANGS = { en: "English", ar: "العربية", es: "Español", fr: "Français", de: "Deutsch", tr: "Türkçe", fa: "فارسی", ckb: "کوردی (سۆرانی)", kmr: "Kurdî (Kurmancî)", it: "Italiano", pt: "Português",
+    ru: "Русский", zh: "中文", ja: "日本語", ko: "한국어", hi: "हिन्दी", nl: "Nederlands", sv: "Svenska" };
+  const fix = (x) => { x = String(x || "").toLowerCase().split("-")[0]; return x === "ku" ? "ckb" : x; };
+  const l = (navigator.languages || [navigator.language]).map(fix).find((x) => T[x]) || "en", t = T[l];
+  document.documentElement.lang = l; document.documentElement.dir = ["ckb", "ar", "fa"].includes(l) ? "rtl" : "ltr";
+
+  const $ = (id) => document.getElementById(id), stage = $("stage");
+  const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) { e.textContent = text; e.dir = "auto"; } return e; };
+  const ok = (u) => typeof u === "string" && u.startsWith(STORE) && u.length < 500 && !u.includes("..") && /^[A-Za-z0-9._~:%?=&+\/-]+$/.test(u) ? u : "";
+  const flag = (c) => (/^[A-Z]{2}$/.test(c || "") ? String.fromCodePoint(...[...c].map((x) => 0x1f1e6 + x.charCodeAt(0) - 65)) : "");
+  const num = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : String(n || 0));
+  const face = (d) => { const a = h("span", "av"), u = ok(d.avatar), letter = () => { a.textContent = [...(d.name || "?")][0]; }; if (u) { const i = new Image(); i.alt = ""; i.onerror = letter; i.src = u; a.append(i); } else letter(); return a; };
+  const svg = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+
+  // ⬇️ iPhone → App Store. Android → the app when it is on the phone, otherwise our /get page (it knows if Google Play is open yet). Computer → /get
+  const ua = navigator.userAgent, android = /Android/i.test(ua), ios = !android && (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1));
+  const inside = /musical_ly|Bytedance|TikTok|trill|Instagram|FBAN|FBAV|Snapchat|; wv\)/i.test(ua);   // the small browsers inside other apps don't know "intent:"
+  const GET = "https://learntogetherlive.com/get?l=" + l;
+  $("get").href = ios ? IOS : android && !inside && ID ? `intent://learntogetherlive.com/${KIND}/${ID}#Intent;scheme=https;package=com.learntogether.live;S.browser_fallback_url=${encodeURIComponent(GET)};end` : GET;
+  $("get-t").textContent = t[0]; $("tag").textContent = t[1];
+
+  const gone = () => stage.replaceChildren(h("div", "gone", t[2]));
+  let d = window.SHARE?.d;
+  if (!d && /^[A-Za-z0-9]{1,16}$/.test(ID)) try {
+    const r = await fetch(API + "/rest/v1/rpc/share_card", { method: "POST", headers: { apikey: PUB, "content-type": "application/json" }, body: JSON.stringify({ p_kind: KIND, p_id: ID }) });
+    d = r.ok ? await r.json() : null;
+  } catch {}
+  if (!d || !d.name) return gone();
+  document.title = "Learn Together Live · " + d.name;
+
+  /* ---------- a person ---------- */
+  if (KIND === "u") {
+    const cover = h("div", "cover"), pic = ok(d.cover), f = d.fit || {}, n = (v, a, b, or) => (v !== null && Number.isFinite(Number(v)) ? Math.min(b, Math.max(a, Number(v))) : or);
+    if (pic) {   // the part of the photo that the person chose, as in the app (pro-pages.js imgCss)
+      const i = new Image(), at = `${n(f.x, 0, 100, 50)}% ${n(f.y, 0, 100, 50)}%`; i.alt = ""; i.onerror = () => i.remove(); i.src = pic;
+      Object.assign(i.style, { objectPosition: at, transformOrigin: at, transform: `scale(${n(f.z, 1, 4, 1)})`, filter: `brightness(${n(f.lt, 45, 130, 100) / 100})` }); cover.append(i);
+    }
+    const me = h("section", "me"); me.append(face(d), h("h1", "", d.name + (flag(d.country) ? " " + flag(d.country) : "")));
+    me.append(Object.assign(h("div", "id"), { textContent: "ID " + ID }));
+    if (d.bio) me.append(h("p", "bio", d.bio));
+    const langs = [d.native, ...(Array.isArray(d.learning) ? d.learning : [])].filter((x, i, a) => LANGS[x] && a.indexOf(x) === i);
+    if (langs.length) { const c = h("div", "chips"); langs.forEach((x) => c.append(h("span", "", (x === d.native ? "🗣️ " : "📚 ") + LANGS[x]))); me.append(c); }
+    if (d.followers !== undefined) {
+      const n = h("div", "nums");
+      [[d.following, t[3]], [d.followers, t[4]], [d.likes, t[5]]].forEach(([a, b]) => { const x = h("div"); x.append(h("b", "", num(a)), h("small", "", b)); n.append(x); });
+      me.append(n);
+    }
+    return stage.replaceChildren(cover, me);
+  }
+
+  /* ---------- a post ---------- */
+  const post = h("section", "post"), vid = ok(d.video), img = !vid && ok(d.image), text = String(d.full || d.text || "");
+  const V = vid && vid.slice(STORE.length).match(/^videos\/([0-9a-f-]{36})\/v-([A-Za-z0-9-]{6,64})\.(mp4|mov|webm)$/i);
+  const still = V ? `${STORE}avatars/${V[1]}/vp-${V[2]}.jpg` : img;
+  if (still) { const b = h("div", "bg"); b.style.backgroundImage = `url("${still}")`; post.append(b); }
+  if (vid) {
+    const v = document.createElement("video"), from = Number(d.a) || 0, to = Number(d.b) || 0;
+    v.playsInline = v.loop = v.muted = true; v.setAttribute("playsinline", ""); v.setAttribute("muted", ""); v.preload = "auto"; if (V) v.poster = still;
+    // the light copy starts much sooner; a video that has none plays its original
+    const list = [V ? `${STORE}videos/${V[1]}/vs-${V[2]}.mp4` : "", vid].filter(Boolean);
+    const play = h("span"); play.id = "play"; play.hidden = true; play.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>`;
+    const start = () => v.play().catch((e) => { if (e?.name === "NotAllowedError") play.hidden = false; });
+    const next = () => { const u = list.shift(); if (!u) return; v.src = u; start(); };
+    v.addEventListener("error", next);
+    v.addEventListener("loadedmetadata", () => { if (from) v.currentTime = from; });
+    v.addEventListener("timeupdate", () => { if (v.currentTime < from - 0.3 || (to && v.currentTime >= to)) v.currentTime = from; });
+    v.addEventListener("playing", () => { play.hidden = true; });
+    post.append(v, play);
+    if (!d.mute) {
+      const s = document.createElement("button"); s.id = "snd"; s.type = "button"; s.setAttribute("aria-label", t[6]);
+      const draw = () => { s.setAttribute("aria-pressed", String(!v.muted)); s.innerHTML = svg('<path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z"/>' + (v.muted ? '<path d="m16 9.500 5 5m0-5-5 5"/>' : '<path d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>')); };
+      const sound = (on) => { v.muted = !on; draw(); if (on) start(); };
+      draw(); s.addEventListener("click", (e) => { e.stopPropagation(); sound(v.muted); }); post.append(s);
+      // the first touch turns the sound on, the next ones stop and go on
+      let first = true; v.addEventListener("click", () => { if (first && v.muted && !v.paused) { first = false; return sound(true); } first = false; if (v.paused) start(); else { v.pause(); play.hidden = false; } });
+    } else v.addEventListener("click", () => { if (v.paused) start(); else { v.pause(); play.hidden = false; } });
+    next();
+  } else if (img) { const i = new Image(); i.className = "pic"; i.alt = ""; i.src = img; post.append(i); }
+  else { const w = h("div", "words"), p = h("p", "", text); p.style.fontSize = text.length > 400 ? "1.05rem" : text.length > 160 ? "1.3rem" : "1.7rem"; w.append(p); post.append(w); }
+
+  const foot = h("div", "foot"), who = h("div", "who"), nm = h("span"); nm.append(h("b", "", d.name + (flag(d.country) ? " " + flag(d.country) : "")));
+  if (d.likes !== undefined) nm.append(Object.assign(h("small"), { textContent: `❤️ ${num(d.likes)}   💬 ${num(d.comments)}` }));
+  who.append(face(d), nm); foot.append(who);
+  if ((vid || img) && text) { const c = h("p", "cap cut", text); c.addEventListener("click", () => c.classList.toggle("cut")); foot.append(c); }
+  post.append(foot); stage.replaceChildren(post);
+})();
+</script>
+</body>
+</html>

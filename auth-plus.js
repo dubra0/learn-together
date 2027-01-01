@@ -130,10 +130,13 @@
   const google = () => gClient || (gClient = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, { auth: { flowType: "pkce", storageKey: G_KEY, autoRefreshToken: false, detectSessionInUrl: false } }));
   let flow = false;   // a sign-in is being finished by this page: Supabase's own "signed in" event must not jump ahead of it
   let lastBack = "";
-  if (isNativeApp && showGoogle()) {
+  if (isNativeApp && hasPlugin("App")) {
     // back from Google: com.learntogether.live://login-callback?code=… → sign in here
     try {
       plug("App")?.addListener("appUrlOpen", async ({ url } = {}) => {
+        // 🔗 a shared link of learntogetherlive.com was tapped and the phone opened the app with it (app.js openAppLink).
+        // Both kinds of address come through this one listener: the phone gives the address that opened the app only to the first one
+        if (/^https:/i.test(url || "")) { if (window.openAppLink) openAppLink(url); else window.LT_LINK = url; return; }
         if (!url || !url.startsWith(APP_RETURN) || url === lastBack) return;
         lastBack = url;
         try { await plug("Browser")?.close(); } catch {}

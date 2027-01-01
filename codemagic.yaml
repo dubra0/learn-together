@@ -37,7 +37,7 @@ workflows:
           mkdir -p native/www
           rsync -a --delete \
             --exclude native --exclude native-android --exclude codemagic.yaml --exclude '.git*' --exclude '*.md' \
-            --exclude sell.html --exclude recharge.html --exclude partner-api.html --exclude admin-partners.html --exclude admin-ads.html --exclude admin-posts.html --exclude admin.html --exclude admin-wallet.html --exclude demo.html --exclude get.html --exclude admin-support.html --exclude jewel-frames-3d.js \
+            --exclude sell.html --exclude recharge.html --exclude partner-api.html --exclude admin-partners.html --exclude admin-ads.html --exclude admin-posts.html --exclude admin.html --exclude admin-wallet.html --exclude demo.html --exclude get.html --exclude share.html --exclude admin-support.html --exclude jewel-frames-3d.js \
             ./ native/www/
           echo "$(ls native/www/frames/*.mp4 | wc -l) moving frames inside the app"
           # the public RevenueCat key the app uses for Apple purchases (not a secret) + this app's own version (app-update.js)
@@ -242,6 +242,15 @@ workflows:
           N=$( { find "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" -name '*.mobileprovision' -exec security cms -D -i {} \; 2>/dev/null || true; } | grep -c "aps-environment" || true)
           echo "profiles with notifications: $N"
           [ "$N" -gt 0 ] || { echo "❌ the Apple profile has no Push Notifications: turn it on for com.learntogether.live, make the profile again, fetch it in Codemagic"; exit 1; }
+          # 🔗 shared links (learntogetherlive.com/p/… and /u/…) open the app itself. Apple allows it only when "Associated Domains" is on for
+          # com.learntogether.live and the profile was made again after that; without it the build goes on and links open the website
+          L=$( { find "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" -name '*.mobileprovision' -exec security cms -D -i {} \; 2>/dev/null || true; } | grep -c "com.apple.developer.associated-domains" || true)
+          if [ "$L" -gt 0 ]; then
+            E=native/ios/App/App/App.entitlements
+            /usr/libexec/PlistBuddy -c "Add :com.apple.developer.associated-domains array" "$E"
+            /usr/libexec/PlistBuddy -c "Add :com.apple.developer.associated-domains:0 string applinks:learntogetherlive.com" "$E"
+            /usr/libexec/PlistBuddy -c "Print" "$E"; echo "✅ shared links open the app"
+          else echo "⚠️ shared links will NOT open this app: the Apple profile has no Associated Domains"; fi
       - name: Version number
         script: |
           cd native/ios/App
@@ -301,7 +310,7 @@ workflows:
           mkdir -p native-android/www
           rsync -a --delete \
             --exclude native --exclude native-android --exclude codemagic.yaml --exclude '.git*' --exclude '*.md' \
-            --exclude sell.html --exclude recharge.html --exclude partner-api.html --exclude admin-partners.html --exclude admin-ads.html --exclude admin-posts.html --exclude admin.html --exclude admin-wallet.html --exclude demo.html --exclude get.html --exclude admin-support.html --exclude jewel-frames-3d.js \
+            --exclude sell.html --exclude recharge.html --exclude partner-api.html --exclude admin-partners.html --exclude admin-ads.html --exclude admin-posts.html --exclude admin.html --exclude admin-wallet.html --exclude demo.html --exclude get.html --exclude share.html --exclude admin-support.html --exclude jewel-frames-3d.js \
             ./ native-android/www/
           echo "$(ls native-android/www/frames/*.mp4 | wc -l) moving frames inside the app"
           # no Apple purchases on Android: coins can't be bought here (Google's rule: only Google Play Billing)
@@ -505,6 +514,12 @@ workflows:
           # Google sign-in needs the Browser plugin (native-android/package.json). Until that file is on GitHub,
           # the app is built without it — just a note here, the build goes on.
           grep -q '"@capacitor/browser"' native-android/package.json || echo "ℹ️ Browser plugin not added yet: Google sign-in is off in this build"
+      - name: Shared links (learntogetherlive.com/p/… a post, /u/… a person) open the app itself
+        script: |
+          # the phone asks https://learntogetherlive.com/.well-known/assetlinks.json (made by our Cloudflare Worker) if this app may do that
+          M=native-android/android/app/src/main/AndroidManifest.xml
+          grep -q 'android:host="learntogetherlive.com"' "$M" || perl -0pi -e 's|(\s*)</activity>|$1    <intent-filter android:autoVerify="true">$1        <action android:name="android.intent.action.VIEW" />$1        <category android:name="android.intent.category.DEFAULT" />$1        <category android:name="android.intent.category.BROWSABLE" />$1        <data android:scheme="https" android:host="learntogetherlive.com" android:pathPrefix="/p/" />$1        <data android:scheme="https" android:host="learntogetherlive.com" android:pathPrefix="/u/" />$1    </intent-filter>$1</activity>|' "$M"
+          grep -n -B5 -A2 'android:host="learntogetherlive.com"' "$M"
       - name: Google Play rules (target Android 16) + version + signing
         script: |
           V=native-android/android/variables.gradle
