@@ -60,7 +60,7 @@
   const blobOf = (c, k) => new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("picture"))), "image/jpeg", k));
   const P = {
     x: "M6 6l12 12M18 6 6 18", ok: "m5 12.5 4.5 4.5L19 7.5", back: "m14.5 5-7 7 7 7", plus: "M12 5v14M5 12h14", undo: "M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11H9", redo: "m16 5 4 4-4 4M20 9H10a5.5 5.5 0 0 0 0 11h5",
-    eye: "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.500 12 2.500 12ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z", play: "M7.500 4.500v15l12-7.500z", pause: "M8 5v14M16 5v14", trash: "M5 7h14M9.500 7V4.500h5V7M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5",
+    eye: "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.500 12 2.500 12ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z", play: "M7.500 4.500v15l12-7.500z", pause: "M8 5v14M16 5v14", mute: "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5", trash: "M5 7h14M9.500 7V4.500h5V7M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5",
     img: "M4 6a1.500 1.500 0 0 1 1.500-1.500h13A1.500 1.500 0 0 1 20 6v12a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 18zM4 16l4.500-4.500 4 4 2.500-2.500 5 5M15.500 9h.01", vid: "M3.500 7.500A1.500 1.500 0 0 1 5 6h9a1.500 1.500 0 0 1 1.500 1.500v9A1.500 1.500 0 0 1 14 18H5a1.500 1.500 0 0 1-1.500-1.500zM15.500 10.500l5-3v9l-5-3", text: "M5 7V5h14v2M12 5v14M9.500 19h5",
     trim: "M7 9a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5ZM7 20a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5ZM9 7.800 20 17M9 16.200 20 7", fl: "M5 19 15.500 8.500M14 4l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7zM19.500 11l.5 1.500 1.500.5-1.500.5-.5 1.500-.5-1.500-1.500-.5 1.500-.5z",
     stk: "M20 12.500A8 8 0 1 1 11.500 4c0 5 3.500 8.500 8.500 8.500ZM11.500 4 20 12.500M9 13.500s1 2 3 2", mus: "M9 17.500V5.500l10-2v12M9 17.500a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0ZM19 15.500a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0Z", ad: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 3v1.500M12 19.500V21M3 12h1.500M19.500 12H21M5.600 5.600l1 1M17.400 17.400l1 1M5.600 18.400l1-1M17.400 6.600l1-1",
@@ -342,7 +342,7 @@
     const p = page(`${bar(esc(t("pp_newPost")))}<div class="pz-big"><button type="button" data-j="img">${ic("img")}${we("img")}</button><button type="button" data-j="vid">${ic("vid")}${we("vid")}</button><button type="button" data-j="txt">${ic("text")}${we("txt")}</button></div>
       <div class="pz-sec"><h2>${we("onc")}</h2></div><div class="pz-gal">${SILK.map((k) => `<button type="button" data-s="${k}" aria-label="${esc(w(k === "night" ? "night" : k))}"><b>Aa</b></button>`).join("")}</div>`, "scr");
     let busy = false; const go = async (b, fn) => { if (busy) return; busy = true; b?.classList.add("wt"); try { await fn(); } finally { busy = false; b?.classList.remove("wt"); } };
-    j("img", p).onclick = (e) => { const b = e.currentTarget; pick("image/*", (f) => go(b, () => openPhoto(f, cap))); }; j("vid", p).onclick = (e) => { const b = e.currentTarget; pick("video/*", (f) => go(b, () => openVideo(f, cap))); };
+    j("img", p).onclick = (e) => { const b = e.currentTarget; pick("image/*", (f) => go(b, () => openPhoto(f, cap))); }; j("vid", p).onclick = (e) => { const b = e.currentTarget, pl = players(); pick("video/*", (f) => go(b, () => openVideo(f, cap, pl))); };
     const text = async (k) => { try { await covers(); } catch { return toast(t("error")); } openEditor({ kind: "txt", r0: .5625, src: "" }, { sc: k }, cap, "txt"); };
     j("txt", p).onclick = (e) => go(e.currentTarget, () => text("night")); qa("[data-s]", p).forEach((b) => (b.onclick = () => go(b, () => text(b.dataset.s))));
     covers().then(async () => { for (const b of qa("[data-s]", p)) { if (!b.isConnected) return; const i = new Image(); i.alt = ""; i.src = silkUrl(b.dataset.s); b.prepend(i); await wait(0); } }, () => {});
@@ -354,21 +354,34 @@
     const k = Math.min(1, 2160 / Math.max(i.naturalWidth, i.naturalHeight)), c = cv(i.naturalWidth * k, i.naturalHeight * k), g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = "high"; g.drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
     const src = URL.createObjectURL(await blobOf(c, .93)); trash.push(src); if (!root) return; const r0 = c.width / c.height, r = clamp(r0, .5625, 1.91); openEditor({ kind: "img", r0, src, cv: c, tiny: tiny(c) }, { r: r < .62 ? .5625 : r }, cap);
   }
-  async function openVideo(f, cap) {
-    if (f.size > VIDEO_MAX_MB * 1048576) return toast(t("videoTooBig")); const url = URL.createObjectURL(f), m = { kind: "vid", url, file: f, dur: 0, r0: 1, vos: {} }; trash.push(url);
-    let c; try { await getReady(m); if (m.dur > VIDEO_MAX_SEC + 1) return toast(t("videoTooLong")); c = await frameAt(m, Math.min(.2, m.dur / 3), 540); } catch { return toast(w("badv")); }
-    m.src = c.toDataURL("image/jpeg", .85); m.tiny = tiny(c); if (!root) return; const r = clamp(m.r0, .5625, 1.91); openEditor(m, { r: r < .62 ? .5625 : r }, cap);
+  /* 🔊 two players made while the finger is on "Video": an iPhone lets only a player that was started by a touch play with sound later */
+  const players = () => [0, 1].map(() => { const v = document.createElement("video"); v.playsInline = true; v.setAttribute("playsinline", ""); v.preload = "auto"; try { v.play()?.catch?.(() => {}); } catch {} return v; });
+  async function openVideo(f, cap, pl) {
+    if (f.size > VIDEO_MAX_MB * 1048576) return toast(t("videoTooBig")); const url = URL.createObjectURL(f), m = { kind: "vid", url, file: f, dur: 0, r0: 1, vos: {}, main: pl?.[0], hid: pl?.[1] }; trash.push(url);
+    let c, at = 0; try { await getReady(m); if (m.dur > VIDEO_MAX_SEC + 1) return toast(t("videoTooLong")); [c, at] = await still(m); } catch { return toast(w("badv")); }
+    rest(m); m.src = c.toDataURL("image/jpeg", .85); m.tiny = tiny(c); if (!root) return; const r = clamp(m.r0, .5625, 1.91); openEditor(m, { r: r < .62 ? .5625 : r, cv: at / m.dur }, cap, "trim");
   }
+  // the first picture that is not black (many videos begin dark): shown until the video runs, and its cover if nobody chooses another one
+  const light = (c) => { try { const s = cv(16, 16), g = s.getContext("2d"); g.drawImage(c, 0, 0, 16, 16); const d = g.getImageData(0, 0, 16, 16).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] + d[i + 1] + d[i + 2]; return n / 768; } catch { return 99; } };
+  async function still(m) { let best = null; for (const s of [Math.min(.2, m.dur / 3), Math.min(1, m.dur * .2), m.dur * .3, m.dur * .55]) { const c = await frameAt(m, s, 540), n = light(c); if (!best || n > best[2]) best = [c, s, n]; if (n > 16) break; } return best; }
   /* a hidden player gives the still pictures of a video */
   const once = (v, ev, ms) => new Promise((ok) => { const f = () => { v.removeEventListener(ev, f); ok(true); }; v.addEventListener(ev, f); setTimeout(() => { v.removeEventListener(ev, f); ok(false); }, ms); });
   async function getReady(m) {
-    const v = (m.hv = document.createElement("video")); v.muted = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.preload = "auto"; const bad = new Promise((_, no) => { v.onerror = () => no(new Error("video")); }); v.src = m.url; v.load();
+    const v = (m.hv = m.hid = m.hid || document.createElement("video")); v.muted = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.preload = "auto"; const bad = new Promise((_, no) => { v.onerror = () => no(new Error("video")); }); v.src = m.url; v.load();
     const p = once(v, "loadeddata", 12000); v.play()?.then(() => v.pause(), () => {}); if (!(await Promise.race([p, bad])) || !v.videoWidth) throw new Error("video"); v.pause(); m.r0 = v.videoWidth / v.videoHeight; m.dur = v.duration;
     if (!Number.isFinite(m.dur)) { v.currentTime = 1e7; await once(v, "seeked", 4000); m.dur = Number.isFinite(v.duration) ? v.duration : v.currentTime; v.currentTime = 0; await once(v, "seeked", 1500); }   // (some recorded videos don't say how long they are)
     if (!(m.dur > 0)) throw new Error("video");
   }
   let fq = Promise.resolve();
-  const frameAt = (m, s, W) => (fq = fq.then(async () => { const v = m.hv, c = cv(W, W / m.r0), to = clamp(s, 0, Math.max(0, m.dur - .05)); if (Math.abs(v.currentTime - to) > .02) { const p = once(v, "seeked", 2500); v.currentTime = to; await p; } try { c.getContext("2d").drawImage(v, 0, 0, c.width, c.height); } catch {} return c; }));
+  const frameAt = (m, s, W) => (fq = fq.then(async () => {
+    clearTimeout(m.rt); if (!m.hv) try { await getReady(m); } catch (x) { console.warn("still", x); }
+    const v = m.hv, c = cv(W, W / m.r0), to = clamp(s, 0, Math.max(0, m.dur - .05)), paint = () => { try { c.getContext("2d").drawImage(v, 0, 0, c.width, c.height); } catch {} };
+    if (v && Math.abs(v.currentTime - to) > .02) { const p = once(v, "seeked", 2500); v.currentTime = to; await p; }
+    if (v) { paint(); if (light(c) < 2) { await wait(140); paint(); } }   // (some phones say "there" a moment before the picture really is)
+    m.rt = setTimeout(() => { fq = fq.then(() => rest(m)); }, 1500); return c;
+  }));
+  // the hidden player gives the phone's video chip back: many phones can run only one or two big videos, and the one on the screen stayed black
+  function rest(m) { clearTimeout(m.rt); const v = m.hv; if (!v) return; m.hv = null; v.onerror = null; v.pause(); v.removeAttribute("src"); v.load(); }
 
   /* the video in the editor: only the chosen part, at its speed */
   function drive(el) {
@@ -376,13 +389,21 @@
     const tm = setInterval(() => {
       if (!v.isConnected) { if (on) { clearInterval(tm); v.pause(); v.removeAttribute("src"); v.load(); } return; } on = true; const e = el._e, D = el._m.dur, a = e.a * D, b = e.z1 * D;
       if (v.playbackRate !== e.sp) v.playbackRate = e.sp;
-      if (v._stop) { if (!v.paused) v.pause(); } else if (v.readyState > 1) { if (v.ended || v.currentTime >= b - .03 || v.currentTime < a - .25) { v.currentTime = a; el._loop?.(); } if (v.paused) v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); }
+      if (v._stop) { if (!v.paused) v.pause(); } else { if (v.readyState && (v.ended || v.currentTime >= b - .03 || v.currentTime < a - .25)) { v.currentTime = a; el._loop?.(); } if (v.paused) play(v); }   // (never wait for the video to be loaded first: an iPhone loads nothing before "play")
+      el._quiet?.(!!v._mt && v.muted && e.vol > 0);
       if (timed(e)) layTimes(el, (v.currentTime - a) / Math.max(.1, b - a)); el._cb?.(v.currentTime, D);
     }, 60);
   }
-  function mediaEl(m, e) {
+  // one try at a time; without sound only when the phone refuses the sound (_mt), not when a try was just cut short
+  function play(v) {
+    if (v._try || Date.now() < (v._next || 0)) return; v._try = true; const done = (x) => { v._try = false; if (!x) return; v._next = Date.now() + 250; if (x.name === "NotAllowedError" && !v.muted) { v.muted = v._mt = true; v._next = 0; } };
+    try { const p = v.play(); p ? p.then(() => done(), done) : done(); } catch (x) { done(x); }
+  }
+  function mediaEl(m, e, main) {
     if (m.kind !== "vid") { const i = new Image(); i.alt = ""; i.draggable = false; i.src = m.kind === "txt" ? silkUrl(e.sc) : m.src; return i; }
-    const v = document.createElement("video"); v.playsInline = true; v.setAttribute("playsinline", ""); v.preload = "auto"; v.muted = true; v.src = m.url; return v;
+    const v = (main && m.main) || document.createElement("video"); v.playsInline = true; v.setAttribute("playsinline", ""); v.preload = "auto"; v.muted = true; if (m.src) { v.poster = m.src; v.style.background = `url("${m.src}") center/cover`; }   // (its still picture until it runs, never a black hole)
+    let bad = 0; v.addEventListener("error", () => { if (!v.isConnected || !v.getAttribute("src") || ++bad > 4) return; setTimeout(() => { if (!v.isConnected) return; const at = v.currentTime || 0; v._try = false; v.src = m.url; v.load(); if (at > .3) v.addEventListener("loadedmetadata", () => { v.currentTime = at; }, { once: true }); }, 500 * bad); });   // (the phone's video chip was busy: once more)
+    v.src = m.url; v.load(); return v;
   }
 
   /* ================= 2) the editor ================= */
@@ -391,18 +412,22 @@
     let e = Object.assign(blank(), copy(e0)), hist = [JSON.stringify(e)], hi = 0, sel = -1, tool = "", snap = "", dr = { c: "#ffffff", w: 11, k: "pen" }, sure = false, rec = null;
     const TOOLS = [...(vid ? ["trim"] : []), "fl", "txt", "stk", "mus", "ad", ...(txt ? [] : ["crop"]), "draw", ...(vid ? ["cover"] : []), "bg"];
     const pg = page(`<div class="pz-et"><button type="button" class="pz-ib" data-x aria-label="${esc(t("close"))}">${ic("x")}</button><button type="button" class="pz-ib" data-j="un" aria-label="${we("undo")}">${ic("undo", "pz-fl")}</button><button type="button" class="pz-ib" data-j="re" aria-label="${we("redo")}">${ic("redo", "pz-fl")}</button><button type="button" class="pz-ib" data-j="cmp" aria-label="${we("cmp")}">${ic("eye")}</button>${vid ? `<button type="button" class="pz-ib" data-j="pp" aria-label="${we("play")}">${ic("pause")}</button>` : ""}<span class="g"></span><button type="button" class="pz-bt p sm" data-j="nx">${we("next")}</button></div>
-      <div class="pz-est"><i class="gd v"></i><i class="gd h"></i><div class="trs">${ic("trash")}</div></div><div class="pz-dock"></div>`, "ed", {
+      <div class="pz-est"><i class="gd v"></i><i class="gd h"></i><div class="trs">${ic("trash")}</div><div class="mt" hidden>${ic("mute")}</div></div><div class="pz-dock"></div>`, "ed", {
       guard: () => { if (tool) return () => j("no", dock)?.click(); if (hi > 0 && !sure) return ask; return null; }, leave: () => { rec?.stop(true); Snd.stop(); ro?.disconnect(); }, back: () => { if (el._share) { el._share = false; run(); sound(); } } });
-    const lvl = STK.length, st = q(".pz-est", pg), dock = q(".pz-dock", pg), el = comp(m, e, mediaEl(m, e)); st.prepend(el);
+    const lvl = STK.length, st = q(".pz-est", pg), dock = q(".pz-dock", pg), el = comp(m, e, mediaEl(m, e, true)); st.prepend(el);
     const fitIt = () => { const x = Math.min(st.clientWidth - 28, st.clientHeight * .5625); if (x > 0) { el.style.width = x + "px"; el.style.setProperty("--u", x / 100 + "px"); } }, ro = window.ResizeObserver ? new ResizeObserver(fitIt) : null; ro?.observe(st); fitIt();
     const ask = () => { const b = sheet(`<h2>${we("drop")}</h2><div class="pz-two"><button type="button" class="pz-bt p" data-x>${we("dropn")}</button><button type="button" class="pz-bt o" data-j="go">${we("dropy")}</button></div>`); j("go", b).onclick = () => { sure = true; closeAll(lvl - 1); }; };
-    if (vid) { el._v.muted = false; drive(el); el._loop = () => { if (e.vo && !rec) Snd.voice(m.vos[e.vo]?.buf); }; pg.addEventListener("pointerdown", () => { if (el._v.muted && e.vol && !rec) el._v.muted = false; }); }
+    if (vid) { el._v.muted = false; drive(el); el._loop = () => { if (e.vo && !rec) Snd.voice(m.vos[e.vo]?.buf); }; 
+      const loud = () => { const v = el._v; if (!v._mt || !v.muted || !e.vol || rec || el._share) return; v._mt = v.muted = false; if (!v._stop) v.play()?.catch((x) => { if (x?.name === "NotAllowedError") v.muted = v._mt = true; }); };   // the first touch anywhere brings the sound, if the phone refused it
+      ["pointerdown", "touchend", "click"].forEach((n) => pg.addEventListener(n, loud, { capture: true, passive: true })); const mt = q(".mt", st); el._quiet = (on) => { if (mt.hidden === on) mt.hidden = !on; }; }
     const draw = () => { el._e = e; el._sel = sel; paint(el); }, hb = () => { j("un", pg).disabled = !hi; j("re", pg).disabled = hi >= hist.length - 1; };
     const sound = () => { Snd.stop(); if (e.mu) Snd.tune(e.mu, e.mv); if (e.vo) Snd.voice(m.vos[e.vo]?.buf, !vid); if (vid) { el._v.volume = e.vol / 100; el._v.muted = !e.vol; } };
     const commit = () => { const s = JSON.stringify(e); if (s === hist[hi]) return; hist = hist.slice(0, hi + 1); hist.push(s); hi++; hb(); }, jump = (d) => { if (!hist[hi + d]) return; const was = e.mu + e.vo; hi += d; e = JSON.parse(hist[hi]); sel = -1; tools(); draw(); hb(); if (was !== e.mu + e.vo) sound(); };
     j("un", pg).onclick = () => jump(-1); j("re", pg).onclick = () => jump(1); const cb = j("cmp", pg); cb.onpointerdown = () => { el._raw = true; draw(); }; cb.onpointerup = cb.onpointerleave = cb.onpointercancel = () => { if (el._raw) { el._raw = false; draw(); } }; cb.oncontextmenu = (x) => x.preventDefault();
-    j("pp", pg)?.addEventListener("click", (x) => { const v = el._v; v._stop = !v._stop; x.currentTarget.innerHTML = ic(v._stop ? "play" : "pause"); if (v._stop) Snd.stop(); else sound(); });
-    const run = () => { if (vid) { el._v._stop = false; const b = j("pp", pg); if (b) b.innerHTML = ic("pause"); } };
+    const signs = () => ["pp", "tp"].forEach((k) => { const b = j(k, pg); if (b) b.innerHTML = ic(el._v._stop ? "play" : "pause"); });
+    const turn = () => { const v = el._v; v._stop = !v._stop; signs(); if (v._stop) { v.pause(); Snd.stop(); } else { sound(); play(v); } };
+    j("pp", pg)?.addEventListener("click", turn);
+    const run = () => { if (vid) { el._v._stop = false; signs(); } };
 
     /* --- hands on the picture --- */
     const xy = (ev) => { const r = el.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height, r]; }; let held = null, moved = 0, dead = false, line = null, at = {};
@@ -459,9 +484,11 @@
         wire("k", (k) => { dr.k = k; }); wire("c", (c) => { dr.c = c; }); onSlide(dock, "dw", (v) => { dr.w = v; }); j("du", dock).onclick = () => { e.dr.pop(); draw(); };
       },
       trim() {
-        const s = (x) => `${x.toFixed(1)} s`; panel(we("trt"), `<div class="pz-ln"><span>${we("len")}</span><b data-j="td" dir="ltr"></b></div><div class="pz-tl"><div class="fs"></div><div class="dm" data-j="d1"></div><div class="dm" data-j="d2"></div><div class="hw"></div><button type="button" class="hd" data-j="h1"></button><button type="button" class="hd" data-j="h2"></button><div class="ph"></div></div><div class="sp2">${chips([[.5, "0.5×"], [1, we("norm")], [1.5, "1.5×"], [2, "2×"]], e.sp, "s")}</div>`);
-        const tl = q(".pz-tl", dock), put = () => { const a = e.a * 100, b = e.z1 * 100; j("d1", tl).style.cssText = `left:0;width:${a}%`; j("d2", tl).style.cssText = `left:${b}%;right:0`; q(".hw", tl).style.cssText = `left:${a}%;width:${b - a}%`; j("h1", tl).style.left = a + "%"; j("h2", tl).style.left = b + "%"; j("td", dock).textContent = s(len()); }, gap = Math.min(.9, 1 / m.dur); put();
-        [["h1", "a"], ["h2", "z1"]].forEach(([h, k]) => { const b = j(h, tl), v = el._v; b.onpointerdown = (ev) => { b.setPointerCapture(ev.pointerId); v._stop = true; b.onpointermove = (x) => { const r = tl.getBoundingClientRect(), n = clamp((x.clientX - r.left) / r.width, 0, 1); e[k] = k === "a" ? Math.max(0, Math.min(n, e.z1 - gap)) : Math.min(1, Math.max(n, e.a + gap)); v.currentTime = e[k] * m.dur; put(); }; }; b.onpointerup = b.onpointercancel = () => { b.onpointermove = null; v.currentTime = e.a * m.dur; e.cv = clamp(e.cv, e.a, e.z1); run(); }; });
+        const s = (x) => `${x.toFixed(1)} s`, mt = (x) => `${Math.floor(x / 60)}:${(x % 60).toFixed(1).padStart(4, "0")}`; panel(we("trt"), `<div class="pz-ln tr"><button type="button" class="pz-ib" data-j="tp" aria-label="${we("play")}">${ic("pause")}</button><b data-j="tr" dir="ltr"></b><span class="g"></span><span>${we("len")}</span><b data-j="td" dir="ltr"></b></div><div class="pz-tl"><div class="fs"></div><div class="dm" data-j="d1"></div><div class="dm" data-j="d2"></div><div class="hw"></div><button type="button" class="hd" data-j="h1"></button><button type="button" class="hd" data-j="h2"></button><div class="ph"></div></div><div class="sp2">${chips([[.5, "0.5×"], [1, we("norm")], [1.5, "1.5×"], [2, "2×"]], e.sp, "s")}</div>`);
+        const tl = q(".pz-tl", dock), put = () => { const a = e.a * 100, b = e.z1 * 100; j("d1", tl).style.cssText = `left:0;width:${a}%`; j("d2", tl).style.cssText = `left:${b}%;right:0`; q(".hw", tl).style.cssText = `left:${a}%;width:${b - a}%`; j("h1", tl).style.left = a + "%"; j("h2", tl).style.left = b + "%"; j("td", dock).textContent = s(len()); j("tr", dock).textContent = `${mt(e.a * m.dur)} – ${mt(e.z1 * m.dur)}`; }, gap = Math.min(.9, 1 / m.dur); put(); signs(); j("tp", dock).onclick = turn;
+        // a finger on the strip itself: listen from there
+        tl.onpointerdown = (ev) => { if (ev.target.closest(".hd")) return; const v = el._v, to = (x) => { const r = tl.getBoundingClientRect(), n = clamp((x.clientX - r.left) / r.width, e.a, Math.max(e.a, e.z1 - .15 / m.dur)); v.currentTime = n * m.dur; }; try { tl.setPointerCapture(ev.pointerId); } catch {} v._stop = true; to(ev); tl.onpointermove = to; tl.onpointerup = tl.onpointercancel = () => { tl.onpointermove = tl.onpointerup = tl.onpointercancel = null; run(); }; };
+        [["h1", "a"], ["h2", "z1"]].forEach(([h, k]) => { const b = j(h, tl), v = el._v; b.onpointerdown = (ev) => { b.setPointerCapture(ev.pointerId); v._stop = true; b.onpointermove = (x) => { const r = tl.getBoundingClientRect(), n = clamp((x.clientX - r.left) / r.width, 0, 1); e[k] = k === "a" ? Math.max(0, Math.min(n, e.z1 - gap)) : Math.min(1, Math.max(n, e.a + gap)); v.currentTime = e[k] * m.dur; put(); }; }; b.onpointerup = b.onpointercancel = () => { b.onpointermove = null; v.currentTime = k === "a" ? e.a * m.dur : Math.max(e.a * m.dur, e.z1 * m.dur - 2.5 * e.sp); /* (the end was moved: the last seconds before it are heard) */ e.cv = clamp(e.cv, e.a, e.z1); run(); }; });
         wire("s", (v) => { e.sp = +v; put(); }); el._cb = (x, D) => { const p = q(".ph", tl); if (p) p.style.left = 100 * x / D + "%"; }; strip(q(".fs", tl));
       },
       cover() {
@@ -743,7 +770,8 @@ html[dir="rtl"] .pz-i.pz-fl{transform:scaleX(-1)}
 .pz-sl{display:grid;grid-template-columns:96px 1fr 44px;align-items:center;gap:10px;padding:2px 18px;font-size:14px}.pz-sl output{text-align:end;color:var(--mu);font-size:13px;direction:ltr;font-variant-numeric:tabular-nums}
 #pz input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:34px;margin:0;padding:0;border:0;background:none;cursor:pointer}#pz input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:rgba(236,208,146,.3)}#pz input[type=range]::-moz-range-track{height:3px;border-radius:3px;background:rgba(236,208,146,.3)}
 #pz input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;margin-top:-8.5px;background:radial-gradient(circle at 35% 30%,#fff6dc,#e4c27a 60%,#b98532);box-shadow:0 2px 8px rgba(0,0,0,.4)}#pz input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:#e4c27a}
-.pz-ln{display:flex;justify-content:space-between;padding:0 26px 6px;font-size:13.5px}.pz-ln span{color:var(--mu)}
+.pz-ln{display:flex;justify-content:space-between;padding:0 26px 6px;font-size:13.5px}.pz-ln span{color:var(--mu)}.pz-ln.tr{align-items:center;gap:8px;padding:0 26px 4px 26px}.pz-ln.tr .g{flex:1}.pz-ln.tr b{font-variant-numeric:tabular-nums;white-space:nowrap}#pz .pz-ln.tr .pz-ib{width:38px;height:38px;background:var(--sf2);color:var(--g)}
+.pz-est .mt{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);width:50px;height:50px;border-radius:50%;background:rgba(10,7,16,.72);color:#ecd092;display:grid;place-items:center;z-index:6;pointer-events:none}.pz-est .mt[hidden]{display:none}
 .pz-tl{direction:ltr;margin:4px 26px 0;position:relative;height:56px;touch-action:none}.pz-tl .fs{position:absolute;inset:0;display:flex;border-radius:10px;overflow:hidden;background:var(--sf)}.pz-tl .fs canvas{flex:1;height:100%;object-fit:cover;width:0}.pz-tl .dm{position:absolute;top:0;bottom:0;background:rgba(5,3,9,.72)}.pz-tl .hw{position:absolute;top:-2px;bottom:-2px;border:2.5px solid #ecd092;border-radius:10px;pointer-events:none}
 #pz .pz-tl .hd{position:absolute;top:-2px;bottom:-2px;width:44px;margin-left:-22px;cursor:ew-resize;touch-action:none}.pz-tl .hd::after{content:"";position:absolute;inset:0 15px;border-radius:7px;background:#ecd092}.pz-tl .hd::before{content:"";position:absolute;z-index:1;left:21px;top:20px;bottom:20px;width:2px;background:#5b421a}.pz-tl .ph{position:absolute;top:-6px;bottom:-6px;width:3px;margin-left:-1.5px;background:#fff;border-radius:3px;pointer-events:none}
 .pz-tl .cvh{position:absolute;top:-4px;bottom:-4px;aspect-ratio:9/16;transform:translateX(-50%);border:2.5px solid #ecd092;border-radius:9px;pointer-events:none}
