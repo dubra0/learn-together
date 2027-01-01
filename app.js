@@ -746,7 +746,7 @@ function roomCard(r) {
   return `<article class="room-card">
     <div class="rc-tags">${tags}</div>
     <h3 dir="auto">${esc(r.title)}</h3>${spk}
-    <div class="rc-bottom"><span class="host">${avHtml(hostName(r), hostPhoto(r), "xs")}<span dir="auto">${esc(hostName(r))}</span>${vfId(r.host_id)}<span class="small">· ${esc(t("seats", { n: r.max_people || 20 }))}</span></span>${actions}</div>
+    <div class="rc-bottom"><span class="host">${avHtml(hostName(r), hostPhoto(r), "xs")}<span dir="auto">${esc(hostName(r))}</span>${vfId(r.host_id)}</span>${actions}</div>
   </article>`;
 }
 async function startScheduled(r) {
@@ -869,14 +869,14 @@ $("#create-form").addEventListener("submit", async (e) => {
     host_name: (profile?.name || t("guest")).slice(0, 40), host_avatar: safeAvatar(profile?.avatar_url) || null,
     is_private: createType === "private",
     join_code: createType === "private" ? String(Math.floor(100000 + Math.random() * 900000)) : null,
-    starts_at: startsAt, max_people: Number($("#room-max").value) || 100,
+    starts_at: startsAt, max_people: 1000,   // 👥 nobody chooses a number: as many as come (1,000 is the most one live can hold)
     // (camera lives are closed for now — a room is always voice only)
   };
   const bg = window.RoomCreate?.scene?.();   // 🎨 the chosen background is in the live's row from its first second
   if (bg) row.speakers = [{ id: me.id, n: row.host_name.slice(0, 30), a: row.host_avatar, on: false, bg }];
   const put = () => sb.from("rooms").insert(row).select().single();
   let { data, error } = await put();
-  // 👥 500 and 1,000 people need update-87 in the database: without it the live still opens, for 100
+  // (1,000 needs update-87 in the database: without it the live still opens, for 100)
   if (error && row.max_people > 100 && /max_people/.test(error.message || "")) { row.max_people = 100; ({ data, error } = await put()); }
   if (error && row.speakers && !/slow_down/.test(error.message || "")) { delete row.speakers; ({ data, error } = await put()); }
   btn.disabled = false;

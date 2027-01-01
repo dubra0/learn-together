@@ -36,7 +36,7 @@
   };
   const svg = (k, s = 22, c = "") => `<svg class="${c}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]}</svg>`;
 
-  let S = null, coins = null, opened = false, sending = false, seatsFor = 0, part = "", shown = "", pending = null;
+  let S = null, coins = null, opened = false, sending = false, seated = false, part = "", shown = "", pending = null;
   const look = () => L.byId(S.look) || L.byId("jade");
   const locked = () => !L.owned.has(S.look);
   const pwOk = () => /^[0-9]{4,8}$/.test(S.pw);
@@ -74,8 +74,8 @@
     $("rc-levels").innerHTML = Object.entries(LEVEL_CODES).map(([k, c]) => `<button type="button" role="radio" data-v="${k}"><b>${esc(plain(t(k)))}</b><small>${c}</small></button>`).join("");
   }
   function seats() {
-    if (seatsFor === S.max) return; seatsFor = S.max; const e = `<span class="rc-seat">${svg("plus", 18)}</span>`;
-    $("rc-seats").innerHTML = `${e}${e}<span class="rc-host">${avHtml(profile?.name || t("guest"), profile?.avatar_url, "md")}<s>${svg("mic", 15)}</s></span>${e}<span class="rc-seat">+${S.max - 4}</span>`;
+    if (seated) return; seated = true; const e = `<span class="rc-seat">${svg("plus", 18)}</span>`;
+    $("rc-seats").innerHTML = `${e}${e}<span class="rc-host">${avHtml(profile?.name || t("guest"), profile?.avatar_url, "md")}<s>${svg("mic", 15)}</s></span>${e}${e}`;
   }
   function scene() {
     if (shown === S.look) return; const first = !shown, l = look(), h = $("rc-scene"); shown = S.look;
@@ -89,10 +89,10 @@
     $("rc-coins").hidden = coins == null; $("rc-coins").innerHTML = `<s class="rc-coin"></s>${num(coins || 0)}`;
     const name = $("rc-scenes").querySelector(`[data-v="${S.look}"]`)?.lastChild?.textContent || "";
     $("rc-scn").textContent = name;
-    $("rc-facts").textContent = `${langName(S.lang)} · ${plain(t(S.level))} · ${S.max} ${t("rc_people")}`;
+    $("rc-facts").textContent = `${langName(S.lang)} · ${plain(t(S.level))}`;
     $("rc-ideas").hidden = !!S.title.trim();
     $("rc-ideas").innerHTML = [t("rc_i1", { lang: langName(S.lang) }), t("rc_i2"), t("rc_i3")].map((x) => `<button type="button">${esc(x)}</button>`).join("");
-    $("rc-tiles").innerHTML = [["who", t("rc_who"), t({ public: "rc_all", private: "rc_link", locked: "rc_pw" }[S.who])], ["when", plain(t("when")).replace(/[؟?]$/, ""), S.when === "now" ? plain(t("now")) : `${dayName(S.day)} ${S.time}`], ["max", t("rc_count"), t("rc_upto", { n: S.max })]]
+    $("rc-tiles").innerHTML = [["who", t("rc_who"), t({ public: "rc_all", private: "rc_link", locked: "rc_pw" }[S.who])], ["when", plain(t("when")).replace(/[؟?]$/, ""), S.when === "now" ? plain(t("now")) : `${dayName(S.day)} ${S.time}`]]
       .map(([k, a, b]) => `<button type="button" data-k="${k}" aria-haspopup="dialog">${esc(a)}<b>${esc(b)}</b></button>`).join("");
     const poor = locked() && coins != null && coins < look().price;
     $("rc-go").disabled = sending || poor;
@@ -105,10 +105,10 @@
 
   /* ---------- the page opens / closes ---------- */
   function open() {
-    if (opened) return; opened = true; sending = false; seatsFor = 0; shown = ""; pending = null;
+    if (opened) return; opened = true; sending = false; seated = false; shown = ""; pending = null;
     let last = ""; try { last = localStorage.getItem("lt-rc-look") || ""; } catch {}
     last = last === "jade" ? "" : L.byId(last)?.id || ""; const first = start();
-    S = { title: "", look: last && L.owned.has(last) ? last : first, lang: $("room-lang").value || "en", level: $("room-level").value || "beginner", who: "public", pw: "", when: "now", day: 0, time: "21:00", max: Number($("room-max").value) || 100 };
+    S = { title: "", look: last && L.owned.has(last) ? last : first, lang: $("room-lang").value || "en", level: $("room-level").value || "beginner", who: "public", pw: "", when: "now", day: 0, time: "21:00" };
     $("rc-title").value = ""; build(); draw(); size();
     for (const id of ["rc-scenes", "rc-langs"]) $(id).querySelector('[aria-checked="true"]')?.scrollIntoView({ inline: "center", block: "nearest" });
     $("rc-pick").scrollTop = 0;
@@ -143,22 +143,21 @@
   $("rc-back").addEventListener("click", () => goMain());
   addEventListener("resize", () => { if (opened) size(); });
 
-  /* who · when · how many: in the app's own bottom sheet, so the phone's Back closes it */
+  /* who · when: in the app's own bottom sheet, so the phone's Back closes it */
   const opt = (key, v, n, i) => `<button type="button" role="radio" class="rc-opt" data-s="${key}" data-v="${v}" aria-checked="${S[key] === v}"><i>${svg(i)}</i><span><b>${esc(n)}</b></span></button>`;
   function body() {
     if (part === "who") return opt("who", "public", t("rc_all"), "all") + opt("who", "private", t("rc_link"), "link") + opt("who", "locked", t("rc_pw"), "lock") + (S.who === "locked" ? `<label class="rc-fld">${esc(t("rp_pwLbl"))}<input id="rc-pw" inputmode="numeric" maxlength="8" autocomplete="off" value="${esc(S.pw)}"></label>` : "");
-    if (part === "when") return opt("when", "now", plain(t("now")), "now") + opt("when", "later", plain(t("later")), "later") + (S.when === "later" ? `<div class="rc-days" role="radiogroup" aria-label="${esc(t("rc_day"))}">${Array.from({ length: 30 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return `<button type="button" role="radio" data-s="day" data-v="${i}" aria-checked="${i === S.day}"><b>${d.getDate()}</b>${esc(dayName(i))}</button>`; }).join("")}</div><label class="rc-fld">${esc(t("startTime"))}<input id="rc-time" type="time" value="${S.time}"></label>` : "");
-    return `<div class="rc-nums" role="radiogroup" aria-label="${esc(t("maxPeople"))}">${[...$("room-max").options].map((o) => Number(o.value)).map((n) => `<button type="button" role="radio" data-s="max" data-v="${n}" aria-checked="${n === S.max}"><b>${n}</b>${esc(t("rc_people"))}</button>`).join("")}</div>`;
+    return opt("when", "now", plain(t("now")), "now") + opt("when", "later", plain(t("later")), "later") + (S.when === "later" ? `<div class="rc-days" role="radiogroup" aria-label="${esc(t("rc_day"))}">${Array.from({ length: 30 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return `<button type="button" role="radio" data-s="day" data-v="${i}" aria-checked="${i === S.day}"><b>${d.getDate()}</b>${esc(dayName(i))}</button>`; }).join("")}</div><label class="rc-fld">${esc(t("startTime"))}<input id="rc-time" type="time" value="${S.time}"></label>` : "");
   }
   const paintBody = () => { const d = $("rc-body").querySelector(".rc-days")?.scrollLeft; $("rc-body").innerHTML = body(); const n = $("rc-body").querySelector(".rc-days"); if (n && d != null) n.scrollLeft = d; };
   const wrong = () => (part === "who" && S.who === "locked" && !pwOk() ? t("rp_pwBad") : part === "when" && S.when === "later" && !timeOk() ? t("timeInPast") : "");
   $("rc-tiles").addEventListener("click", (e) => {
     const b = e.target.closest("[data-k]"); if (!b) return; part = b.dataset.k;
-    openSheet(`<h1>${esc(part === "max" ? t("maxPeople") : t(part === "who" ? "roomType" : "when"))}</h1><div id="rc-body"></div><button type="button" class="rc-gold" id="rc-ok">${esc(t("rc_done"))}</button>`);
+    openSheet(`<h1>${esc(t(part === "who" ? "roomType" : "when"))}</h1><div id="rc-body"></div><button type="button" class="rc-gold" id="rc-ok">${esc(t("rc_done"))}</button>`);
     paintBody();
     $("rc-body").addEventListener("click", (ev) => {
       const o = ev.target.closest("[data-s]"); if (!o) return; const k = o.dataset.s, v = o.dataset.v;
-      S[k] = k === "day" || k === "max" ? Number(v) : v;
+      S[k] = k === "day" ? Number(v) : v;
       if (k === "when" && v === "later" && !timeOk()) S.day = 1;
       paintBody(); draw();
       if (v === "locked") $("rc-pw").focus(); else $("rc-body").querySelector(`[data-s="${k}"][data-v="${v}"]`)?.focus({ preventScroll: true });
@@ -191,7 +190,7 @@
     if (S.title.trim().length < 2) { $("rc-title").focus(); return toast(t("rc_needName")); }
     if (S.when === "later" && !timeOk()) return toast(t("timeInPast"));
     // the choices go into the real form, then app.js does the rest
-    $("room-title").value = S.title.trim(); $("room-lang").value = S.lang; $("room-level").value = S.level; $("room-max").value = String(S.max);
+    $("room-title").value = S.title.trim(); $("room-lang").value = S.lang; $("room-level").value = S.level;
     form.querySelector(`#room-type [data-v="${S.who}"]`).click(); $("room-pw").value = S.who === "locked" ? S.pw : "";
     form.querySelector(`#room-when [data-v="${S.when}"]`).click();
     if (S.when === "later") { const d = startAt(); $("room-time").value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
@@ -260,7 +259,7 @@
 .rc-seg button{min-height:48px;border-radius:14px;line-height:1.35;color:var(--rmut)!important}
 .rc-seg b{display:block;color:var(--rink);font-size:15px}.rc-seg small{font-size:13px;direction:ltr;display:inline-block}
 #rc .rc-seg [aria-checked=true]{background:var(--rup2);box-shadow:inset 0 0 0 1.5px var(--rgold)}
-.rc-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 16px}
+.rc-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 16px}
 #rc .rc-tiles button{display:grid;justify-items:start;align-content:center;gap:1px;padding:9px 12px;min-height:66px;border-radius:18px;background:var(--rup);text-align:start;font-size:13px;color:var(--rmut);line-height:1.4}
 .rc-tiles b{color:var(--rink);font-size:15px;line-height:1.35}
 #rc-foot{padding:6px 16px calc(14px + env(safe-area-inset-bottom))}
@@ -282,12 +281,10 @@
 .rc-err{margin:0;color:#e5484d;font-size:14px;font-weight:700}
 .rc-days{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px}
 #rc-body .rc-days button{flex:0 0 78px}
-#rc-body .rc-days button,#rc-body .rc-nums button{min-height:62px;border-radius:16px;font-size:13px;line-height:1.4}
-.rc-nums{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}
-#rc-body .rc-nums button{grid-column:span 3}#rc-body .rc-nums button:nth-child(n+5){grid-column:span 4}
-#rc-body .rc-nums b{font-size:21px}#rc-body .rc-days b{font-size:18px}
-#rc-body .rc-days [aria-checked=true],#rc-body .rc-nums [aria-checked=true]{background:linear-gradient(160deg,#fff4c9,#f5c95a 42%,#c08a2c);color:#2a1a00;box-shadow:none}
-#rc-body .rc-days [aria-checked=true] b,#rc-body .rc-nums [aria-checked=true] b{color:#2a1a00}
+#rc-body .rc-days button{min-height:62px;border-radius:16px;font-size:13px;line-height:1.4}
+#rc-body .rc-days b{font-size:18px}
+#rc-body .rc-days [aria-checked=true]{background:linear-gradient(160deg,#fff4c9,#f5c95a 42%,#c08a2c);color:#2a1a00;box-shadow:none}
+#rc-body .rc-days [aria-checked=true] b{color:#2a1a00}
 @media(min-width:620px){
  #rc{flex-direction:row}
  #rc-panel{width:min(48%,500px);max-height:none;margin:0;margin-inline-start:-24px;border-radius:0;border-start-start-radius:30px;border-end-start-radius:30px}
