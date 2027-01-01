@@ -69,6 +69,10 @@
   .rc-card .go{margin-inline-start:auto;font-weight:900;color:var(--brand);font-size:1.2rem}
   #rcall{position:fixed;inset:0;z-index:44;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;overflow:hidden}
   #rcall .rc-v{flex:1;overflow-y:auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;max-width:560px;width:100%;margin:0 auto}
+  #rcall.as-tab{z-index:29;animation:rcfade .2s ease-out}
+  @keyframes rcfade{from{opacity:0}}
+  #rcall.as-tab #rc-close{display:none}
+  #rcall.as-tab .rc-v{padding-bottom:calc(var(--tabbar) + 36px + env(safe-area-inset-bottom))}
   #rcall .rc-v[hidden]{display:none}
   #rc-start > *{flex-shrink:0}
   #rcall .dark{background:var(--stage);color:#eef7f3}
@@ -278,7 +282,28 @@ function rcPrices() {
   const p = el.querySelector(".plan.pro"); if (p) { p.style.display = pro ? "" : "none"; p.previousElementSibling.style.gridColumn = pro ? "" : "1 / -1"; }
 }
 document.addEventListener("coin-prices", rcPrices);
-function rcView(name) { if (name === "start" || name === "done") rcDropMic(); const el = rcEl(); el.querySelectorAll(".rc-v").forEach((v) => (v.hidden = v.id !== "rc-" + name)); }
+function rcView(name) { const calm = name === "start" || name === "done"; if (calm) rcDropMic(); const el = rcEl(); el.querySelectorAll(".rc-v").forEach((v) => (v.hidden = v.id !== "rc-" + name)); rcBar(calm); }
+/* 📞 the calls are a section like the others: the row at the bottom stays on top of them, so one tap leads to any other section.
+   Only while somebody is being looked for, and during a call, the page covers everything (a wrong tap must not end a call). */
+let rcTab = false;
+function rcBar(on) {
+  const el = document.getElementById("rcall"), tab = on && !!el && !$("#screen-main").hidden;
+  el?.classList.toggle("as-tab", tab);
+  if (!tab) return;
+  rcTab = true; pauseReels();
+  $("#tab-" + currentTab).hidden = true; $("#new-room-btn").hidden = $("#new-post-btn").hidden = true;
+  $("#screen-main").classList.remove("feed-mode", "me-mode");
+  document.querySelectorAll("#tabbar button").forEach((b) => b.classList.toggle("on", b.id === "tab-call"));
+}
+// moving = another section or page is opening right now, so the old one is not drawn again
+function rcUnbar(moving) {
+  if (!rcTab) return;
+  rcTab = false; $("#tab-call").classList.remove("on");
+  if (!moving) return renderTab();
+  $("#tab-" + currentTab).hidden = false;
+  $("#screen-main").classList.toggle("feed-mode", currentTab === "feed"); $("#screen-main").classList.toggle("me-mode", currentTab === "me");
+}
+window.callTab = () => !!document.querySelector("#rcall.as-tab");
 
 async function openRandomCall() {
   if (typeof lk !== "undefined" && lk) return toast(t("rc_inLive"));
@@ -286,11 +311,11 @@ async function openRandomCall() {
   if (typeof warmVoice === "function") warmVoice(); // ⚡ the voice server gets ready while you read the page
   await rcLoadStatus();
 }
-async function closeRandomCall() {
+async function closeRandomCall(moving) {
   rcStopSearch(); rcDropMic();
   if (RC.room) await rcEndCall("me");
   try { sb.rpc("rc_leave").then(() => {}, () => {}); } catch {}
-  document.getElementById("rcall")?.remove();
+  document.getElementById("rcall")?.remove(); rcUnbar(moving === true);
   window.MePlus?.refreshBadge();
 }
 

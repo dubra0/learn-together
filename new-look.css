@@ -108,10 +108,7 @@ html.nl .tabbar button svg{transition:transform .25s}
 html.nl .tabbar button.on,html.nl .feed-mode .tabbar button.on{color:var(--gold);background:none}
 html.nl[data-theme="light"] .tabbar button.on{color:#8c5b12}
 html.nl .tabbar button.on svg{transform:translateY(-2px) scale(1.1)}
-html.nl .tabbar button.on:not(.callbtn)::after{content:"";position:absolute;top:2px;left:50%;width:24px;height:3px;margin-left:-12px;border-radius:3px;background:var(--gold);box-shadow:0 0 10px var(--gold)}
-html.nl .tabbar .callbtn .bub{background:radial-gradient(circle at 35% 30%,var(--goldl),var(--gold) 45%,var(--gold2));color:#2a1a00;
-  box-shadow:0 8px 22px color-mix(in srgb,var(--gold) 45%,transparent),0 0 0 4px var(--bg)}
-html.nl .feed-mode .tabbar .callbtn .bub{box-shadow:0 8px 22px color-mix(in srgb,var(--gold) 45%,transparent),0 0 0 4px #000}
+html.nl .tabbar button.on::after{content:"";position:absolute;top:2px;left:50%;width:24px;height:3px;margin-left:-12px;border-radius:3px;background:var(--gold);box-shadow:0 0 10px var(--gold)}
 html.nl .fab{background:var(--grad);color:#2a1a00}
 
 /* ---------- rooms: the big card, live cards ---------- */

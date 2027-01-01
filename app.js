@@ -142,6 +142,7 @@ function errText(code, fallback) { return code && I18N.en["e_" + code] ? t("e_" 
 /* ---------- screens + bottom sheet ---------- */
 function show(id) {
   if (window.Shop?.isTab()) Shop.close(true, true);   // 🛒 the shop section gives way to any page that opens
+  if (window.callTab?.()) closeRandomCall(true);      // 📞 the call section too (never a call that is going on)
   if (id !== "screen-main") pauseReels();
   document.querySelectorAll("body > .screen").forEach((s) => (s.hidden = s.id !== id));
   wakeSoon();   // 🔆 does this page keep the screen on?
@@ -536,13 +537,14 @@ function renderTopbar() {
 }
 $("#top-me").addEventListener("click", () => goMain("me"));
 $("#tabbar").addEventListener("click", (e) => {
-  if (e.target.closest("#tab-shop")) { window.Shop?.openTab(); return; } // 🛒 the shop, with this bar still under it
+  const inCall = !!window.callTab?.();
+  if (e.target.closest("#tab-shop")) { if (inCall) closeRandomCall(true); window.Shop?.openTab(); return; } // 🛒 the shop, with this bar still under it
   const inShop = window.Shop?.isTab();
   if (inShop) Shop.close(!!e.target.closest("[data-tab]"));
-  if (e.target.closest("#tab-call")) { if (typeof openRandomCall === "function") openRandomCall(); return; } // 📞 the middle button
+  if (e.target.closest("#tab-call")) { if (typeof openRandomCall === "function") openRandomCall(); return; } // 📞 the calls, with this bar still under them
   const b = e.target.closest("[data-tab]"); if (!b) return;
   // 🔄 the feed is open and its button is pressed again: the circle turns at once and other posts come
-  if (b.dataset.tab === "feed" && currentTab === "feed" && !inShop) {
+  if (b.dataset.tab === "feed" && currentTab === "feed" && !inShop && !inCall) {
     if ($("#feed-list .reel[data-post]")) window.refreshPage?.(b);
     else if (!feedLoading) goMain("feed", true);   // (no post could be shown, for example no internet: try again)
     return;
@@ -4455,7 +4457,7 @@ async function afterFeed(big) { do await new Promise((r) => setTimeout(r, 700));
 let freeSince = 0, freeTold = null, freeAt = 0;
 setInterval(() => {
   const c = navigator.serviceWorker?.controller; if (!c || !me) return;
-  const now = Date.now(); if (inFeed()) freeSince = 0; else freeSince = freeSince || now;
+  const now = Date.now(); if (inFeed() || lk || (typeof RC !== "undefined" && RC.room)) freeSince = 0; else freeSince = freeSince || now;   // (a live and a call need it too)
   const on = !!freeSince && now - freeSince > 5000;
   if (on === freeTold && !(on && now - freeAt > 4 * 60e3)) return;
   freeTold = on; freeAt = now; c.postMessage({ type: "free", on });

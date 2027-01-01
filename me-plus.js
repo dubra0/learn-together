@@ -26,8 +26,8 @@
   #rcall .mp-row button{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-weight:800;font-size:.82rem;cursor:pointer}
   #rcall .mp-row button.on{border-color:var(--brand);background:var(--soft);color:var(--brand)}
   #rcall .mp-row button.lock::after{content:" ⭐";font-size:.7rem}
-  .tabbar .callbtn .mins{position:absolute;top:-24px;inset-inline-end:calc(50% - 34px);min-width:20px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:999px;
-    background:#fff;color:#0b8f7a;font-size:.66rem;font-weight:900;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.25);z-index:2;font-variant-numeric:tabular-nums}
+  .tabbar .callbtn .mins{position:absolute;top:4px;inset-inline-end:calc(50% - 26px);min-width:16px;height:15px;padding:0 4px;box-sizing:border-box;border-radius:999px;
+    background:linear-gradient(135deg,#f8e8bd,#d9b05f);color:#2b1c05;font-size:.6rem;line-height:1;font-weight:900;display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.25);z-index:2;font-variant-numeric:tabular-nums}
   .tabbar .callbtn .mins.low{background:#ef4444;color:#fff}
   .pf2-idrow{display:inline-flex;align-items:center;justify-content:center;gap:9px}[dir="rtl"] .pf2-idrow{flex-direction:row-reverse}.pf2-idrow .pf2-idline:not(.idtag){margin:0}
   .pf2-idrow.tg{flex:0 0 100%}.pf2-idrow .pf2-idline.idtag{flex:none;margin:-6px var(--r,-60px) -8px var(--l,-60px)}
@@ -74,7 +74,7 @@
   function callBadge(mins) {
     const btn = document.getElementById("tab-call"); if (!btn) return;
     let b = btn.querySelector(".mins");
-    if (!b) { b = document.createElement("span"); b.className = "mins"; btn.querySelector(".bub")?.appendChild(b); }
+    if (!b) { b = document.createElement("span"); b.className = "mins"; btn.appendChild(b); }
     b.textContent = mins >= 720 ? "∞" : String(Math.max(0, mins | 0));   // ⭐ Pro: no limit
     b.classList.toggle("low", mins <= 5);
   }

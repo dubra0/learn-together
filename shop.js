@@ -73,7 +73,6 @@
   body.shop-tab .tabbar{background:rgba(20,14,28,.92)!important;border-color:rgba(245,201,90,.25)!important}
   body.shop-tab .tabbar button{color:#b9ad98!important}
   body.shop-tab .tabbar #tab-shop{color:#f5c95a!important}
-  body.shop-tab .tabbar .callbtn .bub{color:#2a1a00;box-shadow:0 8px 22px rgba(245,201,90,.3),0 0 0 4px #0b0814!important}
   @media (prefers-reduced-motion:reduce){#lt-shop,.sh-load i{animation:none}}`;
   document.head.appendChild(css);
 
