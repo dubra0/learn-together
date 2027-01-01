@@ -4194,20 +4194,44 @@ const posterOf = (vid) => {
 function vidThumb(vid, at) {
   const p = posterOf(vid), src = esc(vid) + "#t=" + at;
   return p ? `<img src="${esc(p)}" alt="" loading="lazy" decoding="async" data-vfall="${src}">`
-    : `<video src="${src}" muted playsinline preload="metadata"></video>`;
+    : `<video src="${src}" poster="${BLANK}" muted playsinline preload="metadata"></video>`;
 }
+/* 🖼️ an old video without a still picture: this phone takes one out of the video itself (and when the video is mine, it is kept for
+   everybody, so this happens only once). Never an empty <video> in a list: the Android app shows a grey "play" sign in it. */
+const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", madeStills = new Map();
+let stillQueue = Promise.resolve();
+function makeStill(vid, at) {   // → its address, "" when it can't be made now
+  const kept = !madeStills.has(vid) && keptStills().find((x) => x[0] === vid)?.[1];
+  if (kept && /^data:image\/jpeg;/.test(kept)) madeStills.set(vid, Promise.resolve(kept));
+  if (!madeStills.has(vid)) {
+    const one = stillQueue.then(async () => {
+      const light = window.VideoLight?.lightOf(vid), b = await videoPoster(light && await VideoLight.ask(light) ? light : vid, at);
+      if (!b) { madeStills.delete(vid); return ""; }
+      const p = posterOf(vid); if (me && p.startsWith(`${AVATAR_PREFIX}${me.id}/`)) sb.storage.from("avatars").upload(p.slice(AVATAR_PREFIX.length), b, { contentType: "image/jpeg", cacheControl: "604800" }).catch(() => {});
+      const u = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ok(""); r.readAsDataURL(b); });
+      if (u && u.length < 90000) try { localStorage.setItem(STILLS, JSON.stringify([...keptStills().filter((x) => x[0] !== vid), [vid, u]].slice(-8))); } catch {}   // next time it is there at once
+      return u;
+    }).catch(() => "");
+    madeStills.set(vid, one); stillQueue = one;
+  }
+  return madeStills.get(vid);
+}
+const STILLS = "lt_stills", keptStills = () => { try { const l = JSON.parse(localStorage.getItem(STILLS) || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } };
 document.addEventListener("error", (e) => {
   const im = e.target;
   if (!(im instanceof HTMLImageElement) || !im.dataset.vfall) return;
-  const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "metadata"; v.src = im.dataset.vfall;
-  im.replaceWith(v);
+  const [vid, at] = im.dataset.vfall.split("#t="); delete im.dataset.vfall;
+  im.src = BLANK; im.style.background = "linear-gradient(145deg,#4a3517,#1b1209)";   // (dark gold until the picture is there)
+  const wait = im.animate?.([{ opacity: .6 }, { opacity: 1 }], { duration: 700, iterations: Infinity, direction: "alternate" });
+  makeStill(vid, (Number(at) || 0.5) - 0.5).then((u) => { wait?.cancel(); if (u) im.src = u; });
 }, true);
-// take one picture out of a video file (for posterOf). Gives null if the phone can't (then lists just use the video)
+// take one picture out of a video: a file of this phone, or (a text) the address of one of our videos. Gives null if the phone can't
 function videoPoster(file, at) {
   return new Promise((res) => {
-    const v = document.createElement("video"), u = URL.createObjectURL(file); let done = false;
-    const end = (b) => { if (done) return; done = true; try { v.pause(); v.removeAttribute("src"); v.load(); } catch {} URL.revokeObjectURL(u); res(b); };
-    setTimeout(() => end(null), 8000);
+    const net = typeof file === "string", v = document.createElement("video"), u = net ? file : URL.createObjectURL(file); let done = false;
+    const end = (b) => { if (done) return; done = true; try { v.pause(); v.removeAttribute("src"); v.load(); } catch {} if (!net) URL.revokeObjectURL(u); res(b); };
+    if (net) v.crossOrigin = "anonymous";
+    setTimeout(() => end(null), net ? 20000 : 8000);
     v.muted = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.preload = "auto";
     v.onloadeddata = () => { try { v.pause(); v.currentTime = Math.min((Number(at) || 0) + 0.5, Math.max(0, (v.duration || 1) - 0.1)); } catch { end(null); } };
     v.onseeked = () => {
@@ -4545,7 +4569,7 @@ async function fillSharedCard(el, id) {
     if (!c.name) { el.className = "dm-sh gone"; el.innerHTML = `<span class="cap">📌 ${esc(t("postGone"))}</span>`; return; }
     const vid = safeVideo(c.vid), img = !vid && c.img && safeAvatar(c.img), poster = vid && posterOf(vid);
     el.className = "dm-sh" + (vid || img ? "" : " words");
-    el.innerHTML = (vid ? (poster ? `<img src="${esc(poster)}" alt="" decoding="async" data-vfall="${esc(vid)}#t=0.5">` : `<video src="${esc(vid)}#t=0.5" muted playsinline preload="metadata"></video>`) : img ? `<img src="${esc(img)}" alt="" decoding="async">` : "") +
+    el.innerHTML = (vid ? (poster ? `<img src="${esc(poster)}" alt="" decoding="async" data-vfall="${esc(vid)}#t=0.5">` : `<video src="${esc(vid)}#t=0.5" poster="${BLANK}" muted playsinline preload="metadata"></video>`) : img ? `<img src="${esc(img)}" alt="" decoding="async">` : "") +
       `<span class="who">${avHtml(c.name, c.av, "xs")}<b dir="auto">${esc(c.name)}</b></span>` +
       (vid ? `<span class="pl"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M8 5.200v13.600a1 1 0 0 0 1.500.860l11-6.800a1 1 0 0 0 0-1.720l-11-6.800A1 1 0 0 0 8 5.200Z"/></svg></span>` : "") +
       (c.body ? `<span class="cap" dir="auto">${esc(c.body)}</span>` : "");
