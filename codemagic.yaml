@@ -25,7 +25,7 @@ workflows:
         APP_STORE_APPLE_ID: 0            # put the app's Apple ID number here after making the app in App Store Connect
         # the version people see in the App Store. 1.4 is already released (Apple closes it for new builds),
         # so every new App Store release needs a higher number here: 1.5, 1.6, … (app-update.js compares it with the store)
-        APP_VERSION: "1.5"
+        APP_VERSION: "1.6"
       node: 20
       xcode: 26.6                       # fixed version: "latest" jumped to Xcode 27.2 and the old Capacitor 6 project no longer archives there
       cocoapods: default
@@ -326,7 +326,7 @@ workflows:
       android_signing:
         - lt_upload_key
       vars:
-        APP_VERSION: "1.5"               # the version people see in Google Play (the build number goes up by itself)
+        APP_VERSION: "1.6"               # the version people see in Google Play (the build number goes up by itself)
       node: 20
       java: 21
     triggering:
