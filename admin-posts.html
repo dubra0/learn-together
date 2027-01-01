@@ -139,8 +139,9 @@ async function again(pid) {   // one post after a change, the list stays where i
 }
 $("#tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (b) { $("#q").value = ""; go(b.dataset.t); } });
 $("#more").addEventListener("click", () => load(true));
-$("#find").addEventListener("submit", (e) => {
-  e.preventDefault(); const v = $("#q").value.trim(), post = v.match(/[?&]post=(\d{1,15})/) || v.match(/^p(\d{1,15})$/i);
+$("#find").addEventListener("submit", async (e) => {
+  e.preventDefault(); const v = $("#q").value.trim(), post = v.match(/[?&]post=(\d{1,15})/) || v.match(/^p(\d{1,15})$/i), code = v.match(/[?&]p=([A-Za-z0-9]{8,16})(?![A-Za-z0-9])/);
+  if (code) { const { data } = await sb.from("posts").select("id").eq("share_code", code[1]).maybeSingle(); return go("post", data?.id || 0); }   // a link with the secret code
   if (post) return go("post", Number(post[1]));
   if (/^\d{1,15}$/.test(v)) return go("person", Number(v));
   if (v) alert("ID ـی کەسەکە (تەنها ژمارە)، یان لینکی پۆستەکە بنووسە."); else go("new");

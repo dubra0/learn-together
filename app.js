@@ -443,9 +443,9 @@ function openDeepLink(search) {
   if (rid) {
     history.replaceState(null, "", location.pathname);
     openRoomLink(rid, q.get("code"));
-  } else if (pid) {
+  } else if (pid || /^[A-Za-z0-9]{8,16}$/.test(q.get("p") || "")) {   // ?p=code (a shared link) or ?post=number (a notification, an older link)
     history.replaceState(null, "", location.pathname);
-    openPostById(pid);
+    openPostById(pid || q.get("p"));
   } else if (chatWith && UUIDRE.test(chatWith)) {
     history.replaceState(null, "", location.pathname);
     openDm(chatWith);
@@ -4348,10 +4348,18 @@ setInterval(feedTick, 1000);
 document.addEventListener("visibilitychange", () => { if (document.hidden) sendStays(); });
 /* ---- share a post: to friends inside the app (as a chat message) or to other apps ---- */
 const SHARED_RE = /^\[post:(\d{1,12})\]$/;
-const POST_LINK_RE = /(?:https?|capacitor):\/\/(?:(?:www\.)?learntogetherlive\.com|dubra0\.github\.io\/learn-together|localhost)\/(?:index\.html)?\?post=(\d{1,12})(?![\w&=%-])/;   // a link to a post is shown as the post too
-function sharedPostId(body) { const m = SHARED_RE.exec(body || "") || POST_LINK_RE.exec(body || ""); return m ? Number(m[1]) : 0; }
+const POST_LINK_RE = /(?:https?|capacitor):\/\/(?:(?:www\.)?learntogetherlive\.com|dubra0\.github\.io\/learn-together|localhost)\/(?:index\.html)?\?(?:post=(\d{1,12})|p=([A-Za-z0-9]{8,16}))(?![\w&=%-])/;   // a link to a post is shown as the post too
+// which post: its number, or (from a link) its secret code. Both work in openPostById and fillSharedCard
+function sharedPostId(body) { const m = SHARED_RE.exec(body || "") || POST_LINK_RE.exec(body || ""); return m ? Number(m[1]) || m[2] || 0 : 0; }
+const cachedPost = (k) => (typeof k === "number" ? feedCache.get(k) : [...feedCache.values()].find((p) => p.share_code === k));
+const askPost = (k) => sb.from("posts").select("*").eq(typeof k === "number" ? "id" : "share_code", k).maybeSingle();
 function sharedText(body) { return SHARED_RE.test(body || "") ? "" : String(body || "").replace(POST_LINK_RE, "").trim(); }   // what is written beside the link
-function postLink(id) { return `${siteUrl()}?post=${id}`; }
+// 🔒 the link has the post's secret code, never its number (update-89). A post the phone kept from before has no code yet: it is asked for once
+async function postLink(id) {
+  const post = feedCache.get(id);
+  if (post && !post.share_code) { const { data } = await sb.from("posts").select("share_code").eq("id", id).maybeSingle(); if (data?.share_code) post.share_code = data.share_code; }
+  return siteUrl() + (post?.share_code ? "?p=" + post.share_code : "?post=" + id);
+}
 async function sharePost(id) {
   const post = feedCache.get(id); if (!post) return;
   // everyone I follow; first the ones who follow me too (they can always get my message)
@@ -4361,7 +4369,8 @@ async function sharePost(id) {
     ${friends.length > 12 ? `<input class="chat-search" id="share-find" type="search" placeholder="${esc(t("searchChats"))}" aria-label="${esc(t("searchChats"))}" autocomplete="off" style="margin:8px 0 0">` : ""}
     <div class="share-friends" id="share-friends" style="max-height:44vh;overflow-y:auto">${friends.length ? "<div class='empty'>…</div>" : `<div class="muted small" style="grid-column:1/-1;padding:8px 0">${esc(t("shareNobody"))}</div>`}</div>
     <div id="sh-apps"></div>`);
-  window.ShareApps?.row($("#sh-apps"), `${t("sharePostText")}${post.body ? `: “${post.body.slice(0, 120)}”` : ""}`, postLink(post.id));   // 📤 the phone's own apps, one row (share-apps.js)
+  const apps = $("#sh-apps");
+  postLink(post.id).then((url) => window.ShareApps?.row(apps, `${t("sharePostText")}${post.body ? `: “${post.body.slice(0, 120)}”` : ""}`, url));   // 📤 the phone's own apps, one row (share-apps.js)
   if (!friends.length) return;
   await loadProfiles(friends);
   const box = $("#share-friends"); if (!box) return;
@@ -4384,10 +4393,10 @@ async function sharePost(id) {
 }
 // straight to the post, full screen like in the feed (its people and my ❤️ are usually here already: the card in the chat got them)
 async function openPostById(id) {
-  let post = feedCache.get(id);
+  let post = cachedPost(id);
   if (!post || !profileCache.has(post.user_id)) {
     if (!post) {
-      const { data, error } = await sb.from("posts").select("*").eq("id", id).maybeSingle();
+      const { data, error } = await askPost(id);
       if (error) return toast(t("error") + error.message);   // (no internet is not "deleted")
       post = data;
     }
@@ -4409,10 +4418,10 @@ async function fillSharedCard(el, id) {
       (c.body ? `<span class="cap" dir="auto">${esc(c.body)}</span>` : "");
   };
   if (was) draw(was);
-  let post = feedCache.get(id);
+  let post = cachedPost(id);
   if (!post) {
-    const { data, error } = await sb.from("posts").select("*").eq("id", id).maybeSingle(); if (error) return;   // (no internet is not "deleted")
-    if (data) feedCache.set(id, post = data);
+    const { data, error } = await askPost(id); if (error) return;   // (no internet is not "deleted")
+    if (data) feedCache.set(data.id, post = data);
   }
   if (post) { await hydratePosts([post]).catch(() => {}); window.FeedPlus?.hydrate?.([post]); }   // (all that the post needs is here before it is tapped)
   const who = post && profileCache.get(post.user_id);

@@ -59,7 +59,7 @@ const KIND = {
   none: ["هیچ (تەنها وێنەیە)"],
   profile: ["پڕۆفایلی کەسێک", "ID ـی کەسەکە", "بۆ نموونە 100245"],
   live: ["لایڤی کەسێک (ئەگەر لایڤی نەبوو: پڕۆفایلی)", "ID ـی کەسەکە", "بۆ نموونە 100245"],
-  post: ["پۆستێک", "لینک یان ژمارەی پۆستەکە", "…?post=32"],
+  post: ["پۆستێک", "لینک یان ژمارەی پۆستەکە", "…?p=x7Kq2MvB9d"],
   shop: ["بەشێکی شۆپ", "کام بەش؟"],
   create: ["کردنەوەی ژووری نوێ"],
   call: ["پەیوەندی لەگەڵ کەسێکی نوێ"],
@@ -141,7 +141,11 @@ function toBox() {
 }
 async function target() {
   let v = ($("#f-target")?.value || "").trim();
-  if (form.kind === "post") v = v.match(/[?&]post=(\d+)/)?.[1] || v;
+  if (form.kind === "post") {
+    const code = v.match(/[?&]p=([A-Za-z0-9]{8,16})(?![A-Za-z0-9])/)?.[1];   // a link with the secret code
+    if (code) { const { data, error } = await sb.from("posts").select("id").eq("share_code", code).maybeSingle(); if (error) throw error; if (!data) throw new Error("ئەم پۆستە نەدۆزرایەوە."); v = String(data.id); }
+    else v = v.match(/[?&]post=(\d+)/)?.[1] || v;
+  }
   if (["profile", "live", "post"].includes(form.kind) && !/^\d{1,15}$/.test(v)) throw new Error(form.kind === "post" ? "لینکی پۆستەکە یان ژمارەکەی بنووسە." : "ID ـی کەسەکە بنووسە (تەنها ژمارە).");
   if (form.kind === "profile" || form.kind === "live") {
     const { data, error } = await sb.rpc("user_by_public_id", { p_id: Number(v) });

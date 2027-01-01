@@ -317,6 +317,7 @@
         ${mine ? "" : b("report", "🚩", t("reportPost"), "bad")}
       </div><button type="button" class="btn ghost block" id="mo-close" style="margin-top:12px">${esc(t("close"))}</button>`);
       document.getElementById("sheet").classList.add("mo-mode");
+      postLink(id).catch(() => {});   // (so the link is ready when "copy link" is tapped: an iPhone copies only right after the tap)
       document.getElementById("mo-close").addEventListener("click", closeSheet);
       document.querySelector("#sheet .mo-grid").addEventListener("click", async (e) => {
         const k = e.target.closest("[data-mo]")?.dataset.mo; if (!k) return;
@@ -326,7 +327,7 @@
         else if (k === "save") toggleSave(id);
         else if (k === "repost") toggleRepost(id);
         else if (k === "report") openReport({ userId: post.user_id, postId: id });
-        else if (k === "link") { const url = postLink(id); try { await navigator.clipboard.writeText(url); toast(t("linkCopied")); } catch { prompt(t("fp_copyLink"), url); } }
+        else if (k === "link") { const url = await postLink(id); try { await navigator.clipboard.writeText(url); toast(t("linkCopied")); } catch { prompt(t("fp_copyLink"), url); } }
         else if (k === "pin") {
           const { data, error } = await sb.rpc("pin_post", { p_post: id });
           if (error) return toast(/pin_limit/.test(error.message) ? t("fp_pinLimit") : t("error") + error.message);
