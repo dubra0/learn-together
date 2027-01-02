@@ -24,6 +24,7 @@
   .ia-p b{font-size:1.15rem;font-variant-numeric:tabular-nums}.ia-p .pr{font-size:.85rem;font-weight:900;color:#b8862e}
   .ia-p .bn{font-size:.68rem;font-weight:900;color:#16a34a}
   .ia-p[disabled]{opacity:.55}
+  .ia-sk{min-height:68px;box-sizing:border-box;cursor:default;animation:iaSk 1.1s ease-in-out infinite alternate}@keyframes iaSk{to{opacity:.45}}
   .ia-more{margin-top:8px;border:0;background:none;color:var(--muted);font:inherit;font-size:.78rem;text-decoration:underline;cursor:pointer}`;
   document.head.appendChild(css);
 
@@ -50,16 +51,25 @@
     ready = (async () => {
       const key = window.LT_NATIVE?.revenuecatKey;
       if (!key || !me) throw new Error("not_configured");
-      await plugin().configure({ apiKey: key, appUserID: me.id });   // purchases are tied to this person's account
-      const list = await loadCoins();
+      const [, list] = await Promise.all([plugin().configure({ apiKey: key, appUserID: me.id }), loadCoins()]);   // purchases are tied to this person's account
+      if (!list.length) throw new Error("no_list");   // no internet just now: the next try asks again
       const r = await plugin().getProducts({ productIdentifiers: list.map((x) => x.product_id), type: "NON_SUBSCRIPTION" });
-      products = (r?.products || []).filter((p) => coinsOf[p.identifier]).sort((a, b) => coinsOf[a.identifier].coins - coinsOf[b.identifier].coins);   // small → big
+      const got = (r?.products || []).filter((p) => coinsOf[p.identifier]).sort((a, b) => coinsOf[a.identifier].coins - coinsOf[b.identifier].coins);   // small → big
+      if (!got.length) throw new Error("no_products");
+      products = got; keep();
       return products;
     })();
     ready.catch(() => { ready = null; });
     return ready;
   }
   const fmt = (n) => Number(n || 0).toLocaleString("en-US");
+
+  // ⚡ what the box shows: the packs from Apple, or (until Apple answers) the ones from last time.
+  // Paying always uses Apple's own product and price, never the kept one.
+  const rows = () => products.length
+    ? products.map((p) => ({ id: p.identifier, price: p.priceString || "", coins: coinsOf[p.identifier].coins, bonus: coinsOf[p.identifier].bonus || 0 }))
+    : Keep.get("iap", 30) || [];
+  const keep = () => { if (products.length) Keep.set("iap", rows()); };
 
   // wait until the server added the coins (it hears from Apple / RevenueCat a few seconds after paying)
   async function waitCoins(before, expect) {
@@ -71,9 +81,11 @@
     return false;
   }
 
-  async function buy(p, btn) {
+  async function buy(id, btn) {
     btn.disabled = true;
-    let start = 0;
+    let p = null, start = 0;
+    try { p = (await setup()).find((x) => x.identifier === id); } catch {}   // (tapped before Apple answered: wait for it)
+    if (!p) { btn.disabled = false; return toast(t("ia_none")); }
     try { const w = typeof loadWallet === "function" ? await loadWallet() : null; if (w) start = Number(w.coins); } catch {}
     try {
       await plugin().purchaseStoreProduct({ product: p });
@@ -95,21 +107,36 @@
     async fill() {
       const box = document.getElementById("iap-box"); if (!box) return;
       box.className = "ia-box";
-      box.innerHTML = `<h3>${esc(t("ia_title"))}</h3><div class="s"></div><div class="ia-grid"><div class="muted small">…</div></div>`;
-      let list = [];
-      try { const again = !!ready; list = await setup(); if (again) await loadCoins().catch(() => {}); } catch (e) { box.querySelector(".ia-grid").innerHTML = `<div class="muted small">${esc(t("ia_none"))}</div>`; return; }
-      if (!list.length) { box.querySelector(".ia-grid").innerHTML = `<div class="muted small">${esc(t("ia_none"))}</div>`; return; }
-      box.querySelector(".ia-grid").innerHTML = list.map((p, i) => {
-        const c = coinsOf[p.identifier];
-        return `<button type="button" class="ia-p" data-i="${i}"><b>🪙 ${fmt(c.coins)}</b>${c.bonus ? `<span class="bn">+${esc(String(c.bonus))}%</span>` : ""}<span class="pr">${esc(p.priceString || "")}</span></button>`;
-      }).join("");
-      if (list.some((p) => coinsOf[p.identifier].bonus)) box.querySelector(".s").textContent = t("ia_first");
-      box.insertAdjacentHTML("beforeend", `<button type="button" class="ia-more" id="ia-recheck">${esc(t("ia_restore"))}</button>`);
-      box.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => buy(list[Number(b.dataset.i)], b)));
+      box.innerHTML = `<h3>${esc(t("ia_title"))}</h3><div class="s"></div><div class="ia-grid"></div><button type="button" class="ia-more" id="ia-recheck" hidden>${esc(t("ia_restore"))}</button>`;
+      const grid = box.querySelector(".ia-grid"); let shown = "";
+      const draw = () => {
+        const list = rows(), sig = JSON.stringify(list);
+        if (!list.length || sig === shown) return;
+        shown = sig;
+        grid.innerHTML = list.map((c) => `<button type="button" class="ia-p" data-id="${esc(c.id)}"><b>🪙 ${fmt(c.coins)}</b>${c.bonus ? `<span class="bn">+${esc(String(c.bonus))}%</span>` : ""}<span class="pr">${esc(c.price)}</span></button>`).join("");
+        box.querySelector(".s").textContent = list.some((c) => c.bonus) ? t("ia_first") : "";
+        box.querySelector("#ia-recheck").hidden = false;
+      };
+      grid.addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) buy(b.dataset.id, b); });
       box.querySelector("#ia-recheck").addEventListener("click", async () => {
-        try { await plugin().syncPurchases?.(); } catch {}
+        try { await setup(); await plugin().syncPurchases?.(); } catch {}
         if (typeof openWallet === "function") openWallet();
       });
+      draw();   // ⚡ at once
+      if (!shown) grid.innerHTML = '<div class="ia-p ia-sk"></div>'.repeat(4);
+      for (let i = 0; i < 2; i++) {
+        try {
+          const again = products.length > 0;
+          await setup(); draw();
+          if (again) { await loadCoins(); keep(); draw(); }   // the extra of the first purchase may be used up now
+          return;
+        } catch {}
+        if (i === 0) await new Promise((r) => setTimeout(r, 1500));
+        if (!box.isConnected) return;
+      }
+      if (!shown) grid.innerHTML = `<div class="muted small">${esc(t("ia_none"))}</div>`;
     },
+    // a few seconds after the app opens (wallet.js): Apple is asked before anyone opens the page
+    warm() { if (isIOSApp()) setup().catch(() => {}); },
   };
 })();

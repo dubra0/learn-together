@@ -52,6 +52,8 @@
   #lt-shop[data-tab="coins"] [data-ws="cash"],#lt-shop[data-tab="cash"] [data-ws="coins"],#lt-shop #w-nice{display:none!important}
   #lt-shop .w-bal{grid-template-columns:1fr}
   #lt-shop .card,#lt-shop .w-bal > div,#lt-shop .w-id{background:rgba(255,255,255,.055);border:1px solid rgba(245,201,90,.2);border-radius:22px;color:#f6efe0;box-shadow:none}
+  #lt-shop .w-sup{color:#f6efe0;border-radius:22px}
+  #lt-shop .ia-box h3{color:#f6efe0}#lt-shop .ia-box .s,#lt-shop .ia-more{color:#b9ad98}   /* (light mode: it was dark on dark) */
   #lt-shop .muted,#lt-shop .w-sub,#lt-shop .lbl{color:#b9ad98}
   #lt-shop .group-title{color:#f5c95a}
   /* history rows: light text on this always-dark page (in light mode they inherited a dark brown and could not be read) */

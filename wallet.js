@@ -151,6 +151,10 @@ for (const [l, a] of Object.entries({
   .w-sub{font-size:.75rem;opacity:.9;margin-top:4px}
   .w-id{display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:14px;padding:10px 12px;margin:10px 0}
   .w-id code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:none;font-size:.8rem}
+  .w-sup{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;margin:10px 0 14px;padding:11px 14px;border:1px solid rgba(226,182,90,.45);border-radius:18px;background:linear-gradient(135deg,rgba(245,201,90,.16),rgba(245,201,90,.05));color:inherit;font:inherit;text-align:start;cursor:pointer}
+  .w-sup i{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:1.15rem;background:linear-gradient(135deg,#fff7d1 0%,#f5c95a 45%,#b47a1e 100%)}
+  .w-sup > span{flex:1;min-width:0;display:grid;gap:1px}.w-sup b{font-weight:900}.w-sup small{font-size:.78rem;opacity:.72}.w-sup em{font-style:normal}
+  .w-sup svg{flex:none;width:20px;height:20px;color:#d9a93f}html[dir="rtl"] .w-sup svg{transform:scaleX(-1)}.w-sup:active{opacity:.8}
   .w-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap} .w-row > *{flex:1;min-width:120px}
   .w-calc{font-size:.85rem;color:var(--muted);margin-top:6px}
   .w-list{display:flex;flex-direction:column;gap:6px;margin-top:6px}
@@ -483,6 +487,7 @@ const walletRows = () => Promise.all([
 ]);
 // (called quietly a few seconds after the app opens: even the first opening of the wallet does not have to wait)
 async function walletWarm() {
+  window.AppleIAP?.warm?.();   // 🍎 the coin packs are asked from Apple before the page is opened (iPhone app only)
   if (!W.wallet && !Keep.get("wallet", 60)) loadWallet().catch(() => {});
   if (!Keep.get("mypid", 60)) sb.rpc("public_id_of", { p_user: me.id }).then(({ data }) => { if (data) Keep.set("mypid", String(data)); }, () => {});
   if (Keep.get("walletpage", 60)) return;
@@ -543,6 +548,7 @@ function drawWallet(tx, wd, st) {
       <button type="button" class="btn block" id="w-idsend">${esc(t("w_idSend"))}</button></div>` : ""}
     ${window.AppleIAP?.available() ? `<div id="iap-box" data-ws="coins"></div>` : ""}
     <div class="w-id" data-ws="coins"><span>🪪</span><code id="w-pid">${esc(Keep.get("mypid", 60) || "…")}</code><button type="button" class="btn sm" id="w-copy">📋 ${esc(t("w_copyId"))}</button></div>
+    ${window.Support ? `<button type="button" class="w-sup" id="w-sup" data-ws="coins"><i>🎧</i><span><b>${esc(t("sp_row"))}</b><small>${esc(t("sp_chat"))}</small></span><em class="sp-dot pf-sup-dot" hidden></em><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>` : ""}
     ${window.PeopleSearch ? `<button type="button" class="btn ghost block" id="w-nice" style="margin:-4px 0 12px">💎 ${esc(t("ps_niceTitle"))}</button>` : ""}
 
     <div class="card" data-ws="cash">
@@ -582,6 +588,9 @@ function drawWallet(tx, wd, st) {
   let pid = Keep.get("mypid", 60);
   sb.rpc("public_id_of", { p_user: me.id }).then(({ data, error }) => { if (error && pid) return; pid = data ? String(data) : null; if (pid) Keep.set("mypid", pid); const c = $("#w-pid"); if (c) c.textContent = pid || "—"; }, () => {});
   $("#w-copy").addEventListener("click", async () => { if (!pid) return; try { await navigator.clipboard.writeText(pid); toast(t("copied")); } catch { prompt(t("w_yourId"), pid); } });
+  // 🎧 help about coins: only the support chat. Never a price or a way to pay here (the rules of Google Play and the App Store).
+  $("#w-sup")?.addEventListener("click", () => window.Support.open());
+  if ($("#w-sup")) try { window.Support.refreshDot(); } catch {}
   $("#w-nice")?.addEventListener("click", () => window.PeopleSearch.openNiceIds());
   window.AppleIAP?.available() && window.AppleIAP.fill(); // 🍎 coin packs (iPhone app only)
   // $ typed → diamonds for the server. "All" sends every diamond, so nothing small is left behind.
